@@ -1,7 +1,8 @@
 -- Feature sheet for the Astro commands (catalog `lsp.astro-commands`): in an Astro project, `:AstroDevStop` ends
 -- the dev server with `pkill -f "astro dev"` and `:AstroBuild` runs `astro build` and shows what it printed. astro
--- and pkill are stand-ins (`fakes`), so nothing is built or killed; `testing perf` measures the two starts, and
--- both wait for their process (`vim.system():wait()`): the editor is blocked for as long as the build runs.
+-- and pkill are stand-ins (`fakes`), so nothing is built or killed; `testing perf` measures the two starts. Both run
+-- in the background (lsp.languages.webdev.astro.build): the editor never waits for them, so the steps wait for the
+-- outcome (the message, the end of the build) instead of expecting it right after the keys.
 return {
   id = "lsp.astro-build-stop",
   feature = "lsp.astro-commands",
@@ -51,12 +52,17 @@ return {
       note = "astro build, in the project",
     },
     {
+      wait = [[not require("lsp.languages.webdev.astro.build").building()]],
+      timeout = 8000,
+      note = "the build has ended (it ran in the background)",
+    },
+    {
       expect = [[not vim.fn.execute("messages"):find("astro build exited", 1, true)]],
       note = "the build exited 0: no warning",
     },
   },
   judge = {},
   manual = {
-    "once with the real astro on an Astro project: :AstroBuild shows the build's output when it is done (the editor waits for it)",
+    "once with the real astro on an Astro project: :AstroBuild returns at once, the editor stays usable during the build, its output is shown when it is done, and :AstroBuildCancel during a build ends it (no node process left)",
   },
 }

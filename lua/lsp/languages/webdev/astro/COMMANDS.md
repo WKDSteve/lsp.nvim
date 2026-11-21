@@ -42,8 +42,9 @@ own `setup()` spec.
 | Command             | Arguments | Description                                       |
 | ------------------- | --------- | ------------------------------------------------- |
 | AstroDevStart       | –         | Starts the Astro dev server in a terminal split   |
-| AstroDevStop        | –         | Stops the running Astro dev server                |
-| AstroBuild          | –         | Builds the Astro project                          |
+| AstroDevStop        | –         | Stops the running Astro dev server (`pkill -f "astro dev"`, in the background) |
+| AstroBuild          | –         | Builds the Astro project in the background (one build at a time; the output is shown when it ends) |
+| AstroBuildCancel    | –         | Cancels the running build (also the progress UI, or quitting Neovim) |
 | AstroPreview        | –         | Starts the preview of the production build        |
 | AstroNewComponent   | [name]    | Creates a new Astro component                     |
 | AstroNewPage        | [name]    | Creates a new Astro page                          |
@@ -68,7 +69,7 @@ own `setup()` spec.
 | telescope.nvim  | File and usage search                    |
 | conform.nvim    | Formatter integration (fallback to LSP)  |
 | Astro LSP       | Code actions, formatting                 |
-| astro CLI       | Dev server, build, preview               |
+| astro CLI       | Dev server, build, preview (on Windows `astro.cmd` is started when npm put one there) |
 | pkill           | Process termination (Linux/macOS)        |
 | a platform opener | Browser preview. Picked by `vim.ui.open` (`xdg-open`, `open`, `start`, …) rather than hard-coded, so `<leader>ap` is not Linux/macOS-only |
 

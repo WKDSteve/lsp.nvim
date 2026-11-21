@@ -72,44 +72,19 @@ function M.setup()
     vim.cmd("resize 10")
   end, { desc = "Start Astro dev server" })
 
-  -- Stop Astro dev server
+  -- Stop Astro dev server (in the background: lsp.languages.webdev.astro.build)
   usercmd.create("AstroDevStop", function()
-    if vim.fn.executable("pkill") ~= 1 then
-      notify.warn("pkill not available on this system")
-      return
-    end
-    vim.system({ "pkill", "-f", "astro dev" }):wait()
-    notify.notify("Astro dev server stopped")
+    require("lsp.languages.webdev.astro.build").dev_stop()
   end, { desc = "Stop Astro dev server" })
 
-  -- Build Astro project
+  -- Build Astro project (in the background, one build at a time)
   usercmd.create("AstroBuild", function()
-    -- Guarded like `:AstroDevStop` is. `vim.system` raises outright on a
-    -- missing executable rather than returning a non-zero result: without the
-    -- guard, running this where astro is not installed produced
-    -- "vim/_core/system.lua:324: ENOENT: no such file or directory (cmd):
-    -- 'astro'" as a notification, which reads like a bug in Neovim.
-    if vim.fn.executable("astro") ~= 1 then
-      notify.warn("astro not found on PATH")
-      return
-    end
-
-    local res = vim.system({ "astro", "build" }, { text = true }):wait()
-
-    -- `res.stdout or res.stderr` never reached stderr: `vim.system` returns
-    -- "" (truthy in Lua), not nil, for an empty stream. A failing build
-    -- therefore showed an empty INFO notification and swallowed the error
-    -- message the build wrote to stderr.
-    local out = res.stdout
-    if out == nil or out == "" then
-      out = res.stderr or ""
-    end
-    if res.code == 0 then
-      notify.info(out)
-    else
-      notify.warn(("astro build exited %d\n%s"):format(res.code, out))
-    end
+    require("lsp.languages.webdev.astro.build").build()
   end, { desc = "Build Astro project" })
+
+  usercmd.create("AstroBuildCancel", function()
+    require("lsp.languages.webdev.astro.build").cancel()
+  end, { desc = "Cancel the running Astro build" })
 
   -- Preview production build
   usercmd.create("AstroPreview", function()

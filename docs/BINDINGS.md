@@ -280,7 +280,8 @@ is registered with it. The format-on-save pair is also reachable as
 | `:LuaLsReloadLibrary` / `:LuaLsInspectLibrary` / `:LuaLsSetProfile {minimal\|normal\|full}` | Reload, inspect or choose the lua_ls workspace library |
 | `:TypeDefGoTo` / `:TypeDefPeek` / `:TypeDefPick` | Go to, peek or pick a type definition (default: the word under the cursor) |
 | `:TypeDefFindInNodeModules` / `:TypeDefAttachNoiceKeys` | Search a symbol in `node_modules`; attach the type lookup keys to a Noice buffer |
-| `:AstroBuild` | Build the Astro project |
+| `:AstroBuild` | Build the Astro project in the background (the output is shown when it ends) |
+| `:AstroBuildCancel` | Cancel the running Astro build |
 | `:AstroPreview` | Preview the Astro build |
 | `:AstroDevStop` | Stop the Astro dev server (`:AstroDevStart` starts it) |
 | `:AstroNewComponent [name]` / `:AstroNewPage [name]` | Create a component or a page |

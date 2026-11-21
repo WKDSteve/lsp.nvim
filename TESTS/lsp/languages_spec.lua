@@ -768,43 +768,10 @@ describe("lsp.languages.webdev.astro", function()
     end)
   end)
 
-  -- `res.stdout or res.stderr` never reached stderr: `vim.system` returns ""
-  -- for an empty stream, and "" is truthy in Lua. A failing build showed an
-  -- empty INFO notification and swallowed the reason. The missing-binary guard
-  -- is the other half: `vim.system` raises rather than returning a non-zero
-  -- code, so without it `:AstroBuild` reported
-  -- "vim/_core/system.lua:324: ENOENT ... (cmd): 'astro'".
-  it("reports what a failed `astro build` wrote to stderr", function()
-    scratch_project()
-    local real_system, real_executable = vim.system, vim.fn.executable
-    ---@diagnostic disable-next-line: duplicate-set-field
-    vim.fn.executable = function(name)
-      return name == "astro" and 1 or real_executable(name)
-    end
-    ---@diagnostic disable-next-line: duplicate-set-field
-    vim.system = function()
-      return {
-        wait = function()
-          return { code = 1, stdout = "", stderr = "Could not resolve @/layouts/Layout.astro" }
-        end,
-      }
-    end
-
-    local ok, err = pcall(function()
-      require("lsp.languages.webdev.astro").enable()
-      vim.cmd("AstroBuild")
-    end)
-
-    vim.system = real_system
-    vim.fn.executable = real_executable
-    assert(ok, err)
-
-    assert.is_truthy(
-      table.concat(notes, "\n"):match("Could not resolve"),
-      "stderr never surfaced: " .. vim.inspect(notes)
-    )
-  end)
-
+  -- The background build itself (output, stderr, cancel, a second build) is
+  -- astro_build_spec.lua's. The missing-binary guard stays here: `vim.system`
+  -- raises rather than returning a non-zero code, so without it `:AstroBuild`
+  -- reported "vim/_core/system.lua:324: ENOENT ... (cmd): 'astro'".
   it("warns instead of raising when astro is not on PATH", function()
     scratch_project()
     local real_executable = vim.fn.executable
