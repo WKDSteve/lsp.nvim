@@ -109,7 +109,12 @@ local function start(kind, argv, opts, on_done)
   vim.api.nvim_create_autocmd("VimLeavePre", { group = group, once = true, callback = this.cancel })
 
   -- on_done of run_argv runs on the main loop (vim.schedule), also for a failed spawn
-  handle = run_argv.run_async_captured(argv, function(_, stdout, code, stderr)
+  handle = run_argv.run_async_captured(argv, function(_, stdout, code, stderr, signal)
+    -- libuv reports a program a signal ended (the OOM killer, a crash) as exit code 0 plus
+    -- the signal: that build did not succeed. The shell convention, 128 + signal.
+    if code == 0 and signal and signal ~= 0 then
+      code = 128 + signal
+    end
     finish({ code = code, stdout = stdout, stderr = stderr })
   end, nil, { cwd = vim.fn.getcwd() })
   return running[kind] == this and this or nil

@@ -14,7 +14,7 @@
 ---@field opts table
 ---@field on_exit fun(res: table)|nil
 ---@field killed string[]
----@field finish fun(code: integer, stdout?: string, stderr?: string)
+---@field finish fun(code: integer, stdout?: string, stderr?: string, signal?: integer)
 ---@field wait fun()
 ---@field kill fun(self: AstroBuildSpec.Job, signal: string)
 ---@field is_closing fun(): boolean
@@ -59,13 +59,13 @@ describe("lsp.languages.webdev.astro.build", function()
       function job.is_closing()
         return false
       end
-      function job.finish(code, stdout, stderr)
+      function job.finish(code, stdout, stderr, signal)
         if stderr and job.opts.stderr then
           job.opts.stderr(nil, stderr)
           job.opts.stderr(nil, nil)
         end
         if job.on_exit then
-          job.on_exit({ code = code, signal = 0, stdout = stdout or "" })
+          job.on_exit({ code = code, signal = signal or 0, stdout = stdout or "" })
         end
       end
       jobs[#jobs + 1] = job
@@ -131,6 +131,14 @@ describe("lsp.languages.webdev.astro.build", function()
     jobs[1].finish(1, "", "Could not resolve @/layouts/Layout.astro")
     wait_for("astro build exited 1")
     assert.is_true(said("Could not resolve @/layouts/Layout.astro"), vim.inspect(notes))
+  end)
+
+  -- libuv reports a program a signal ended as exit code 0 plus the signal: an
+  -- OOM-killed build read as a success and showed its half output as the result.
+  it("a build a signal ended is not a success", function()
+    vim.cmd("AstroBuild")
+    jobs[1].finish(0, "building page 1 of 3", nil, 9)
+    wait_for("astro build exited 137")
   end)
 
   it("refuses a second build while one runs", function()
