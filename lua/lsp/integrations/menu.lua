@@ -26,8 +26,31 @@
 --- than one that doesn't appear. Opt-out via `config.menu.enable`.
 
 local contextmenu = require("ui.contextmenu")
+local nerd = require("lib.nvim.ui.nerd_font")
 
 local M = {}
+
+---@internal
+--- One glyph per fly-out group, drawn in the renderer's icon column
+--- (`opts.icon`) on the group and on each of its entries, never in the label:
+--- a label that starts with spaces or a glyph indents its row past every other
+--- one. ASCII fallback without a declared Nerd Font. Keys are `group_of`'s
+--- return values.
+---@type table<string, string>
+local ICON = {
+  Trouble = nerd.glyph("F0C60", "t"), -- format-list-bulleted
+  Picker = nerd.glyph("F0349", "/"), -- magnify
+  Diagnostics = nerd.glyph("F0026", "!"), -- alert
+  Formatter = nerd.glyph("F0068", "f"), -- auto-fix
+  Rename = nerd.glyph("F03EB", "r"), -- pencil
+  Toggles = nerd.glyph("F0521", "o"), -- toggle-switch
+  Workspace = nerd.glyph("F024B", "d"), -- folder
+  Navigation = nerd.glyph("F0054", ">"), -- arrow-right
+}
+
+---@internal
+--- The `M.submenu` fly-out ("LSP ▸").
+local LSP_ICON = nerd.glyph("F0169", "L") -- code-braces
 
 ---@internal
 --- Alternate-key duplicates of an already-included action.
@@ -41,19 +64,19 @@ local SKIP = { rename_leader = true, goto_type_definition_gr = true, code_action
 ---@return string
 local function group_of(name)
   if name:match("^trouble_") then
-    return "  Trouble"
+    return "Trouble"
   end
   if name:match("^picker_") then
-    return "  Picker"
+    return "Picker"
   end
   if name:match("^diag_") or name:match("^qf_") or name:match("^loc_") then
-    return "  Diagnostics"
+    return "Diagnostics"
   end
   if name:match("^format_") then
-    return "  Formatter"
+    return "Formatter"
   end
   if name == "rename" then
-    return "  Rename"
+    return "Rename"
   end
   -- The two on/off pairs the catalogue carries (`hints_toggle`,
   -- `hints_toggle_filetype`, `lightbulb_toggle`,
@@ -64,12 +87,12 @@ local function group_of(name)
   -- claim -- that following the convention groups an entry correctly -- was
   -- what failed, not the names.
   if name:match("^hints_") or name:match("^lightbulb_") or name:match("^winbar_") then
-    return "  Toggles"
+    return "Toggles"
   end
   if name:match("^workspace_") then
-    return "  Workspace"
+    return "Workspace"
   end
-  return "  Navigation" -- goto_*, peek_*, document_symbols, code_action, signature_help, root_scope_pick, marksman_hints
+  return "Navigation" -- goto_*, peek_*, document_symbols, code_action, signature_help, root_scope_pick, marksman_hints
 end
 
 ---@internal
@@ -137,14 +160,15 @@ function M.items()
         order[#order + 1] = g
       end
       local entries = buckets[g]
-      entries[#entries + 1] = contextmenu.entry(true, "  " .. spec.desc, to_fn(spec.rhs), spec.lhs)
+      entries[#entries + 1] =
+        contextmenu.entry(true, spec.desc, to_fn(spec.rhs), spec.lhs, { icon = ICON[g] })
     end
   end
 
   local out = {}
   for _, g in ipairs(order) do
     local items = buckets[g]
-    local sub = contextmenu.submenu(g, items)
+    local sub = contextmenu.submenu(g, items, { icon = ICON[g] })
     if sub then
       out[#out + 1] = sub
     end
@@ -156,10 +180,10 @@ end
 --- Convenience: the entries wrapped as a single nested submenu entry, for
 --- hosts that prefer an "LSP ▸" fly-out instead of top-level group entries.
 --- Returns nil when there is nothing to show.
----@param label? string submenu label (default "  LSP")
+---@param label? string submenu label (default "LSP")
 ---@return Ui.ContextMenu.Item|nil
 function M.submenu(label)
-  return contextmenu.submenu(label or "  LSP", M.items())
+  return contextmenu.submenu(label or "LSP", M.items(), { icon = LSP_ICON })
 end
 
 return M

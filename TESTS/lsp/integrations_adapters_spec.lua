@@ -320,6 +320,41 @@ describe("lsp.integrations.menu", function()
     assert.are.equal(4, sizes["Toggles"])
     assert.are.equal(1, sizes["Workspace"])
   end)
+
+  -- The kit renderer draws icons as a column of their own (`opts.icon`); the
+  -- group labels used to start with two spaces where a glyph was meant, which
+  -- indented every fly-out row past the host's other rows.
+  it("puts icons in opts.icon, never as padding in a label", function()
+    local menu = stub({ enable = true }, {
+      "goto_definition",
+      "rename",
+      "format_buffer",
+      "diag_next",
+      "picker_references",
+      "trouble_diagnostics",
+      "hints_toggle",
+      "workspace_folder_add",
+    })
+    local groups = menu.items()
+    assert.are.equal(8, #groups)
+    ---@param item table
+    local function check(item)
+      assert.is_nil(item.name:match("^%s"), ("label %q starts with whitespace"):format(item.name))
+      assert.is_true(
+        type(item.icon) == "string" and item.icon ~= "",
+        ("no icon on %q"):format(item.name)
+      )
+    end
+    for _, group in ipairs(groups) do
+      check(group)
+      for _, item in ipairs(group.items) do
+        check(item)
+      end
+    end
+    local sub = menu.submenu()
+    assert.are.equal("LSP", sub.name)
+    check(sub)
+  end)
 end)
 
 describe("lsp.integrations.mason.ensure_install defaults", function()

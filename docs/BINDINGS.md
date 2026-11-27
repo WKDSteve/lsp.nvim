@@ -169,7 +169,7 @@ entries into its own menu:
 
 ```lua
 local items = require("lsp.integrations.menu").items()  -- one entry per group, each a fly-out
-local sub = require("lsp.integrations.menu").submenu()  -- { name = "  LSP", items = {…} } | nil
+local sub = require("lsp.integrations.menu").submenu()  -- { name = "LSP", items = {…}, icon = … } | nil
 ```
 
 `opts.menu.enable = false` opts out entirely. `opts.integrations.ui_menu = false`
