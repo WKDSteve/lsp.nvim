@@ -1,5 +1,5 @@
 ---@module 'lsp.core.mason_node'
----@brief Resolve a Mason-installed Node language server to a direct `node <entry>` command.
+---@brief Resolve a Mason- or npm-global-installed Node language server to a direct `node <entry>` command.
 ---@description
 --- Fixes a hanging quit on Windows, diagnosed and confirmed by measurement.
 ---
@@ -76,7 +76,7 @@ local function entry_from_shim(bin_dir, name)
   return nil
 end
 
---- Build a direct `node <entry>` command for a Mason-installed Node server.
+--- Build a direct `node <entry>` command for a Node server installed by Mason or by `npm install -g`.
 ---
 --- Returns nil off Windows (the shim indirection only exists there, and the
 --- pipe problem it causes is Windows-specific), when the package is not
@@ -91,12 +91,20 @@ function M.cmd(mason_pkg, bin_name)
 
   bin_name = bin_name or mason_pkg
 
+  local entry
   local bin_dir = mason_root() .. "/packages/" .. mason_pkg .. "/node_modules/.bin"
-  if not (vim.uv or vim.loop).fs_stat(bin_dir) then
-    return nil
+  if (vim.uv or vim.loop).fs_stat(bin_dir) then
+    entry = entry_from_shim(bin_dir, bin_name)
   end
-
-  local entry = entry_from_shim(bin_dir, bin_name)
+  if not entry then
+    -- Not from Mason: `npm install -g` puts `<name>` (an sh shim without an extension) and
+    -- `<name>.cmd` side by side. `exepath("<name>")` and the bare name start the sh shim, which
+    -- Windows cannot spawn (ENOENT); the `.cmd` is the one that parses.
+    local global = vim.fn.exepath(bin_name .. ".cmd")
+    if global ~= "" then
+      entry = entry_from_shim(vim.fs.dirname(vim.fs.normalize(global)), bin_name)
+    end
+  end
   if not entry then
     return nil
   end

@@ -8,7 +8,8 @@
 --- resolved command.
 ---
 --- `stdpath("data")` and `$SCOOP` point at a throwaway directory for every
---- case, so the machine's real Mason and scoop installs are never consulted.
+--- case and `exepath("<name>.cmd")` finds nothing, so the machine's real Mason,
+--- scoop and `npm install -g` installs are never consulted.
 --- `vim.fn.has("win32")` is stubbed so the Windows-only branch runs on every
 --- platform.
 
@@ -20,6 +21,15 @@ local function with_env(win32, fn)
   local root = vim.fn.tempname()
   vim.fn.mkdir(root, "p")
   local orig_has, orig_stdpath, orig_scoop = vim.fn.has, vim.fn.stdpath, vim.env.SCOOP
+  local orig_exepath = vim.fn.exepath
+  -- `lsp.core.mason_node` falls back to an `npm install -g` server via `exepath("<name>.cmd")`;
+  -- the machine's global npm installs are not consulted either.
+  vim.fn.exepath = function(name)
+    if name:match("%.cmd$") then
+      return ""
+    end
+    return orig_exepath(name)
+  end
   vim.fn.has = function(feature)
     if feature == "win32" then
       return win32
@@ -35,6 +45,7 @@ local function with_env(win32, fn)
   vim.env.SCOOP = root .. "/scoop"
   local ok, err = pcall(fn, root)
   vim.fn.has, vim.fn.stdpath, vim.env.SCOOP = orig_has, orig_stdpath, orig_scoop
+  vim.fn.exepath = orig_exepath
   pcall(vim.fn.delete, root, "rf")
   assert(ok, err)
 end

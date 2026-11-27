@@ -10,7 +10,7 @@
 ---
 --- `vim.fn.stdpath("data")` is redirected to a throwaway temp directory for
 --- every case, so this never reads or writes the machine's real Mason
---- install. `vim.fn.has("win32")` is stubbed the same way the rest of the
+--- install, and `exepath("<name>.cmd")` finds no global npm install. `vim.fn.has("win32")` is stubbed the same way the rest of the
 --- suite stubs `vim.fn.executable`, so the Windows-only gate is exercised on
 --- every platform this suite runs on, not just Windows.
 
@@ -42,8 +42,18 @@ local function with_data_dir(fn)
     end
     return orig(what)
   end
+  -- The `npm install -g` fallback asks `exepath("<name>.cmd")`: the machine's global npm installs
+  -- (bash-language-server, typescript-language-server, ...) must not leak into a case.
+  local orig_exepath = vim.fn.exepath
+  vim.fn.exepath = function(name)
+    if name:match("%.cmd$") then
+      return ""
+    end
+    return orig_exepath(name)
+  end
   local ok, err = pcall(fn, datadir)
   vim.fn.stdpath = orig
+  vim.fn.exepath = orig_exepath
   pcall(vim.fn.delete, datadir, "rf")
   assert(ok, err)
 end
@@ -172,6 +182,42 @@ describe("lsp.core.mason_node", function()
             "entry path still contains a backslash: " .. cmd[2]
           )
           assert.is_truthy(cmd[2]:find("@tw/pkg/bin/entry%.js$"))
+        end)
+      end)
+    end)
+
+    -- `npm install -g` (no Mason): `<name>` (sh shim, no extension) and `<name>.cmd` lie side by
+    -- side; the bare name and `exepath("<name>")` give the sh shim, which Windows cannot spawn
+    -- (ENOENT, "Spawning language server ... failed"). The `.cmd` is the shim that parses.
+    it("resolves a server installed by npm -g from the .cmd next to its sh shim", function()
+      with_has({ win32 = 1 }, function()
+        with_data_dir(function(datadir)
+          local npm = datadir .. "/npm"
+          local entry_dir = npm .. "/node_modules/typescript-language-server/lib"
+          vim.fn.mkdir(entry_dir, "p")
+          vim.fn.writefile({ "x" }, entry_dir .. "/cli.mjs")
+          vim.fn.writefile({ "#!/bin/sh" }, npm .. "/typescript-language-server")
+          vim.fn.writefile({
+            '"%_prog%"  "%dp0%\\node_modules\\typescript-language-server\\lib\\cli.mjs" %*',
+          }, npm .. "/typescript-language-server.cmd")
+
+          local orig = vim.fn.exepath
+          vim.fn.exepath = function(name)
+            if name == "typescript-language-server.cmd" then
+              return npm .. "/typescript-language-server.cmd"
+            end
+            return orig(name)
+          end
+          local ok, cmd = pcall(mason_node.cmd_or, "typescript-language-server", {
+            "typescript-language-server",
+            "--stdio",
+          }, { "--stdio" })
+          vim.fn.exepath = orig
+          assert(ok, cmd)
+
+          assert.are.equal("node", cmd[1])
+          assert.is_truthy(cmd[2]:find("typescript%-language%-server/lib/cli%.mjs$"), cmd[2])
+          assert.are.equal("--stdio", cmd[3])
         end)
       end)
     end)
