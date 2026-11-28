@@ -64,7 +64,9 @@ local function entry_from_shim(bin_dir, name)
     -- Long-bracket pattern on purpose: no string escapes to get wrong, and
     -- `%%` is a literal `%` to the pattern matcher either way.
     local rel = line:match([["%%dp0%%(.-)"]])
-    if rel and rel ~= "" then
+    -- A real shim first asks `IF EXIST "%dp0%\node.exe"`: with Node installed into the npm prefix
+    -- (nvm-windows, fnm, a zip install) that file exists, but it is the runtime, not the entry.
+    if rel and rel ~= "" and not rel:lower():match("%.exe$") then
       rel = rel:gsub("\\", "/"):gsub("^/+", "")
       local abs = vim.fs.normalize(bin_dir .. "/" .. rel)
       if (vim.uv or vim.loop).fs_stat(abs) then
@@ -100,9 +102,15 @@ function M.cmd(mason_pkg, bin_name)
     -- Not from Mason: `npm install -g` puts `<name>` (an sh shim without an extension) and
     -- `<name>.cmd` side by side. `exepath("<name>")` and the bare name start the sh shim, which
     -- Windows cannot spawn (ENOENT); the `.cmd` is the one that parses.
+    -- On Windows `exepath()` also searches the current directory: a `.cmd` (and its script) in a
+    -- cloned repository would run on opening a file there. Only a shim outside the cwd counts.
     local global = vim.fn.exepath(bin_name .. ".cmd")
     if global ~= "" then
-      entry = entry_from_shim(vim.fs.dirname(vim.fs.normalize(global)), bin_name)
+      local dir = vim.fs.dirname(vim.fs.normalize(global))
+      local cwd = vim.fs.normalize(vim.fn.getcwd())
+      if dir:lower() ~= cwd:lower() then
+        entry = entry_from_shim(dir, bin_name)
+      end
     end
   end
   if not entry then

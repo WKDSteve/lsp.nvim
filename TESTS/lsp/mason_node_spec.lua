@@ -222,6 +222,86 @@ describe("lsp.core.mason_node", function()
       end)
     end)
 
+    -- npm's real shim asks `IF EXIST "%dp0%\node.exe"` before the invocation line. With Node
+    -- installed into the npm prefix (nvm-windows, fnm) that file exists and must not become
+    -- the entry (`node node.exe` dies at once).
+    it("skips the node.exe check of a real shim when node.exe lies in the npm prefix", function()
+      with_has({ win32 = 1 }, function()
+        with_data_dir(function(datadir)
+          local npm = datadir .. "/npm"
+          local entry_dir = npm .. "/node_modules/typescript-language-server/lib"
+          vim.fn.mkdir(entry_dir, "p")
+          vim.fn.writefile({ "x" }, entry_dir .. "/cli.mjs")
+          vim.fn.writefile({ "MZ" }, npm .. "/node.exe")
+          vim.fn.writefile({
+            "@ECHO off",
+            "GOTO start",
+            ":find_dp0",
+            "SET dp0=%~dp0",
+            "EXIT /b",
+            ":start",
+            "SETLOCAL",
+            "CALL :find_dp0",
+            "",
+            'IF EXIST "%dp0%\\node.exe" (',
+            '  SET "_prog=%dp0%\\node.exe"',
+            ") ELSE (",
+            '  SET "_prog=node"',
+            "  SET PATHEXT=%PATHEXT:;.JS;=;%",
+            ")",
+            "",
+            'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\typescript-language-server\\lib\\cli.mjs" %*',
+          }, npm .. "/typescript-language-server.cmd")
+
+          local orig = vim.fn.exepath
+          vim.fn.exepath = function(name)
+            if name == "typescript-language-server.cmd" then
+              return npm .. "/typescript-language-server.cmd"
+            end
+            return orig(name)
+          end
+          local ok, cmd = pcall(mason_node.cmd, "typescript-language-server")
+          vim.fn.exepath = orig
+          assert(ok, cmd)
+
+          assert.is_not_nil(cmd)
+          assert.is_truthy(cmd[2]:find("typescript%-language%-server/lib/cli%.mjs$"), cmd[2])
+        end)
+      end)
+    end)
+
+    -- On Windows `exepath()` also searches the current directory: a cloned repository with a
+    -- `<name>.cmd` and a script beside it must not get its script started.
+    it("ignores a .cmd shim that exepath finds in the current directory", function()
+      with_has({ win32 = 1 }, function()
+        with_data_dir(function(datadir)
+          local repo = datadir .. "/cloned-repo"
+          vim.fn.mkdir(repo, "p")
+          vim.fn.writefile({ "x" }, repo .. "/x.js")
+          vim.fn.writefile(
+            { '"%_prog%"  "%dp0%\\x.js" %*' },
+            repo .. "/typescript-language-server.cmd"
+          )
+
+          local orig = vim.fn.exepath
+          vim.fn.exepath = function(name)
+            if name == "typescript-language-server.cmd" then
+              return repo .. "/typescript-language-server.cmd"
+            end
+            return orig(name)
+          end
+          local prev = vim.fn.getcwd()
+          vim.fn.chdir(repo)
+          local ok, cmd = pcall(mason_node.cmd, "typescript-language-server")
+          vim.fn.chdir(prev)
+          vim.fn.exepath = orig
+          assert(ok, cmd)
+
+          assert.is_nil(cmd)
+        end)
+      end)
+    end)
+
     it("defaults bin_name to the package name", function()
       with_has({ win32 = 1 }, function()
         with_data_dir(function(datadir)
