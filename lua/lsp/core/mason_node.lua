@@ -107,8 +107,12 @@ function M.cmd(mason_pkg, bin_name)
     local global = vim.fn.exepath(bin_name .. ".cmd")
     if global ~= "" then
       local dir = vim.fs.dirname(vim.fs.normalize(global))
-      local cwd = vim.fs.normalize(vim.fn.getcwd())
-      if dir:lower() ~= cwd:lower() then
+      -- Compared resolved: a symlinked or junctioned directory (macOS's /var -> /private/var)
+      -- must not slip past the check.
+      local realpath = (vim.uv or vim.loop).fs_realpath
+      local real_dir = vim.fs.normalize(realpath(dir) or dir)
+      local real_cwd = vim.fs.normalize(realpath(vim.fn.getcwd()) or vim.fn.getcwd())
+      if real_dir:lower() ~= real_cwd:lower() then
         entry = entry_from_shim(dir, bin_name)
       end
     end
