@@ -10,7 +10,7 @@
 ## Optional
 
 Each detected at runtime and degrading to nothing when absent. The pack installs
-and configures most of them for you; mason.nvim, nvzone/menu and ui.nvim it does
+and configures most of them for you; mason.nvim and ui.nvim it does
 not, so those are bring-your-own either way:
 
 | | |
@@ -26,7 +26,6 @@ not, so those are bring-your-own either way:
 | [inc-rename.nvim](https://github.com/smjonas/inc-rename.nvim) | Live-preview rename |
 | [mason.nvim](https://github.com/mason-org/mason.nvim) | Server and tool installation |
 | A completion engine | nvim-cmp or [blink.cmp](https://github.com/saghen/blink.cmp), both wired if present |
-| [nvzone/menu](https://github.com/nvzone/menu) | A host for the context-menu entries — see [FEATURES/INTEGRATIONS.md](FEATURES/INTEGRATIONS.md) |
 | [ui.nvim](https://github.com/WKDSteve/ui.nvim) | Backs `:Lsp doctor` (`ui.kit`, degrades to a warning if missing), the root-scope and workspace-folder pickers, `:Lsp info`'s viewer, `ts_type_lookup`'s viewer, and astro's scaffold prompts (`ui.kit.select`/`ui.kit.input`/`ui.kit.viewer`) — those specific commands need it if actually invoked, the rest of the plugin does not |
 
 `:checkhealth lsp` reports which of them resolved. See [installation.md](installation.md)

@@ -487,10 +487,9 @@ local DEFAULTS = {
     enable = true,
   },
 
-  -- Right-click context menu (nvzone/menu, soft dependency; entries from
+  -- Right-click context menu (entries from
   -- lsp.integrations.menu, mirroring the resolved keymap catalogue --
-  -- see keymaps.preset/keymaps.map). Off automatically when nvzone/menu
-  -- isn't installed -- this only gates whether M.items()/M.submenu()
+  -- see keymaps.preset/keymaps.map). This only gates whether M.items()/M.submenu()
   -- return entries at all.
   menu = {
     enable = true,

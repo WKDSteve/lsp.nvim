@@ -63,7 +63,7 @@ require("lsp.@types.subsystem")
 ---@field enable? boolean # Label the bound key prefixes as which-key groups.
 
 ---@class LspNvim.MenuOpts
----@field enable? boolean # Provide nvzone/menu entries via `lsp.integrations.menu`. No nvzone/menu dependency itself; this only gates whether `M.items()`/`M.submenu()` return entries.
+---@field enable? boolean # Provide context-menu entries via `lsp.integrations.menu`. No menu dependency itself; this only gates whether `M.items()`/`M.submenu()` return entries.
 
 ---@class LspNvim.IntegrationsOpts
 ---@field ui_menu? boolean # Let ui.nvim's right-click menu (`ui.menu`) compose the LSP fly-outs. `false` hides them there only; `items()` still serves any other host. Default true.

@@ -8,7 +8,7 @@ rather than only wiring a plugin up.
 `lsp.integrations.menu` builds entries straight from
 `require("lsp").status().keymaps` — the resolved keymap catalogue, with the
 active `keymaps.preset` and any `keymaps.map` overrides already applied —
-in the shape [nvzone/menu](https://github.com/nvzone/menu) expects, grouped
+in the context-menu entry shape, grouped
 into fly-outs (Navigation, Diagnostics, Formatter, Toggles, Picker, Rename,
 Trouble, Workspace) derived from each entry's catalogue name. Toggles and
 Workspace exist because the naming convention alone put the two on/off pairs

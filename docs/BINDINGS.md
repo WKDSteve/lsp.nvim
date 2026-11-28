@@ -154,8 +154,7 @@ Buffer-local keys outside the catalogue (not affected by `keymaps.*`):
 active `keymaps.preset` and any `keymaps.map` overrides/disables already
 applied — the same anti-drift reasoning `config/KEYMAPS.lua` itself exists
 for. Grouped into fly-outs (Navigation, Rename, Formatter, Diagnostics,
-Trouble, Picker) derived from each entry's catalogue name, in the shape
-[nvzone/menu](https://github.com/nvzone/menu) expects. `rename_leader`,
+Trouble, Picker) derived from each entry's catalogue name, in the context-menu entry shape. `rename_leader`,
 `goto_type_definition_gr` and `code_action_range` are skipped as pure
 alternate-key duplicates of an already-included action; any entry whose
 `requires` names a plugin that

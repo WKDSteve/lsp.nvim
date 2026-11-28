@@ -662,12 +662,11 @@ integrations.ui_menu  (boolean)   Let ui.nvim's right-click menu (`ui.menu`)
                                   hides them there only; `items()` still
                                   serves any other host. Default true.
 menu.enable           (boolean)   Contribute this plugin's entries to the
-                                  right-click context menu (nvzone/menu, a
-                                  soft dependency). The entries mirror the
+                                  right-click context menu
+                                  (`ui.contextmenu`). The entries mirror the
                                   resolved keymap catalogue, so
                                   `keymaps.preset` and `keymaps.map` decide
-                                  what appears. With nvzone/menu absent this
-                                  only gates whether `lsp.integrations.menu`
+                                  what appears. This only gates whether `lsp.integrations.menu`
                                   returns entries at all.
 
 An out-of-range value never raises. It degrades to the documented default and
