@@ -139,5 +139,19 @@ return {
     { steady = 1000, timeout = 10000 },
     { input = "<Esc><Esc>", note = "close it without picking" },
     { wait = "_G.fzf() == nil", timeout = 10000, note = "the picker is gone" },
+
+    -- no function under the cursor: docmap.nvim answers null, which fzf-lua raised on
+    {
+      lua = [[vim.api.nvim_win_set_cursor(0, { 4, 0 })
+      vim.v.errmsg = ""
+      _G.calls = {}]],
+      note = "on the blank line between the requires and the first function",
+    },
+    { input = "lsc", note = "lsc where there is no function" },
+    { steady = 1500, timeout = 30000 },
+    {
+      expect = "_G.fzf() == nil and #_G.calls == 0 and vim.v.errmsg == ''",
+      note = "no picker and no error: lsp.nvim asks first and says there is no function there",
+    },
   },
 }

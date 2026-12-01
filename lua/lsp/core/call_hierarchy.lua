@@ -28,6 +28,11 @@
 --- handler would run again too, and a "jump to the last position" one moved
 --- the cursor to line 1 before the picker asked what was under it.
 ---
+--- **No function under the cursor: a sentence, not a picker.** Before the
+--- picker opens, `prepareCallHierarchy` is asked once. A server answers
+--- `null` on a line without a function, and fzf-lua's picker raises on that;
+--- when every server that answered had nothing, `lsc`/`lsC` say so instead.
+---
 --- **Switching projects needs no bookkeeping here.** docmap.nvim's own
 --- registry keys a handle by root and is fine holding several at once; this
 --- module never uninstalls one, it just asks "is a client already attached to
@@ -42,6 +47,11 @@ local M = {}
 --- client to attach and initialize, in milliseconds.
 ---@type integer
 M.attach_timeout_ms = 2000
+
+--- How long `lsc`/`lsC` waits for `prepareCallHierarchy` before opening
+--- the picker anyway, in milliseconds.
+---@type integer
+M.prepare_timeout_ms = 1000
 
 ---@internal
 ---@return table
@@ -145,6 +155,35 @@ local function ensure_lua_call_hierarchy(bufnr)
 end
 
 ---@internal
+--- Whether the servers know a call-hierarchy item under the cursor. False
+--- only when at least one answered and none had an item: a server answers
+--- `null` on a line without a function, and fzf-lua's picker raises on that
+--- (it indexes `result[1]` of `vim.NIL`). No answer at all (timeout, no
+--- client) leaves the decision to the picker.
+---@param bufnr integer
+---@return boolean known
+local function has_item_under_cursor(bufnr)
+  local win = vim.api.nvim_get_current_win()
+  local results = vim.lsp.buf_request_sync(
+    bufnr,
+    "textDocument/prepareCallHierarchy",
+    function(client)
+      return vim.lsp.util.make_position_params(win, client.offset_encoding)
+    end,
+    M.prepare_timeout_ms
+  )
+  if type(results) ~= "table" or next(results) == nil then
+    return true
+  end
+  for _, response in pairs(results) do
+    if type(response.result) == "table" and response.result[1] ~= nil then
+      return true
+    end
+  end
+  return false
+end
+
+---@internal
 ---@param direction "in"|"out"
 ---@return nil
 local function open_picker(direction)
@@ -173,6 +212,10 @@ local function call_hierarchy(direction)
     if not ensure_lua_call_hierarchy(bufnr) then
       return
     end
+  end
+  if not has_item_under_cursor(bufnr) then
+    notify().info("no function under the cursor to show calls for")
+    return
   end
   open_picker(direction)
 end

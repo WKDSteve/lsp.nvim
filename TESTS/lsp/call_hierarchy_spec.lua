@@ -40,6 +40,8 @@ describe("lsp.core.call_hierarchy", function()
   before_each(function()
     said, restore_notify = capture_notify()
     real_get_clients = vim.lsp.get_clients
+    -- the stubbed clients never answer `prepareCallHierarchy`: no wait for them
+    call_hierarchy.prepare_timeout_ms = 0
     vim.cmd("enew!")
     bufnr = vim.api.nvim_get_current_buf()
     vim.bo[bufnr].filetype = "lua"
@@ -51,6 +53,7 @@ describe("lsp.core.call_hierarchy", function()
     vim.bo[bufnr].modified = false
     restore_notify()
     vim.lsp.get_clients = real_get_clients
+    call_hierarchy.prepare_timeout_ms = 1000
     package.loaded["docmap"] = nil
     package.loaded["lazy"] = nil
     package.loaded["fzf-lua"] = nil
@@ -370,5 +373,57 @@ describe("lsp.core.call_hierarchy", function()
       end
     end
     assert.is_true(warned)
+  end)
+
+  describe("with an answer to prepareCallHierarchy", function()
+    local real_request_sync
+    local opened
+
+    before_each(function()
+      real_request_sync = vim.lsp.buf_request_sync
+      vim.lsp.get_clients = function(filter)
+        if filter and filter.method == "textDocument/prepareCallHierarchy" then
+          return { {} }
+        end
+        return {}
+      end
+      opened = {}
+      package.loaded["fzf-lua"] = {
+        lsp_incoming_calls = function()
+          opened[#opened + 1] = "in"
+        end,
+        lsp_outgoing_calls = function()
+          opened[#opened + 1] = "out"
+        end,
+      }
+    end)
+
+    after_each(function()
+      vim.lsp.buf_request_sync = real_request_sync
+    end)
+
+    it("says so instead of opening a picker when the server answers null", function()
+      -- fzf-lua raises on a null answer (it indexes `result[1]` of vim.NIL)
+      vim.lsp.buf_request_sync = function(_, method)
+        assert.are.equal("textDocument/prepareCallHierarchy", method)
+        return { [1] = { result = vim.NIL } }
+      end
+      call_hierarchy.incoming()
+      call_hierarchy.outgoing()
+      assert.are.same({}, opened)
+      assert.are.same({
+        "info: no function under the cursor to show calls for",
+        "info: no function under the cursor to show calls for",
+      }, said)
+    end)
+
+    it("opens the picker when one server knows an item", function()
+      vim.lsp.buf_request_sync = function()
+        return { [1] = { result = vim.NIL }, [2] = { result = { { name = "helper" } } } }
+      end
+      call_hierarchy.incoming()
+      assert.are.same({ "in" }, opened)
+      assert.are.same({}, said)
+    end)
   end)
 end)
