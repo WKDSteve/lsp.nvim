@@ -14,7 +14,6 @@ local CLIENT = "vim.lsp.get_clients({ bufnr = 0, name = 'lua_ls' })[1]"
 
 return {
   id = "lsp.lua-ls-live",
-  feature = "lsp.servers",
   title = "lsp.nvim with the real lua_ls: hints, health, status, a second package as workspace folder, restart",
   task = "ALL/blaetter-fuer-den-plugin-roadmap-testplan-7-bloecke",
   engine = "rpc",
