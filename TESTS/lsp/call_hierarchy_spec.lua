@@ -368,11 +368,88 @@ describe("lsp.core.call_hierarchy", function()
     call_hierarchy.incoming()
     local warned = false
     for _, line in ipairs(said) do
-      if line:find("^warn:") then
+      if line:find("^warn:") and line:find("scan failed", 1, true) then
         warned = true
       end
     end
-    assert.is_true(warned)
+    assert.is_true(warned, "the warning names why install() failed: " .. table.concat(said, " | "))
+  end)
+
+  describe("the root docmap.nvim scans", function()
+    local top
+    local bufs
+
+    ---@param rel string
+    ---@return integer buf named <top>/<rel>, not read from disk
+    local function buf_at(rel)
+      local b = vim.api.nvim_create_buf(true, false)
+      vim.api.nvim_buf_set_name(b, top .. "/" .. rel)
+      bufs[#bufs + 1] = b
+      return b
+    end
+
+    before_each(function()
+      top = vim.fs.normalize(vim.fn.tempname()) .. "-ch-root"
+      for _, d in ipairs({
+        "/.git",
+        "/lua/single",
+        "/TESTS",
+        "/packages/alpha/lua/alpha",
+        "/packages/alpha/spec",
+      }) do
+        vim.fn.mkdir(top .. d, "p")
+      end
+      top = vim.fs.normalize(vim.uv.fs_realpath(top))
+      bufs = {}
+    end)
+
+    after_each(function()
+      for _, b in ipairs(bufs) do
+        if vim.api.nvim_buf_is_valid(b) then
+          vim.api.nvim_buf_delete(b, { force = true })
+        end
+      end
+      vim.fn.delete(top, "rf")
+    end)
+
+    it("is the package whose lua/ holds the file in a monorepo", function()
+      local b = buf_at("packages/alpha/lua/alpha/util.lua")
+      assert.are.equal(top .. "/packages/alpha", call_hierarchy.docmap_root(b, top))
+    end)
+
+    it("is lua_ls' root when lua/ sits right under it", function()
+      local b = buf_at("lua/single/init.lua")
+      assert.are.equal(top, call_hierarchy.docmap_root(b, top))
+    end)
+
+    it("is lua_ls' root for a file outside every lua/", function()
+      assert.are.equal(top, call_hierarchy.docmap_root(buf_at("TESTS/x_spec.lua"), top))
+      assert.are.equal(
+        top,
+        call_hierarchy.docmap_root(buf_at("packages/alpha/spec/x_spec.lua"), top)
+      )
+    end)
+
+    it("is what install() gets when lsc runs in a package of a monorepo", function()
+      local b = buf_at("packages/alpha/lua/alpha/util.lua")
+      vim.api.nvim_set_current_buf(b)
+      vim.bo[b].filetype = "lua"
+      vim.lsp.get_clients = function()
+        return {}
+      end
+      package.loaded["lsp.servers.lua_ls.rootresolver"] = function()
+        return top
+      end
+      local install_root
+      package.loaded["docmap"] = {
+        install = function(opts)
+          install_root = opts.root
+          error("stop here")
+        end,
+      }
+      call_hierarchy.incoming()
+      assert.are.equal(top .. "/packages/alpha", install_root)
+    end)
   end)
 
   describe("with an answer to prepareCallHierarchy", function()

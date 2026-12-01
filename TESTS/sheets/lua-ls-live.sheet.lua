@@ -12,6 +12,7 @@
 --   `<leader>lsw` adds it back, `<leader>lsp` and `:Lsp root pick` switch the root scope
 -- * M4a Z.222: `lsc` on a function lists its caller, `lsC` what it calls (docmap.nvim beside this checkout answers,
 --   lua_ls has no call hierarchy; without fzf-lua the result is the quickfix list), the project scanned once
+--   ; in a package of the monorepo docmap.nvim scans the package (nearest directory with lua/), not the git root
 -- `:TypeDefPick` and `<leader>wos` need fzf-lua: `lsp.typedefpick-fzf` on the installed config. A skip where
 -- lua-language-server is not on PATH or docmap.nvim is not beside this checkout.
 local CLIENT = "vim.lsp.get_clients({ bufnr = 0, name = 'lua_ls' })[1]"
@@ -50,7 +51,7 @@ return {
       vim.fn.writefile({ "{}" }, root .. "/packages/beta/.luarc.json")
       vim.fn.writefile({ "local M = {}", "", "function M.greet(name, times)", "  return name, times", "end", "",
         "M.greet('x', 2)", "", "return M" }, root .. "/packages/alpha/lua/alpha/init.lua")
-      -- a single-package project for lsc/lsC: docmap.nvim scans <root>/lua, which a monorepo root does not have
+      -- a single-package project for lsc/lsC (the monorepo case follows further down)
       local calls = vim.fs.normalize(vim.fn.tempname()) .. "-calls"
       vim.fn.mkdir(calls .. "/.git", "p")
       vim.fn.mkdir(calls .. "/lua/calls", "p")
@@ -62,6 +63,12 @@ return {
         "function M.helper()", "  return 1", "end", "", "return M" }, _G.calls .. "/lua/calls/util.lua")
       vim.fn.writefile({ "local M = {}", "", "function M.beta_only_marker()", "  return 1", "end", "", "return M" },
         root .. "/packages/beta/lua/beta/init.lua")
+      -- lsc in a package of the monorepo: docmap.nvim scans packages/alpha, the nearest directory with lua/
+      vim.fn.writefile({ "---@module 'alpha.util'", "--- Helpers.", "local M = {}", "", "---Helps.",
+        "function M.helper()", "  return 1", "end", "", "return M" }, root .. "/packages/alpha/lua/alpha/util.lua")
+      vim.fn.writefile({ "---@module 'alpha.use'", "--- Uses.", "local util = require('alpha.util')", "local M = {}",
+        "", "---Uses.", "function M.use()", "  return util.helper()", "end", "", "return M" },
+        root .. "/packages/alpha/lua/alpha/use.lua")
       vim.fn.writefile({ '{ "lightbulb": { "enable": false } }' }, root .. "/.nvim-lsp.json")
       vim.opt.rtp:append(_G.docmap_dir)
       vim.cmd.cd(vim.fn.fnameescape(root))
@@ -322,6 +329,26 @@ return {
     {
       expect = "_G.noted('scanning ') == 1",
       note = "the project was scanned once, for both keys",
+    },
+
+    -- lsc in a package of the monorepo (its git root has no lua/)
+    { lua = "vim.cmd('silent! cclose | silent! only'); vim.fn.setqflist({}, 'r')" },
+    { lua = "vim.cmd.edit(vim.fn.fnameescape(_G.root .. '/packages/alpha/lua/alpha/util.lua'))" },
+    {
+      wait = "vim.fn.maparg('lsc', 'n') ~= ''",
+      timeout = 60000,
+      note = "the keys are there",
+    },
+    { keys = "6G", note = "on function M.helper() of packages/alpha" },
+    { keys = "lsc", note = "lsc: who calls this" },
+    {
+      wait = "_G.qf():find('use', 1, true) ~= nil",
+      timeout = 30000,
+      note = "lsc in a monorepo package lists M.use as the caller",
+    },
+    {
+      expect = "_G.noted('scanning ' .. _G.root .. '/packages/alpha ') == 1 and _G.noted('could not install') == 0",
+      note = "docmap.nvim scanned packages/alpha, the nearest directory with lua/, not the git root",
     },
     { lua = "vim.cmd('silent! cclose | silent! only')" },
 

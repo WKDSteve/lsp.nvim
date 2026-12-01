@@ -12,9 +12,10 @@
 --- "documentation")`, forced through `lazy.nvim` if it is a lazy plugin not yet
 --- loaded; a clear sentence instead of "No results" if it is not there at all.
 --- If it is, `install({ root = …, callhierarchy = true })` for the buffer's own
---- root (`lsp.servers.lua_ls.rootresolver` -- the same root lua_ls itself would
---- use, so this never disagrees with it about project boundaries), then the
---- normal picker. The scan is real work -- ~2s measured on this repository --
+--- root, then the normal picker. That root is the nearest directory whose
+--- `lua/` holds the file, at most up to lua_ls' own root
+--- (`lsp.servers.lua_ls.rootresolver`): docmap.nvim scans `<root>/lua`, and
+--- in a monorepo only the packages have one -- one scan per package there. The scan is real work -- ~2s measured on this repository --
 --- and happens once per project, not once per keypress: a client already
 --- attached to the buffer skips straight to the picker.
 ---
@@ -122,6 +123,39 @@ local function reattach(bufnr)
 end
 
 ---@internal
+--- The root docmap.nvim scans for `bufnr`: the nearest directory, from the
+--- file's own up to lua_ls' root, whose `lua/` holds the file. docmap.nvim
+--- reads `<root>/lua`, which a monorepo's root does not have (each package
+--- does). Without such a directory: lua_ls' root.
+---@param bufnr integer
+---@param root string lua_ls' root for the buffer
+---@return string
+function M.docmap_root(bufnr, root)
+  local name = vim.api.nvim_buf_get_name(bufnr)
+  if name == "" then
+    return root
+  end
+  local file = vim.fs.normalize(name)
+  local top = vim.fs.normalize(root)
+  local dir = vim.fs.dirname(file)
+  while dir do
+    local lua_dir = dir .. "/lua/"
+    if file:sub(1, #lua_dir) == lua_dir and vim.fn.isdirectory(dir .. "/lua") == 1 then
+      return dir
+    end
+    if dir == top then
+      break
+    end
+    local parent = vim.fs.dirname(dir)
+    if parent == dir or #parent < #top then
+      break
+    end
+    dir = parent
+  end
+  return root
+end
+
+---@internal
 --- Install (or reuse) docmap.nvim's call-hierarchy client for this
 --- buffer's own root, and attach it to this buffer specifically.
 ---@param bufnr integer
@@ -133,11 +167,16 @@ local function ensure_lua_call_hierarchy(bufnr)
     return false
   end
 
-  local root = require("lsp.servers.lua_ls.rootresolver")(bufnr)
+  local root = M.docmap_root(bufnr, require("lsp.servers.lua_ls.rootresolver")(bufnr))
   notify().info(("scanning %s for call hierarchy (docmap.nvim, once per project)"):format(root))
-  local ok = pcall(doc.install, { root = root, callhierarchy = true })
+  local ok, err = pcall(doc.install, { root = root, callhierarchy = true })
   if not ok then
-    notify().warn(("docmap.nvim could not install a call-hierarchy handle for %s"):format(root))
+    notify().warn(
+      ("docmap.nvim could not install a call-hierarchy handle for %s: %s"):format(
+        root,
+        tostring(err)
+      )
+    )
     return false
   end
 
