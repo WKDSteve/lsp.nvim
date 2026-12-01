@@ -23,7 +23,10 @@
 --- already fired for a buffer that was open before this function called
 --- `install()`. Re-firing those two events for just this buffer (`nvim_exec_
 --- autocmds`) is the documented attach signal, not a private hook -- the same
---- thing a manual `:e` would have triggered.
+--- thing a manual `:e` would have triggered. Only docmap.nvim's own groups
+--- (`LibDocmapCallHierarchy:<root>`) are fired: every other `BufReadPost`
+--- handler would run again too, and a "jump to the last position" one moved
+--- the cursor to line 1 before the picker asked what was under it.
 ---
 --- **Switching projects needs no bookkeeping here.** docmap.nvim's own
 --- registry keys a handle by root and is fine holding several at once; this
@@ -34,6 +37,11 @@
 ---@see lsp.servers.lua_ls.rootresolver
 
 local M = {}
+
+--- How long the first `lsc`/`lsC` of a project waits for docmap.nvim's
+--- client to attach and initialize, in milliseconds.
+---@type integer
+M.attach_timeout_ms = 2000
 
 ---@internal
 ---@return table
@@ -75,6 +83,35 @@ local function has_call_hierarchy_client(bufnr)
 end
 
 ---@internal
+--- Fire `BufReadPost`/`BufNewFile` for `bufnr` so docmap.nvim attaches its
+--- client: only in docmap.nvim's call-hierarchy groups where there are any,
+--- otherwise for every handler, with the window's view put back afterwards.
+---@param bufnr integer
+---@return nil
+local function reattach(bufnr)
+  local events = { "BufReadPost", "BufNewFile" }
+  local groups = {}
+  for _, au in ipairs(vim.api.nvim_get_autocmds({ event = events })) do
+    if
+      type(au.group_name) == "string" and vim.startswith(au.group_name, "LibDocmapCallHierarchy:")
+    then
+      groups[au.group_name] = true
+    end
+  end
+  if next(groups) then
+    for group in pairs(groups) do
+      vim.api.nvim_exec_autocmds(events, { group = group, buffer = bufnr })
+    end
+    return
+  end
+  local view = vim.fn.winsaveview()
+  vim.api.nvim_exec_autocmds(events, { buffer = bufnr })
+  if vim.api.nvim_get_current_buf() == bufnr then
+    vim.fn.winrestview(view)
+  end
+end
+
+---@internal
 --- Install (or reuse) docmap.nvim's call-hierarchy client for this
 --- buffer's own root, and attach it to this buffer specifically.
 ---@param bufnr integer
@@ -94,8 +131,17 @@ local function ensure_lua_call_hierarchy(bufnr)
     return false
   end
 
-  vim.api.nvim_exec_autocmds({ "BufReadPost", "BufNewFile" }, { buffer = bufnr })
-  return has_call_hierarchy_client(bufnr)
+  reattach(bufnr)
+  -- The client docmap.nvim starts for the buffer answers only once it is
+  -- initialized, a few event-loop turns later: asked right away, the very
+  -- first `lsc` in a project found no client and did nothing at all.
+  local attached = vim.wait(M.attach_timeout_ms, function()
+    return has_call_hierarchy_client(bufnr)
+  end, 10)
+  if not attached then
+    notify().warn("docmap.nvim's call-hierarchy client did not attach to this buffer")
+  end
+  return attached
 end
 
 ---@internal

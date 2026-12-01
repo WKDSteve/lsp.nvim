@@ -46,6 +46,9 @@ describe("lsp.core.call_hierarchy", function()
   end)
 
   after_each(function()
+    -- an empty, unchanged buffer, which the next `enew!` takes over
+    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, {})
+    vim.bo[bufnr].modified = false
     restore_notify()
     vim.lsp.get_clients = real_get_clients
     package.loaded["docmap"] = nil
@@ -151,6 +154,171 @@ describe("lsp.core.call_hierarchy", function()
     assert.are.same({ "in" }, opened)
   end)
 
+  it("waits for a client that attaches only a few event-loop turns later", function()
+    vim.lsp.get_clients = function()
+      return {}
+    end
+    package.loaded["lsp.servers.lua_ls.rootresolver"] = function()
+      return "/project/root"
+    end
+    package.loaded["docmap"] = {
+      install = function(opts)
+        return { root = opts.root }
+      end,
+    }
+    local real_exec = vim.api.nvim_exec_autocmds
+    vim.api.nvim_exec_autocmds = function()
+      -- A real client starts here and is initialized only later.
+      vim.schedule(function()
+        vim.schedule(function()
+          vim.lsp.get_clients = function(filter)
+            if filter and filter.method == "textDocument/prepareCallHierarchy" then
+              return { {} }
+            end
+            return {}
+          end
+        end)
+      end)
+    end
+    local opened = {}
+    package.loaded["fzf-lua"] = {
+      lsp_incoming_calls = function()
+        opened[#opened + 1] = "in"
+      end,
+    }
+
+    call_hierarchy.incoming()
+    vim.api.nvim_exec_autocmds = real_exec
+
+    assert.are.same({ "in" }, opened)
+    assert.are.same(
+      { "info" },
+      vim.tbl_map(function(line)
+        return line:match("^(%a+):")
+      end, said)
+    )
+  end)
+
+  it("warns when the client never attaches", function()
+    vim.lsp.get_clients = function()
+      return {}
+    end
+    package.loaded["lsp.servers.lua_ls.rootresolver"] = function()
+      return "/project/root"
+    end
+    package.loaded["docmap"] = {
+      install = function()
+        return {}
+      end,
+    }
+    local real_exec = vim.api.nvim_exec_autocmds
+    vim.api.nvim_exec_autocmds = function() end
+    local real_timeout = call_hierarchy.attach_timeout_ms
+    call_hierarchy.attach_timeout_ms = 50
+    local opened = false
+    package.loaded["fzf-lua"] = {
+      lsp_incoming_calls = function()
+        opened = true
+      end,
+    }
+
+    call_hierarchy.incoming()
+    vim.api.nvim_exec_autocmds = real_exec
+    call_hierarchy.attach_timeout_ms = real_timeout
+
+    assert.is_false(opened)
+    assert.is_truthy(said[#said]:find("^warn: docmap.nvim's call%-hierarchy client did not attach"))
+  end)
+
+  it("fires only docmap.nvim's groups, not a handler that moves the cursor", function()
+    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { "a", "b", "c", "d", "e", "f" })
+    vim.api.nvim_win_set_cursor(0, { 6, 0 })
+    vim.lsp.get_clients = function()
+      return {}
+    end
+    package.loaded["lsp.servers.lua_ls.rootresolver"] = function()
+      return "/project/root"
+    end
+    local fired = {}
+    local docmap_group =
+      vim.api.nvim_create_augroup("LibDocmapCallHierarchy:/project/root", { clear = true })
+    local other_group = vim.api.nvim_create_augroup("LspSpecLastPosition", { clear = true })
+    package.loaded["docmap"] = {
+      install = function(opts)
+        vim.api.nvim_create_autocmd("BufReadPost", {
+          group = docmap_group,
+          callback = function()
+            fired[#fired + 1] = "docmap"
+            vim.lsp.get_clients = function(filter)
+              if filter and filter.method == "textDocument/prepareCallHierarchy" then
+                return { {} }
+              end
+              return {}
+            end
+          end,
+        })
+        return { root = opts.root }
+      end,
+    }
+    vim.api.nvim_create_autocmd("BufReadPost", {
+      group = other_group,
+      callback = function()
+        fired[#fired + 1] = "last position"
+        vim.api.nvim_win_set_cursor(0, { 1, 0 })
+      end,
+    })
+    local line
+    package.loaded["fzf-lua"] = {
+      lsp_incoming_calls = function()
+        line = vim.api.nvim_win_get_cursor(0)[1]
+      end,
+    }
+
+    call_hierarchy.incoming()
+    vim.api.nvim_del_augroup_by_id(docmap_group)
+    vim.api.nvim_del_augroup_by_id(other_group)
+
+    assert.are.same({ "docmap" }, fired)
+    assert.are.equal(6, line)
+  end)
+
+  it("puts the view back when it has to fire every handler", function()
+    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { "a", "b", "c", "d", "e", "f" })
+    vim.api.nvim_win_set_cursor(0, { 6, 0 })
+    vim.lsp.get_clients = function()
+      return {}
+    end
+    package.loaded["lsp.servers.lua_ls.rootresolver"] = function()
+      return "/project/root"
+    end
+    package.loaded["docmap"] = {
+      install = function(opts)
+        return { root = opts.root }
+      end,
+    }
+    local real_exec = vim.api.nvim_exec_autocmds
+    vim.api.nvim_exec_autocmds = function()
+      vim.api.nvim_win_set_cursor(0, { 1, 0 })
+      vim.lsp.get_clients = function(filter)
+        if filter and filter.method == "textDocument/prepareCallHierarchy" then
+          return { {} }
+        end
+        return {}
+      end
+    end
+    local line
+    package.loaded["fzf-lua"] = {
+      lsp_incoming_calls = function()
+        line = vim.api.nvim_win_get_cursor(0)[1]
+      end,
+    }
+
+    call_hierarchy.incoming()
+    vim.api.nvim_exec_autocmds = real_exec
+
+    assert.are.equal(6, line)
+  end)
+
   it("force-loads a lazy docmap.nvim through lazy.nvim before requiring it", function()
     vim.lsp.get_clients = function()
       return {}
@@ -172,9 +340,12 @@ describe("lsp.core.call_hierarchy", function()
     }
     local real_exec = vim.api.nvim_exec_autocmds
     vim.api.nvim_exec_autocmds = function() end
+    local real_timeout = call_hierarchy.attach_timeout_ms
+    call_hierarchy.attach_timeout_ms = 0
 
     call_hierarchy.incoming()
     vim.api.nvim_exec_autocmds = real_exec
+    call_hierarchy.attach_timeout_ms = real_timeout
 
     assert.are.same({ "docmap.nvim" }, loaded_plugins)
   end)
