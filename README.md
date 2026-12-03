@@ -24,9 +24,8 @@
 
 > Part of the [wkd](https://wkdsteve.github.io/wkd/) family — see this plugin's [page](https://wkdsteve.github.io/wkd/p/lsp/) on the site.
 
-The umbrella for everything LSP in a Neovim config, behind one `:Lsp` command.
-A config's `lua/lsp/**` is usually a pile of settings with the ecosystem left
-behind when it gets extracted — this one takes the ecosystem with it.
+The LSP part of a Neovim config as a plugin, behind one `:Lsp` command: server
+settings together with the surrounding plugins and settings they depend on.
 
 ---
 
