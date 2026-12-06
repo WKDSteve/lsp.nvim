@@ -31,7 +31,7 @@
 --- No report ever returned either field, nothing referenced the class, and no
 --- `---@return` pointed at it -- so it described a module that never existed
 --- and nothing could notice. The classes below are attached to the actual
---- `---@return` annotations, which is the only thing that keeps a type honest.
+--- `---@return` annotations, which is the only thing that keeps a type accurate.
 
 --- One expected server, as `startup` (`lspdoctor.health.check`) judges it.
 ---

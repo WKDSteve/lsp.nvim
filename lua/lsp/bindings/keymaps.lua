@@ -145,7 +145,7 @@ end
 --- startup, measured before and after a real attach on 0.12.2. So the function
 --- now checks the buffer first and returns false when nothing shadows the
 --- catalogue -- which on a current Neovim is every time. The check is what keeps
---- this honest on a version that behaves differently, and it stops the re-bind
+--- this accurate on a version that behaves differently, and it stops the re-bind
 --- from clobbering a buffer-local mapping the *user* set in an ftplugin.
 ---@param cfg LspNvim.Config
 ---@param name string # Catalogue entry name.

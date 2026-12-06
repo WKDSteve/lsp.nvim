@@ -63,7 +63,7 @@ end
 --- Every entry is a *syntax* error rather than a type or lint error, because
 --- syntax is the one thing every language server checks before it does
 --- anything else. A wrong type needs the project to resolve; an unclosed brace
---- does not, so a probe built on syntax stays honest in a directory the server
+--- does not, so a probe built on syntax stays accurate in a directory the server
 --- has not indexed yet.
 ---
 --- `ext` is not decoration: for most servers the file extension, not the

@@ -20,7 +20,7 @@
 ---
 --- **Several results.** One definition opens directly. More than one goes
 --- through `vim.ui.select` first, with the file and the line, because a float
---- has room for one buffer and picking is the honest answer to "which".
+--- has room for one buffer and picking is the correct answer to "which".
 ---
 --- **Buffers it loaded.** A buffer that was not open before the peek is
 --- unloaded again when the peek closes, unless it was modified or is shown

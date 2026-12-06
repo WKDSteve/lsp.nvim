@@ -28,7 +28,7 @@
 ---    client's folders into one nameless list. Which client actually holds
 ---    which folder is the thing one wants to know when a jump does not
 ---    resolve, so `M.folders()` keeps it.
---- 3. **Honest feedback.** `Client:_add_workspace_folder` `print()`s on a
+--- 3. **Accurate feedback.** `Client:_add_workspace_folder` `print()`s on a
 ---    duplicate, and `vim.lsp.buf.remove_workspace_folder` notifies
 ---    "is not currently part of the workspace" *unconditionally* -- on success
 ---    too. Duplicates and unknown folders are therefore resolved here, before

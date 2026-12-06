@@ -768,7 +768,7 @@ local function check_diagnostics()
   end
 
   -- Anything still calling the API directly is invisible from here; naming
-  -- the symptom is the most this report can honestly do about it.
+  -- the symptom is the most this report can do about it.
   health.info(
     "A plugin that calls vim.diagnostic.config() itself is not listed above "
       .. "and will silently override these per key. Have it call "

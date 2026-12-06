@@ -6,7 +6,7 @@
 --- takes an object. `opts.source` carries the name instead, and the spec is
 --- looked up in `lsp.completion.register` at request time.
 ---
---- That indirection is also what keeps the ordering honest: blink resolves the
+--- That indirection is also what keeps the ordering accurate: blink resolves the
 --- module the first time the provider is asked for, which is long after
 --- `setup()` has registered the specs.
 ---

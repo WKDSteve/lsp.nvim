@@ -740,7 +740,7 @@ describe("lsp.tools -- the commands, run", function()
   -- Nothing here raises on an empty unnamed buffer with no client attached,
   -- which is the state every one of these commands is reachable in. Kept as a
   -- case because it is the shape of failure this plugin keeps producing, and
-  -- because `uv` is referenced so the timing note above stays honest.
+  -- because `uv` is referenced so the timing note above stays accurate.
   it("every registered command survives an empty buffer and no client", function()
     require("lsp.tools.eslint_prettier").setup({})
     require("lsp.tools.ts_type_lookup.symbol_picker").attach()

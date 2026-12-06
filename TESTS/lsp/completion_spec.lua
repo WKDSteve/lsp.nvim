@@ -104,7 +104,7 @@ describe("lsp.completion.usage", function()
       -- or that the file has moved since B last looked.
       session_b.bump("ns", "shared")
 
-      -- What a brand new, third session reads afterward is the only honest
+      -- What a brand new, third session reads afterward is the only accurate
       -- measure of what actually persisted.
       package.loaded["lsp.completion.usage"] = nil
       local session_c = require("lsp.completion.usage")

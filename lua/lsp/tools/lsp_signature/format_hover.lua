@@ -16,7 +16,7 @@
 --- Only the last one worked, and nothing produces it here. End to end that
 --- meant `show_hover` reported `sent = true` while no popup ever opened, so the
 --- hover fallback this module documents -- and the LRU cache built to make it
---- cheap -- were unreachable in practice. The module header was honest about
+--- cheap -- were unreachable in practice. The module header was accurate about
 --- what the code did; the call site was the bug, and this is the side worth
 --- moving, because `format_signature_help` next door already covers the other
 --- shape.

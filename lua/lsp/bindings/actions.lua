@@ -801,7 +801,7 @@ end
 --- Type hierarchy in one direction, after checking a client can answer it.
 ---
 --- Few servers do -- clangd, gopls and jdtls, measured; dartls unconfirmed --
---- so on most buffers the honest reply to the key is a sentence, not
+--- so on most buffers the correct reply to the key is a sentence, not
 --- "No results" after a wait.
 ---@param direction "super"|"sub"
 ---@return nil

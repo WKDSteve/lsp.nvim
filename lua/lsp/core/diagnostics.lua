@@ -248,7 +248,7 @@ function M.sources()
     -- "opts.diagnostics", not "user config": it is the resolved option table,
     -- which is only what a user set now that lsp.nvim's own presentation has
     -- moved into `baseline()`. Naming it after the option rather than after
-    -- an assumed author is the honest label.
+    -- an assumed author is the correct label.
     out[#out + 1] = { name = "opts.diagnostics", spec = _applied.__user }
   end
   return out

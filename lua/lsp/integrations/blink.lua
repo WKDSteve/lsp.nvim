@@ -38,7 +38,7 @@ M.note = "completion capabilities (alternative to nvim-cmp)"
 --- `blink.cmp.sources.lib.get_lsp_capabilities()` (blink 1.x).
 ---
 --- A copy rather than a `require` for the startup-cost reason in the module
---- doc; it stays honest because the spec suite compares it against the real
+--- doc; it stays accurate because the spec suite compares it against the real
 --- thing whenever blink is installed. If that test fails, blink changed its
 --- table -- update this one, do not weaken the test.
 ---@type lsp.ClientCapabilities
