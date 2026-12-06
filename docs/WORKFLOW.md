@@ -94,7 +94,7 @@ means nothing.
 
 `attach.use_workspace_diagnostics` is on by default, and the walk is
 asynchronous with a `max_files` gate of 800. Above that it **refuses and says
-so** rather than freezing the editor — so on a large repository the honest
+so** rather than freezing the editor — so on a large repository the likely
 reading of "no workspace diagnostics appeared" is usually "the gate held", not
 "the feature is broken". Check with `:Lsp workspace status`.
 

@@ -52,7 +52,7 @@ float on top, offset a little so a stack reads as a stack. Closing a lower one
 closes what is above it.
 
 One place opens directly. **Several** go through `vim.ui.select` first, with
-file and line, because a float has room for one buffer and picking is the honest
+file and line, because a float has room for one buffer and picking is the right
 answer to "which".
 
 A buffer that was not open before the peek is unloaded again when the peek
