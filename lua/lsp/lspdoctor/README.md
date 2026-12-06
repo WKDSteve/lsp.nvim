@@ -102,7 +102,7 @@ Silence is the finding worth having:
      file to tell the two apart.
 ```
 
-That second hint is the honest limit of the method, and it is printed rather
+That second hint is the limit of the method, and it is printed rather
 than assumed away: a synthetic file can be rejected for being synthetic, and
 this report cannot see the difference between that and a broken pipeline.
 
@@ -116,7 +116,7 @@ is a snippet per filetype rather than a guess: `c`, `cpp`, `cs`, `css`, `go`,
 `java`, `javascript`, `javascriptreact`, `json`, `jsonc`, `lua`, `python`,
 `rust`, `sh`, `bash`, `toml`, `typescript`, `typescriptreact`, `yaml`, `zig`.
 Every one is a *syntax* error, not a type or lint error: syntax is what a server
-checks before it resolves anything, so the probe stays honest in a directory the
+checks before it resolves anything, so the probe stays accurate in a directory the
 server has not finished indexing. On any other filetype the report says so and
 names the ones it covers — guessing would risk reporting a dead pipeline for a
 file that was simply acceptable.
