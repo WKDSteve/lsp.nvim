@@ -137,7 +137,7 @@ describe("lsp.completion.usage", function()
   end)
 
   it("a picked label outranks an unpicked one", function()
-    -- The whole point of the module. Leaving the unpicked item's sortText nil
+    -- The point of the module. Leaving the unpicked item's sortText nil
     -- would lose this: both engines read a missing sortText as "no opinion" and
     -- move on to the next comparator, rather than ranking it last.
     with_temp_state(function(u)

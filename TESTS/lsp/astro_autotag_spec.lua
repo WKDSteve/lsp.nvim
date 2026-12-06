@@ -1,7 +1,7 @@
 --- Covers the one promise `lsp.servers.webdev.astro.autotag` makes: it reports
 --- whether nvim-ts-autotag can do the work, and it never configures it.
 ---
---- The "never configures it" half is the whole point. nvim-ts-autotag has a
+--- The "never configures it" half is the point. nvim-ts-autotag has a
 --- single global `setup()`, so a call from here decides `enable_close`,
 --- `enable_rename` and `enable_close_on_slash` for every filetype in the
 --- editor. It used to make that call; under lazy.nvim it was a no-op behind

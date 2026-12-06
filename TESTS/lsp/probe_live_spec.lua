@@ -29,7 +29,7 @@
 ---   the tally's green is about a gate that never ran,
 --- * and applies *only* to "no server here". A server that is present,
 ---   starts, initializes and then says nothing about a file with a syntax
----   error is a failure, which is the whole point: that is the state this
+---   error is a failure, which is the point: that is the state this
 ---   report was written to catch.
 ---
 --- ## Why these three servers

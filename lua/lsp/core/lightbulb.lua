@@ -648,7 +648,7 @@ function M.status()
 end
 
 --- How many actions in a server response would light the indicator, exposed
---- for the spec suite. It is the whole point of the feature -- the allowlist
+--- for the spec suite. It is the point of the feature -- the allowlist
 --- is what keeps the bulb from being on permanently -- and it is the one part
 --- that can be checked without a language server.
 ---@private

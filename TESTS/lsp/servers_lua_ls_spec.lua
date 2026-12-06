@@ -63,7 +63,7 @@ describe("lsp.servers.lua_ls", function()
 
   describe("find_type_dirs: max_results", function()
     it("stops at max_results when one directory holds more matches than the cap", function()
-      -- The whole point: 500 matching directories are siblings, so they are
+      -- The point: 500 matching directories are siblings, so they are
       -- all appended during a single pass of the inner scandir loop. The old
       -- outer-loop-only check never ran between them and returned all 500 for
       -- `max_results = 10` -- a 50x overshoot handed to lua_ls as

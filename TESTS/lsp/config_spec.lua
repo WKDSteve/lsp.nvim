@@ -409,7 +409,7 @@ describe("lsp.config", function()
       local cfg = reload().setup({ formatter = { on_save = true } })
       assert.is_true(cfg.formatter.on_save)
       -- The field the user did not mention keeps its default rather than
-      -- disappearing, which is the whole point of a deep merge.
+      -- disappearing, which is the point of a deep merge.
       assert.are.equal(DEFAULTS.formatter.timeout_ms, cfg.formatter.timeout_ms)
     end)
   end)

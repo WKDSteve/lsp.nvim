@@ -105,7 +105,7 @@ function M.build_runtime_library()
   -- parsing them: a probe file got no diagnostics at all within 60s, where the
   -- same file reported `unused-local` before. $VIMRUNTIME/lua is what carries
   -- the `vim.*` meta definitions, and lazydev (enabled in lsp/core/attach)
-  -- pulls in plugin types on demand, which is the whole point of it.
+  -- pulls in plugin types on demand, which is the point of it.
   if vim.env.VIMRUNTIME and vim.env.VIMRUNTIME ~= "" then
     library[#library + 1] = vim.env.VIMRUNTIME .. "/lua"
   end

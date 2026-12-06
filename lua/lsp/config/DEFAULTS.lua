@@ -450,7 +450,7 @@ local DEFAULTS = {
   --- reader the source falls back to `extra.lua` alone.
   ---
   --- Read at setup time regardless of which completion engine is active --
-  --- that is the whole point. Wiring it from nvim-cmp's `opts` (as the config
+  --- that is the point. Wiring it from nvim-cmp's `opts` (as the config
   --- did until 2026-08-23) meant switching to blink silently dropped it.
   completion = {
     personal_names = {

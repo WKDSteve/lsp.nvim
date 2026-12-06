@@ -50,7 +50,7 @@ describe("lsp.diagnostics.util severity", function()
       assert.are.equal(S.WARN, util.parse_severity("Warn"))
     end)
 
-    -- The whole point of this function: a typo must not widen the filter.
+    -- The point of this function: a typo must not widen the filter.
     it("reports an unknown word instead of silently meaning 'all'", function()
       local sev, err = util.parse_severity("eror")
       assert.is_nil(sev)
