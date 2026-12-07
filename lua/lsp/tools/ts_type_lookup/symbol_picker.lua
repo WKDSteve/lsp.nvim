@@ -9,14 +9,14 @@
 --- screen.
 ---
 --- fzf-lua answers the same request with `lsp_workspace_symbols`, and fzf-lua
---- is already this plugin's picker -- `<leader>dos`, `<leader>wos`,
+--- is already this plugin's picker -- `<leader>dS`, `<leader>wS`,
 --- `<leader>do` and `<leader>wo` are `<cmd>FzfLua …<cr>` entries in the keymap
 --- catalogue. Two backends for the same kind of list meant two sets of keys
 --- *inside* the picker, two preview behaviours, and two plugins to have
 --- installed for one feature. Now it is one.
 ---
 --- **What changes at the keyboard**: `:TypeDefPick` opens the same window as
---- `<leader>wos`, with fzf-lua's preview and its open actions, instead of a
+--- `<leader>wS`, with fzf-lua's preview and its open actions, instead of a
 --- Telescope window whose only action was a vsplit.
 ---
 --- **What does not change**: Telescope is still a dependency of the plugin as
@@ -45,7 +45,7 @@ local M = {}
 function M.pick(query)
   local ok, fzf = pcall(require, "fzf-lua")
   if not ok then
-    notify.warn("fzf-lua is not installed -- it is the picker `<leader>wos` uses too")
+    notify.warn("fzf-lua is not installed -- it is the picker `<leader>wS` uses too")
     return false
   end
 

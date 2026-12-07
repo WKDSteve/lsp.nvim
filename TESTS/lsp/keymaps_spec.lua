@@ -58,6 +58,62 @@ describe("lsp.config.KEYMAPS", function()
       end
     end)
 
+    -- A default key that is the start of another one only fires after `timeoutlen`: Neovim waits to see whether the
+    -- longer one follows. <leader>do/<leader>dos and <leader>wo/<leader>wos did that until the symbol pickers moved
+    -- to <leader>dS/<leader>wS. Only the shorter keys named here are known and kept on purpose.
+    ---@param entries table<string, LspNvim.KeymapSpec>
+    ---@param allowed table<string, true> "<mode> <lhs>" of a shorter key that may stay a prefix
+    ---@return string[]
+    local function prefix_collisions(entries, allowed)
+      local keys = {}
+      for name, spec in pairs(entries) do
+        local modes = type(spec.mode) == "table" and spec.mode or { spec.mode }
+        ---@cast modes string[]
+        for _, mode in ipairs(spec.lhs ~= nil and modes or {}) do
+          keys[#keys + 1] = { mode = mode, lhs = spec.lhs, name = name }
+        end
+      end
+      local found = {}
+      for _, short in ipairs(keys) do
+        for _, long in ipairs(keys) do
+          if
+            short.mode == long.mode
+            and #long.lhs > #short.lhs
+            and long.lhs:sub(1, #short.lhs) == short.lhs
+            and not allowed[short.mode .. " " .. short.lhs]
+          then
+            found[#found + 1] = ("%s %s (%s) is a prefix of %s (%s)"):format(
+              short.mode,
+              short.lhs,
+              short.name,
+              long.lhs,
+              long.name
+            )
+          end
+        end
+      end
+      table.sort(found)
+      return found
+    end
+
+    it("no default key is the start of another one in the same mode", function()
+      -- <leader>xl (Trouble location list) under <leader>xld/xli/xlr/xls/xlt: open, Stefan decides (nvim-config task
+      -- elf-weitere-prefix-kollisionen-der-leader-tasten-aufloesen)
+      local allowed = { ["n <leader>xl"] = true }
+      assert.are.same({}, prefix_collisions(KEYMAPS.entries, allowed))
+      assert.are.same(
+        {
+          "n <leader>do (a) is a prefix of <leader>dos (b)",
+        },
+        prefix_collisions({
+          a = { lhs = "<leader>do", mode = "n" },
+          b = { lhs = "<leader>dos", mode = "n" },
+          c = { lhs = "<leader>dS", mode = "x" },
+        }, {}),
+        "a planted collision is reported, the other mode is not"
+      )
+    end)
+
     it("`requires` names a plugin, never an empty string", function()
       for name, spec in pairs(KEYMAPS.entries) do
         if spec.requires ~= nil then

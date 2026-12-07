@@ -432,14 +432,14 @@ local entries = {
   -- section 7's `integrations/picker`, i.e. phase 4 -- pretending to have it
   -- now would mean an indirection with one implementation behind it.
   picker_document_symbols = {
-    lhs = "<leader>dos",
+    lhs = "<leader>dS",
     mode = "n",
     rhs = "<cmd>FzfLua lsp_document_symbols<cr>",
     desc = "Picker: document symbols",
     requires = "fzf-lua",
   },
   picker_workspace_symbols = {
-    lhs = "<leader>wos",
+    lhs = "<leader>wS",
     mode = "n",
     rhs = "<cmd>FzfLua lsp_live_workspace_symbols<cr>",
     desc = "Picker: workspace symbols (live)",

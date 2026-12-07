@@ -99,14 +99,14 @@ under any preset.
 | `peek_definition` | `lsp` | n | — | — | Peek definition (floating, editable) |
 | `peek_type_definition` | `lsT` | n | — | — | Peek type definition (floating, editable) |
 | `picker_document_diagnostics` | `<leader>do` | n | `fzf-lua` | yes | Picker: document diagnostics |
-| `picker_document_symbols` | `<leader>dos` | n | `fzf-lua` | yes | Picker: document symbols |
+| `picker_document_symbols` | `<leader>dS` | n | `fzf-lua` | yes | Picker: document symbols |
 | `picker_finder` | `lsf` | n | `fzf-lua` | — | Picker: finder (references + implementations + definitions) |
 | `picker_incoming_calls` | `lsc` | n | — | yes | Picker: incoming calls (who calls this) |
 | `picker_outgoing_calls` | `lsC` | n | — | yes | Picker: outgoing calls (what this calls) |
 | `picker_type_sub` | `lsH` | n | — | — | Picker: subtypes of this type |
 | `picker_type_super` | `lsh` | n | — | — | Picker: supertypes of this type |
 | `picker_workspace_diagnostics` | `<leader>wo` | n | `fzf-lua` | yes | Picker: workspace diagnostics |
-| `picker_workspace_symbols` | `<leader>wos` | n | `fzf-lua` | yes | Picker: workspace symbols (live) |
+| `picker_workspace_symbols` | `<leader>wS` | n | `fzf-lua` | yes | Picker: workspace symbols (live) |
 | `qf_next` | `]q` | n | — | yes | Next quickfix entry |
 | `qf_prev` | `[q` | n | — | yes | Prev quickfix entry |
 | `rename` | `grn` | n | — | — | Rename symbol |

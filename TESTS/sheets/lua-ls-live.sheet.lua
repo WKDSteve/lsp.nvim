@@ -13,7 +13,7 @@
 -- * M4a Z.222: `lsc` on a function lists its caller, `lsC` what it calls (docmap.nvim beside this checkout answers,
 --   lua_ls has no call hierarchy; without fzf-lua the result is the quickfix list), the project scanned once
 --   ; in a package of the monorepo docmap.nvim scans the package (nearest directory with lua/), not the git root
--- `:TypeDefPick` and `<leader>wos` need fzf-lua: `lsp.typedefpick-fzf` on the installed config. A skip where
+-- `:TypeDefPick` and `<leader>wS` need fzf-lua: `lsp.typedefpick-fzf` on the installed config. A skip where
 -- lua-language-server is not on PATH or docmap.nvim is not beside this checkout.
 local CLIENT = "vim.lsp.get_clients({ bufnr = 0, name = 'lua_ls' })[1]"
 -- docmap.nvim beside this checkout: `lsc`/`lsC` in a Lua buffer ask it for the call hierarchy lua_ls lacks

@@ -1,4 +1,4 @@
--- `:TypeDefPick` and `<leader>wos` open the same fzf-lua window (plugin roadmap testplan M4a Z.220), and `lsc` in a Lua
+-- `:TypeDefPick` and `<leader>wS` open the same fzf-lua window (plugin roadmap testplan M4a Z.220), and `lsc` in a Lua
 -- file opens fzf-lua's incoming calls from docmap.nvim's client (lspsaga live check A11; the scan once per project is in
 -- `lsp.lua-ls-live`; task lsp.nvim/blaetter-fuer-den-rest-von-lsp-im-plugin-roadmap-testplan). On the installed config
 -- (`config = "user"`): fzf-lua, the fzf binary and docmap.nvim only come from there. The sheet records which fzf-lua
@@ -15,7 +15,7 @@ end)()]]
 
 return {
   id = "lsp.typedefpick-fzf",
-  title = "lsp.nvim on the installed config: :TypeDefPick and <leader>wos open the same fzf-lua window, lsc too",
+  title = "lsp.nvim on the installed config: :TypeDefPick and <leader>wS open the same fzf-lua window, lsc too",
   task = "lsp.nvim/blaetter-fuer-den-rest-von-lsp-im-plugin-roadmap-testplan",
   config = "user",
   sizes = { { rows = 40, cols = 140 } },
@@ -59,7 +59,7 @@ return {
     },
     {
       wait = "(function() local c = vim.lsp.get_clients({ bufnr = 0, name = 'lua_ls' })[1]"
-        .. " return c ~= nil and c.initialized == true end)() and vim.fn.maparg('<leader>wos', 'n') ~= ''",
+        .. " return c ~= nil and c.initialized == true end)() and vim.fn.maparg('<leader>wS', 'n') ~= ''",
       timeout = 120000,
       note = "lua_ls serves the file, lsp.nvim's keys are there",
     },
@@ -78,12 +78,12 @@ return {
     { wait = "_G.fzf() == nil", timeout = 10000, note = "the picker is gone" },
     {
       lua = [[vim.api.nvim_feedkeys(vim.keycode("<Leader>wos"), "m", false)]],
-      note = "<leader>wos",
+      note = "<leader>wS",
     },
     {
       wait = "_G.fzf() ~= nil",
       timeout = 30000,
-      note = "M4a: <leader>wos opens an fzf-lua window",
+      note = "M4a: <leader>wS opens an fzf-lua window",
     },
     {
       expect = "_G.shape() == _G.typedef_shape",

@@ -19,7 +19,7 @@ catalogue entry `word_help` has no default key; `keymaps = false` switches it of
 
 ## One picker, not two
 
-The four picker keymaps (`<leader>dos`, `<leader>wos`, `<leader>do`,
+The four picker keymaps (`<leader>dS`, `<leader>wS`, `<leader>do`,
 `<leader>wo`) are fzf-lua, and so is `:TypeDefPick`. It used to be 171 lines of
 hand-rolled Telescope — its own finder, entry maker, buffer previewer and
 single `<CR>` action — answering the same `workspace/symbol` request fzf-lua
@@ -59,7 +59,7 @@ says so instead of a wait and then "No results".
 - **Module:** `tools/ts_type_lookup/symbol_picker.lua`, `integrations/picker.lua`,
   `core/call_hierarchy.lua` (the Lua fallback)
 - **Commands:** `:TypeDefPick [symbol]`
-- **Keys:** `<leader>dos`, `<leader>wos`, `<leader>do`, `<leader>wo`, `lsc`, `lsC`
+- **Keys:** `<leader>dS`, `<leader>wS`, `<leader>do`, `<leader>wo`, `lsc`, `lsC`
 
 ## Completion source
 
