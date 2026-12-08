@@ -120,7 +120,7 @@ under any preset.
 | `trouble_diag_next` | `]w` | n | `trouble` | yes | Next entry in the open Trouble diagnostics list |
 | `trouble_diag_prev` | `[w` | n | `trouble` | yes | Prev entry in the open Trouble diagnostics list |
 | `trouble_implementations` | `<leader>xli` | n | `trouble` | — | Trouble: implementations |
-| `trouble_loclist` | `<leader>xl` | n | `trouble` | yes | Trouble: location list |
+| `trouble_loclist` | `<leader>xL` | n | `trouble` | yes | Trouble: location list |
 | `trouble_outline` | `<leader>xo` | n | `trouble` | — | Trouble: outline sidebar (document symbols) |
 | `trouble_qflist` | `<leader>xq` | n | `trouble` | yes | Trouble: quickfix list |
 | `trouble_references` | `<leader>xlr` | n | `trouble` | — | Trouble: references |

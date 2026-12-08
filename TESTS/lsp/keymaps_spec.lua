@@ -97,9 +97,9 @@ describe("lsp.config.KEYMAPS", function()
     end
 
     it("no default key is the start of another one in the same mode", function()
-      -- <leader>xl (Trouble location list) under <leader>xld/xli/xlr/xls/xlt: open, Stefan decides (nvim-config task
-      -- elf-weitere-prefix-kollisionen-der-leader-tasten-aufloesen)
-      local allowed = { ["n <leader>xl"] = true }
+      -- No exceptions: the Trouble location list moved from <leader>xl (the start of <leader>xld/xli/xlr/xls/xlt)
+      -- to <leader>xL.
+      local allowed = {}
       assert.are.same({}, prefix_collisions(KEYMAPS.entries, allowed))
       assert.are.same(
         {

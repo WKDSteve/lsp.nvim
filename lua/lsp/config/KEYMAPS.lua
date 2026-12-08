@@ -398,7 +398,7 @@ local entries = {
     requires = "trouble",
   },
   trouble_loclist = {
-    lhs = "<leader>xl",
+    lhs = "<leader>xL",
     mode = "n",
     rhs = "<cmd>Trouble loclist<cr>",
     desc = "Trouble: location list",
