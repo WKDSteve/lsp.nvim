@@ -77,7 +77,7 @@ return {
     { input = "<Esc><Esc>", note = "close it without picking" },
     { wait = "_G.fzf() == nil", timeout = 10000, note = "the picker is gone" },
     {
-      lua = [[vim.api.nvim_feedkeys(vim.keycode("<Leader>wos"), "m", false)]],
+      lua = [[vim.api.nvim_feedkeys(vim.keycode("<Leader>wS"), "m", false)]],
       note = "<leader>wS",
     },
     {

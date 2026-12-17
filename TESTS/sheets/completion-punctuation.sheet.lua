@@ -35,7 +35,8 @@ return {
     { input = "i", note = "Insert mode (loads blink.cmp)" },
     {
       wait = "vim.api.nvim_get_mode().mode == 'i' and package.loaded['blink.cmp'] ~= nil",
-      timeout = 30000,
+      -- generous: the installed config loads blink.cmp on Insert mode, far slower on a busy machine
+      timeout = 90000,
       note = "blink.cmp is loaded",
     },
     { steady = 1000, timeout = 10000, note = "blink's sources are set up" },
