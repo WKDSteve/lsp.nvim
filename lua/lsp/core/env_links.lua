@@ -631,9 +631,7 @@ function M.heading_index(path, only_cached)
   end
   -- Neovim hides a UTF-8 byte order mark; `fs.read` does not, and it would
   -- glue itself to the first line and hide a `# Title` there.
-  if content:sub(1, 3) == "\239\187\191" then
-    content = content:sub(4)
-  end
+  content = require("lib.lua.strings.core").strip_bom(content)
 
   local index = {} ---@type LspNvim.EnvLink.HeadingIndex
   local anchors = {} ---@type LspNvim.EnvLink.Anchor[]
