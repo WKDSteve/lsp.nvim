@@ -441,7 +441,7 @@ describe("lsp.core.supervisor", function()
 
       package.loaded["lsp.lspdoctor.health"] = nil
       local health = require("lsp.lspdoctor.health")
-      local lines = health.startup and health.startup(vim.api.nvim_get_current_buf()) or nil
+      local lines = health.check and health.check(vim.api.nvim_get_current_buf()) or nil
 
       if type(lines) == "table" then
         local text = table.concat(lines, "\n")
