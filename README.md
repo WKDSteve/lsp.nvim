@@ -99,4 +99,8 @@ lsp.nvim is released under the [MIT License](https://opensource.org/licenses/MIT
 - [hover.nvim](https://github.com/WKDSteve/hover.nvim): The signature help of lsp.nvim uses the float of hover.nvim (`hover.float`) when it is installed. ([picture](assets/graphs/pair/lsp.nvim--hover.nvim.png))
 - [ui.nvim](https://github.com/WKDSteve/ui.nvim): The root-scope and workspace pickers of lsp.nvim are built on `ui.kit.select` of ui.nvim. ([picture](assets/graphs/pair/lsp.nvim--ui.nvim.png))
 - [lib.nvim](https://github.com/WKDSteve/lib.nvim): the shared base of the plugins.
+
+**Used by**
+
+- [ui.nvim](https://github.com/WKDSteve/ui.nvim): The right-click menu of ui.nvim shows an LSP fly-out with the entries of lsp.nvim (`lsp.integrations.menu`) when it is installed. ([picture](assets/graphs/pair/ui.nvim--lsp.nvim.png))
 <!-- connections:end -->
