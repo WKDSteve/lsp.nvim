@@ -70,6 +70,13 @@ function M.set_targets(win, by_index)
   targets[win] = by_index
 end
 
+--- Whether a window has anything to click.
+---@param win integer
+---@return boolean
+function M.has_targets(win)
+  return targets[win] ~= nil
+end
+
 --- Whether the last mouse click was answered here, asked once. A host that
 --- replays a right click on the winbar and then opens a menu of its own uses it
 --- to leave that menu closed.
