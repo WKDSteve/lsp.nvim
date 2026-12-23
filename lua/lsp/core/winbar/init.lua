@@ -504,6 +504,16 @@ function M.setup(opts)
     desc = "lsp.nvim: forget the symbol-refresh timer of an unloaded buffer",
   })
 
+  autocmd.create("WinClosed", function(args)
+    local win = tonumber(args.match)
+    if win then
+      click.set_targets(win, nil)
+    end
+  end, {
+    group = group,
+    desc = "lsp.nvim: forget the breadcrumb click targets of a closed window",
+  })
+
   -- A colorscheme change clears every group, the derived chip ones included.
   -- The strings already in a winbar name them, so they are redefined under the
   -- same names. Scheduled: a colorscheme may re-link groups on the same event,
