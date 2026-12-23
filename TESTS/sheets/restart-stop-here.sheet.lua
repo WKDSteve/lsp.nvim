@@ -80,7 +80,4 @@ return {
     },
   },
   judge = {},
-  manual = {
-    "the same on a real .txt and a real Lua file of a git repository with your own servers installed (lua_ls, ts_ls): N/N is the number of servers you see in :Lsp servers",
-  },
 }

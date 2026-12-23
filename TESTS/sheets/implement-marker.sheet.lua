@@ -111,7 +111,4 @@ return {
     },
   },
   judge = {},
-  manual = {
-    "with a real tsserver on a real project the marker updates without a visible flicker while typing fast (the stub answers at once)",
-  },
 }

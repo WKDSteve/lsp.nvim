@@ -239,4 +239,7 @@ clean.
 * `TESTS/lsp/pty_fzf_spec.lua` runs a real Neovim with a real fzf-lua inside tmux (WSL on Windows, testing.nvim's
   `testing.pty`; editor `TESTS/pty/init.lua`) and reads the terminal screen: the fzf windows of `lsa`, `gra`,
   `lsh`/`lsH` and `lsc`/`lsC`. Without tmux, the fzf binary or fzf-lua it prints `n/a  <reason>` (a reported skip).
-* `lspsaga-by-hand.sheet.lua` lists what still needs your real servers, font and external program.
+* `lspsaga-real-tsserver.sheet.lua` and `lspsaga-real-gopls-stop.sheet.lua` do the same with the real tsserver, gopls,
+  lua_ls, fzf-lua and gitsigns of this machine, and check that `:LspStopHere` leaves no server process behind. They
+  are a reported skip where one of them is missing (every CI runner). What is left for a person, the look of the
+  winbar separator in your font and `gx` opening the external program, is in `winbar-separator` and `gx-on-env-link`.

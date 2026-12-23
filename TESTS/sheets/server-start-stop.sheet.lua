@@ -65,7 +65,4 @@ return {
     },
   },
   judge = {},
-  manual = {
-    "the same with your own servers on a real project: `:Lsp servers` names them, and after :LspStopHere the process list (Task Manager, `ps`) has no lua-language-server / tsserver of that project left",
-  },
 }
