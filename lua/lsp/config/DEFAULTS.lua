@@ -161,6 +161,10 @@ local DEFAULTS = {
     -- window's right edge, or splits it evenly between both, via the
     -- 'winbar'/'statusline' built-in `%=` item.
     align = "left",
+    -- Mouse on the folder and file parts (symbols have no click). Per button:
+    -- "copy" (menu to copy the absolute or relative path or the name), "menu"
+    -- (context menu of the folder or file) or false.
+    click = { enable = true, left = "copy", right = "menu" },
     -- How many symbols may follow the file, per filetype. Markdown is capped
     -- at one because marksman reports headings as a nested outline: without
     -- the cap a cursor in an H3 draws `file > H1 > H2 > H3`, which is a table

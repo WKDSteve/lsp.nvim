@@ -112,6 +112,7 @@ require("lsp.@types.subsystem")
 ---@field max_symbols? table<string, integer|false> # Symbols allowed after the file, per filetype. `false` lifts a default cap.
 ---@field debounce_ms? integer # Between the last cursor movement and the repaint.
 ---@field refresh_ms? integer # Between the last edit and the next document-symbol request.
+---@field click? { enable?: boolean, left?: "copy"|"menu"|false, right?: "copy"|"menu"|false } # Mouse on the folder and file parts.
 
 ---@class LspNvim.PeekOpts
 ---@field width? number # Fraction of the editor when <= 1, cells above.

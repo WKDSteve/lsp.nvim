@@ -44,6 +44,7 @@ local notify = require("lib.nvim.notify").create("[lsp.core.winbar]")
 local autocmd = require("lib.nvim.bindings.autocmd")
 local debounce = require("lib.nvim.debounce")
 local symbols = require("lsp.core.symbols")
+local click = require("lsp.core.winbar.click")
 local render = require("lsp.core.winbar.render")
 local kinds = require("lsp.core.winbar.kinds")
 
@@ -198,7 +199,7 @@ function M.parts(input)
 
   if state.show_file then
     if input.name ~= "" then
-      ---@type string[]
+      ---@type { name: string, path: string }[]
       local dirs = {}
       local dir = vim.fn.fnamemodify(input.name, ":h")
       for _ = 1, state.folder_level do
@@ -206,7 +207,7 @@ function M.parts(input)
         if tail == "" or tail == "." then
           break
         end
-        table.insert(dirs, 1, tail)
+        table.insert(dirs, 1, { name = tail, path = dir })
         local parent = vim.fn.fnamemodify(dir, ":h")
         if parent == dir then
           break
@@ -214,13 +215,19 @@ function M.parts(input)
         dir = parent
       end
       for _, d in ipairs(dirs) do
-        out[#out + 1] = { role = "folder", icon = kinds.FOLDER, text = d }
+        out[#out + 1] = { role = "folder", icon = kinds.FOLDER, text = d.name, path = d.path }
       end
     end
 
     local file = input.name ~= "" and vim.fn.fnamemodify(input.name, ":t") or "[No Name]"
     local icon, hl = file_icon(input.name, input.filetype)
-    out[#out + 1] = { role = "file", icon = icon, icon_hl = hl, text = file }
+    out[#out + 1] = {
+      role = "file",
+      icon = icon,
+      icon_hl = hl,
+      text = file,
+      path = input.name ~= "" and input.name or nil,
+    }
   end
 
   local cap = state.max_symbols[input.filetype]
@@ -256,6 +263,19 @@ function M.build(win)
     filetype = vim.bo[bufnr].filetype,
     path = path,
   })
+
+  ---@type table<integer, LspWinbar.Target>
+  local targets = {}
+  if click.enabled() then
+    for i, part in ipairs(parts) do
+      if part.path then
+        part.click = i
+        targets[i] = { path = part.path, kind = part.role }
+      end
+    end
+  end
+  click.set_targets(win, targets)
+
   return render.render(
     parts,
     { chips = state.chips, separator = state.separator, align = state.align }
@@ -388,6 +408,7 @@ function M.setup(opts)
       end
     end
   end
+  click.setup(opts.click)
   state.chips = opts.chips ~= false
   state.align = (opts.align == "right" or opts.align == "center") and opts.align or "left"
   if type(opts.debounce_ms) == "number" and opts.debounce_ms >= 0 then

@@ -124,6 +124,14 @@ There is no `underline` anywhere in `core/winbar/`; what you see is the active
 colorscheme's own `WinBar` highlight group. `:hi WinBar gui=NONE` (or an
 equivalent colorscheme override) removes it, independent of `align` or `chips`.
 
+**Clicks.** The folder and file parts answer the mouse (`winbar.click`): a left click opens a menu that copies the
+absolute path, the path relative to the window's working directory, or the name; a right click opens the segment's
+context menu (open, show in the system explorer, copy; for the file also rename and delete through fileops.nvim's
+`:File` when installed, and what ui.nvim's menu offers for the buffer under "More"). A folder has no rename or delete.
+Symbol parts have no click. `click = { enable = false }` removes the click regions; `left` and `right` are each
+`"copy"`, `"menu"` or `false`. With ui.nvim's global right-click menu, an ui.nvim that knows
+`lsp.core.winbar.click.take()` is needed, else its buffer menu opens as well.
+
 **Who owns `'winbar'`.** It is window-local, and this module writes it only on
 windows showing a normal buffer with a language server attached (`buftype` is
 empty, not a float — a peek window is a float and has its own title; the

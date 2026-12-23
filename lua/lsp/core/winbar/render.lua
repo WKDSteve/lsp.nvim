@@ -37,6 +37,9 @@
 
 local api = vim.api
 
+--- The global `lsp.core.winbar.click` defines.
+local CLICK_FUNC = "LspNvimWinbarClick"
+
 local M = {}
 
 -- Explicit codepoints, not literal glyphs -- same reason as `winbar.kinds`.
@@ -48,6 +51,8 @@ local RIGHT_CAP = vim.fn.nr2char(0xE0B4)
 ---@field text string
 ---@field icon string|nil
 ---@field icon_hl string|nil # Group that colours the icon: the devicon's, or the symbol kind's.
+---@field path string|nil # What a folder or file part stands for.
+---@field click integer|nil # Number of its click region; none without one.
 
 ---@class LspWinbar.RenderOpts
 ---@field chips boolean # Rounded chips, or the flat string.
@@ -269,6 +274,9 @@ function M.render(parts, opts)
   local drawn = {}
   for i, part in ipairs(parts) do
     drawn[i] = opts.chips and chip(part, i == 1) or flat(part)
+    if part.click then
+      drawn[i] = ("%%%d@v:lua.%s@%s%%X"):format(part.click, CLICK_FUNC, drawn[i])
+    end
   end
 
   local body
