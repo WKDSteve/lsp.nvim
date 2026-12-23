@@ -798,6 +798,25 @@ function M.finder()
 end
 
 ---@internal
+--- Make `method` count as supported on the clients that prepared the type hierarchy.
+---
+--- Neovim 0.12 looks `typeHierarchy/supertypes` and `/subtypes` up under a
+--- capability of that very name, which no server sends: `supports_method()` is
+--- false, `vim.lsp.buf_request()` asks nobody, and fzf-lua's picker never opens.
+--- `typeHierarchyProvider`, which the client was found by, covers both requests
+--- in the protocol. Set per client, and only where Neovim gets it wrong.
+---@param clients vim.lsp.Client[]
+---@param method "typeHierarchy/supertypes"|"typeHierarchy/subtypes"
+---@return nil
+local function declare_hierarchy(clients, method)
+  for _, client in ipairs(clients) do
+    if client.server_capabilities and not client:supports_method(method) then
+      client.server_capabilities[method] = true
+    end
+  end
+end
+
+---@internal
 --- Type hierarchy in one direction, after checking a client can answer it.
 ---
 --- Few servers do -- clangd, gopls and jdtls, measured; dartls unconfirmed --
@@ -816,6 +835,10 @@ local function type_hierarchy(direction)
   end
   local fzf = fzf_lua()
   if fzf then
+    declare_hierarchy(
+      clients,
+      direction == "super" and "typeHierarchy/supertypes" or "typeHierarchy/subtypes"
+    )
     fzf[direction == "super" and "lsp_type_super" or "lsp_type_sub"]()
     return
   end

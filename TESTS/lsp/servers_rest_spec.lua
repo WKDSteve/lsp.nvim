@@ -593,6 +593,21 @@ describe("lsp.servers (the modules without their own spec)", function()
   end)
 
   ------------------------------------------------------------------------------
+  -- gopls
+  ------------------------------------------------------------------------------
+
+  describe("gopls", function()
+    -- gopls dropped it and answered every start with a "this setting is deprecated" message.
+    it("does not send memoryMode", function()
+      forget("gopls")
+      require("lsp.servers.gopls").setup(shared, { enable = false })
+      local settings = vim.lsp.config["gopls"].settings.gopls
+      assert.is_true(settings.staticcheck)
+      assert.is_nil(settings.memoryMode)
+    end)
+  end)
+
+  ------------------------------------------------------------------------------
   -- webdev/ssp
   ------------------------------------------------------------------------------
 

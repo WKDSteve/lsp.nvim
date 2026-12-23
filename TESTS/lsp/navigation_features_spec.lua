@@ -373,6 +373,52 @@ describe("the lspsaga replacement: actions", function()
       assert.are.same({ "super", "sub" }, called)
     end)
 
+    -- Failed before the fix on Neovim 0.12: buf_request() took the client for one that cannot answer
+    -- `typeHierarchy/*`, so the picker's request went nowhere and the key did nothing.
+    it(
+      "lets the picker's request reach a server that only declares typeHierarchyProvider",
+      function()
+        local S = dofile(vim.fn.getcwd() .. "/TESTS/support/stub_server.lua")
+        local buf = vim.api.nvim_create_buf(true, false)
+        vim.api.nvim_set_current_buf(buf)
+        local id = S.start({
+          name = "types",
+          bufnr = buf,
+          capabilities = { typeHierarchyProvider = true },
+          handlers = {
+            ["typeHierarchy/supertypes"] = function()
+              return { "super" }
+            end,
+            ["typeHierarchy/subtypes"] = function()
+              return { "sub" }
+            end,
+          },
+        })
+        vim.wait(2000, function()
+          return #vim.lsp.get_clients({ bufnr = buf, id = id }) == 1
+        end, 5)
+        local answers = {}
+        ---What fzf-lua does for the second half of the request.
+        local function ask(method)
+          local res = vim.lsp.buf_request_sync(buf, method, { item = {} }, 1000)
+          answers[#answers + 1] = res and res[id] and res[id].result[1] or "nobody asked"
+        end
+        package.loaded["fzf-lua"] = {
+          lsp_type_super = function()
+            ask("typeHierarchy/supertypes")
+          end,
+          lsp_type_sub = function()
+            ask("typeHierarchy/subtypes")
+          end,
+        }
+        actions.type_super()
+        actions.type_sub()
+        vim.lsp.get_client_by_id(id):stop(true)
+        vim.api.nvim_buf_delete(buf, { force = true })
+        assert.are.same({ "super", "sub" }, answers)
+      end
+    )
+
     it("falls back to Neovim's own request without fzf-lua", function()
       vim.lsp.get_clients = function()
         return { {} }

@@ -21,7 +21,6 @@ function M.setup(shared, opts)
         staticcheck = true,
         gofumpt = true,
         analyses = { unusedparams = true, shadow = true },
-        memoryMode = "DegradeClosed",
         directoryFilters = { "-**/node_modules", "-**/dist", "-**/.git" },
       },
     },
