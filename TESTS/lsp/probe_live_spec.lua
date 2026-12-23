@@ -168,9 +168,12 @@ describe("lsp.lspdoctor.probe (live)", function()
       names = { bin .. ".cmd", bin .. ".exe", bin .. ".bat", bin }
     end
 
+    -- WSL appends the PATH of Windows: a server found below /mnt/<drive> is the one of Windows, it
+    -- starts and initializes but cannot read a Linux path, and then says nothing for 30 s.
+    local wsl = vim.fn.has("wsl") == 1
     for _, name in ipairs(names) do
       local path = vim.fn.exepath(name)
-      if path ~= "" then
+      if path ~= "" and not (wsl and path:find("^/mnt/%a/")) then
         return path
       end
     end
