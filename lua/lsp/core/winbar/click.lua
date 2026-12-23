@@ -18,11 +18,6 @@ local api = vim.api
 
 local M = {}
 
---- Name of the global function the `%@` item calls. A plain name rather than a
---- `v:lua.require'…'` expression, which `'statusline'` does not parse reliably.
----@type string
-M.FUNC = "LspNvimWinbarClick"
-
 ---@class LspWinbar.Target
 ---@field path string
 ---@field kind "folder"|"file"
@@ -207,7 +202,12 @@ function M.dispatch(win, index, button)
   end)
 end
 
-_G[M.FUNC] = function(index, _, button)
+--- What the `%@` item of the bar calls (`v:lua.require'…'.on_click`).
+---@param index integer  The number of the click region.
+---@param _ integer      Clicks in a row.
+---@param button string
+---@return nil
+function M.on_click(index, _, button)
   local win = vim.fn.getmousepos().winid
   M.dispatch(win ~= 0 and win or api.nvim_get_current_win(), index, button)
 end

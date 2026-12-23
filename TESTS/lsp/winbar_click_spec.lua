@@ -69,11 +69,64 @@ describe("lsp.core.winbar.click", function()
       { role = "file", text = "a.lua", click = 3 },
       { role = "symbol", text = "M" },
     }, { chips = false, separator = " > " })
-    assert.is_truthy(out:find("%3@v:lua.LspNvimWinbarClick@", 1, true))
+    assert.is_truthy(out:find("%3@v:lua.require'lsp.core.winbar.click'.on_click@", 1, true))
     local _, regions = out:gsub("%%%d+@v:lua", "")
     local _, ends = out:gsub("%%X", "")
     assert.are.equal(1, regions)
     assert.are.equal(1, ends)
+  end)
+
+  it("reaches the handler with a real mouse click, and adds no global", function()
+    local bar = render.render({
+      { role = "folder", text = "FOLDER", click = 3 },
+      { role = "symbol", text = "SYMBOL" },
+    }, { chips = false, separator = " > " })
+    local chan = vim.fn.jobstart(
+      { vim.v.progpath, "--embed", "--clean", "-n", "-i", "NONE" },
+      { rpc = true }
+    )
+    local function child(...)
+      return vim.rpcrequest(chan, ...)
+    end
+    local ok, result = pcall(function()
+      child("nvim_ui_attach", 80, 20, {})
+      child(
+        "nvim_exec_lua",
+        [[
+          local bar, rtp = ...
+          vim.o.runtimepath = rtp
+          vim.o.mouse = "a"
+          _G.clicks = {}
+          require("lsp.core.winbar.click").dispatch = function(_, index, button)
+            _G.clicks[#_G.clicks + 1] = index .. button
+          end
+          vim.wo.winbar = bar
+          vim.cmd("redraw!")
+        ]],
+        { bar, vim.o.runtimepath }
+      )
+      local at = child("nvim_eval_statusline", bar, { use_winbar = true }).str:find("FOLDER") - 1
+      -- One click at a time: Neovim drops a press that comes while it still reads the one before.
+      local function press(button, col, want)
+        child("nvim_input_mouse", button, "press", "", 0, 0, col)
+        child("nvim_input_mouse", button, "release", "", 0, 0, col)
+        vim.wait(3000, function()
+          return child("nvim_exec_lua", "return #_G.clicks", {}) >= want
+        end, 20)
+      end
+      press("left", at + 10, 0) -- the symbol: no region
+      press("left", at + 1, 1)
+      press("right", at + 1, 2)
+      return {
+        clicks = child("nvim_exec_lua", "return table.concat(_G.clicks, ' ')", {}),
+        global = child("nvim_exec_lua", "return rawget(_G, 'LspNvimWinbarClick') ~= nil", {}),
+      }
+    end)
+    vim.fn.jobstop(chan)
+    vim.fn.jobwait({ chan }, 3000)
+    assert.is_true(ok, tostring(result))
+    assert.are.equal("3l 3r", result.clicks)
+    assert.is_false(result.global)
   end)
 
   it("opens the copy menu on a left click and the context menu on a right click", function()

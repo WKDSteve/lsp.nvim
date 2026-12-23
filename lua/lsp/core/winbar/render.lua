@@ -37,8 +37,8 @@
 
 local api = vim.api
 
---- The global `lsp.core.winbar.click` defines.
-local CLICK_FUNC = "LspNvimWinbarClick"
+--- The click handler, by its module: a global of its own would be visible to every other plugin.
+local CLICK_FUNC = "require'lsp.core.winbar.click'.on_click"
 
 local M = {}
 
