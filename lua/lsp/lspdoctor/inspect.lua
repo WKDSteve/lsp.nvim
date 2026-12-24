@@ -26,6 +26,14 @@ end
 
 -- Utils -----------------------------------------------------------------------
 
+--- Does this capability say yes? A provider is `true` or an options table, and
+--- `false` is as much a no as an absent one.
+---@param provider any
+---@return boolean
+local function provides(provider)
+  return provider ~= nil and provider ~= false
+end
+
 ---@param b boolean|nil
 ---@return string
 local function yesno(b)
@@ -158,7 +166,7 @@ local function detect_conflicts(entries)
   local fmt, diagp = {}, {}
   for _, e in ipairs(entries) do
     local caps = e.client.server_capabilities or {}
-    if caps.documentFormattingProvider == true then
+    if provides(caps.documentFormattingProvider) then
       fmt[#fmt + 1] = e.label
     end
     -- Only pull diagnostics are visible here: push diagnostics
@@ -233,7 +241,7 @@ local function pick_formatter(entries)
   local labels, names = {}, {}
   for _, e in ipairs(entries) do
     local caps = e.client.server_capabilities or {}
-    if caps.documentFormattingProvider == true then
+    if provides(caps.documentFormattingProvider) then
       labels[#labels + 1] = e.label
       names[#names + 1] = e.name
     end
@@ -392,16 +400,20 @@ local function generate_report(mode, bufnr)
         lines[#lines + 1] =
           string.format("  offsetEncoding: `%s`", tostring(c.offset_encoding or "nil"))
         lines[#lines + 1] =
-          string.format("  completionProvider: %s", yesno(caps.completionProvider ~= nil))
+          string.format("  completionProvider: %s", yesno(provides(caps.completionProvider)))
         lines[#lines + 1] =
-          string.format("  definitionProvider: %s", yesno(caps.definitionProvider ~= nil))
+          string.format("  definitionProvider: %s", yesno(provides(caps.definitionProvider)))
+        lines[#lines + 1] = string.format(
+          "  documentFormatting: %s",
+          yesno(provides(caps.documentFormattingProvider))
+        )
         lines[#lines + 1] =
-          string.format("  documentFormatting: %s", yesno(caps.documentFormattingProvider == true))
-        lines[#lines + 1] = string.format("  codeAction: %s", yesno(caps.codeActionProvider ~= nil))
+          string.format("  codeAction: %s", yesno(provides(caps.codeActionProvider)))
         lines[#lines + 1] =
-          string.format("  semanticTokens: %s", yesno(caps.semanticTokensProvider ~= nil))
-        lines[#lines + 1] = string.format("  inlayHints: %s", yesno(caps.inlayHintProvider ~= nil))
-        lines[#lines + 1] = string.format("  codeLens: %s", yesno(caps.codeLensProvider ~= nil))
+          string.format("  semanticTokens: %s", yesno(provides(caps.semanticTokensProvider)))
+        lines[#lines + 1] =
+          string.format("  inlayHints: %s", yesno(provides(caps.inlayHintProvider)))
+        lines[#lines + 1] = string.format("  codeLens: %s", yesno(provides(caps.codeLensProvider)))
         lines[#lines + 1] = ""
       end
     end

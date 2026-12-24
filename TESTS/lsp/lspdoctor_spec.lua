@@ -280,6 +280,38 @@ describe("lsp.lspdoctor", function()
   end)
 
   describe("inspect", function()
+    -- A provider is a boolean or an options table. The formatting ones counted
+    -- for `true` only, the others for anything but nil, so a server answering
+    -- `{ workDoneProgress = true }` "could not format" and one answering
+    -- `false` "had" the feature.
+    it("reads a provider the way the protocol writes it", function()
+      local real = vim.lsp.get_clients
+      vim.lsp.get_clients = function()
+        return {
+          {
+            id = 1,
+            name = "table_ls",
+            offset_encoding = "utf-16",
+            server_capabilities = {
+              documentFormattingProvider = { workDoneProgress = true },
+              definitionProvider = false,
+              codeActionProvider = { codeActionKinds = { "quickfix" } },
+            },
+          },
+        }
+      end
+      local mod = require("lsp.lspdoctor.inspect")
+      mod.setup({ show_capabilities = true })
+      local ok, lines = pcall(mod.capabilities, vim.api.nvim_get_current_buf())
+      vim.lsp.get_clients = real
+      assert.is_true(ok, tostring(lines))
+      local text = table.concat(lines, "\n")
+      assert.truthy(text:find("LSP clients able to format: table_ls", 1, true), text)
+      assert.truthy(text:find("documentFormatting: yes", 1, true), text)
+      assert.truthy(text:find("definitionProvider: no", 1, true), text)
+      assert.truthy(text:find("codeAction: yes", 1, true), text)
+    end)
+
     ---@return table
     local function inspect()
       package.loaded["lsp.lspdoctor.inspect"] = nil
