@@ -84,6 +84,15 @@ describe("lazy executable resolution", function()
       assert.is_true(shellharden.stdin)
     end)
 
+    -- conform's own prettier definition is `--stdin-filepath $FILENAME`, and
+    -- `prepend_args` is put in front of it: the option was passed twice.
+    it("does not hand prettier the file path a second time", function()
+      local prettier = setup_capture().formatters.prettier
+      for _, key in ipairs({ "args", "prepend_args", "append_args" }) do
+        assert.is_nil(prettier[key], key)
+      end
+    end)
+
     it("does not repeat the $PATH walk on a second resolve", function()
       local opts = setup_capture()
       opts.formatters.shellharden.command({}, {})
