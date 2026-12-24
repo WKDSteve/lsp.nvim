@@ -134,6 +134,32 @@ describe("lsp.tools.eslint_prettier", function()
     pcall(vim.api.nvim_buf_delete, buf, { force = true })
   end)
 
+  -- libuv: a killed process has exit code 0 plus the signal.
+  it("a tool ended by a signal is not reported as done", function()
+    reload_with_stubbed_spawn()
+    local said, notify = {}, vim.notify
+    vim.notify = function(msg)
+      said[#said + 1] = msg
+    end
+    local code
+    require("lsp.tools.eslint_prettier.eslint.fix").eslint_fix(buf, function(c)
+      code = c
+    end)
+    require("lsp.tools.eslint_prettier.prettier.format").prettier_format(buf)
+    for _, on_done in ipairs(pending) do
+      on_done({ ok = false, code = 0, signal = 9, stdout = "", stderr = "" })
+    end
+    vim.wait(200, function()
+      return #said >= 2
+    end, 10)
+    vim.notify = notify
+    assert.equals(137, code)
+    local all = table.concat(said, "\n")
+    assert.is_nil(all:find("eslint_d: fixed", 1, true))
+    assert.is_nil(all:find("prettier: formatted", 1, true))
+    assert.is_truthy(all:find("prettier failed", 1, true))
+  end)
+
   -- Both tools rewrite the same path on disk. Started in one tick they race,
   -- and the slower one's write is the file's final state -- the other's work
   -- is simply gone. Measured with a 2 s eslint stub and an instant prettier
