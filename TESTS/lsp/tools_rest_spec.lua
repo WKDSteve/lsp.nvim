@@ -74,6 +74,40 @@ describe("lsp.tools.eslint_prettier.core.check_config", function()
     assert.is_true(check.has_eslint(dir))
   end)
 
+  -- The names the two tools document. Each has to count as a config, and has to
+  -- mark its directory as the project root: with no package.json next to it the
+  -- root was the repository, where the config is not.
+  it("knows every config file name the tools document", function()
+    local find_root = require("lsp.tools.eslint_prettier.core.find_root")
+    local names = { has_eslint = {}, has_prettier = { ".prettierrc" } }
+    for _, ext in ipairs({ "js", "mjs", "cjs", "ts", "mts", "cts" }) do
+      table.insert(names.has_eslint, "eslint.config." .. ext)
+      table.insert(names.has_prettier, "prettier.config." .. ext)
+      table.insert(names.has_prettier, ".prettierrc." .. ext)
+    end
+    for _, ext in ipairs({ "json", "yml", "yaml", "json5", "toml" }) do
+      table.insert(names.has_prettier, ".prettierrc." .. ext)
+    end
+
+    local missed = {}
+    for has, files in pairs(names) do
+      for _, name in ipairs(files) do
+        local repo = project({ [".git"] = "gitdir: elsewhere" })
+        vim.fn.mkdir(repo .. "/web/src", "p")
+        vim.fn.writefile({ "" }, repo .. "/web/" .. name)
+        if not check[has](repo .. "/web") then
+          missed[#missed + 1] = has .. ": " .. name
+        end
+        local buf = vim.fn.bufadd(repo .. "/web/src/a.ts")
+        if vim.fs.basename(find_root(buf) or "") ~= "web" then
+          missed[#missed + 1] = "find_root: " .. name
+        end
+      end
+    end
+    table.sort(missed)
+    assert.are.same({}, missed)
+  end)
+
   it("answers false for an unnamed buffer's nil root", function()
     assert.is_false(check.has_eslint(nil))
     assert.is_false(check.has_prettier(nil))
