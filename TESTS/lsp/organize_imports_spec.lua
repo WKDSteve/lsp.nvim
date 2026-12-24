@@ -288,6 +288,25 @@ describe("lsp.core.util.organize_imports_sync", function()
     }, sent)
   end)
 
+  -- A server that ignores `only` answers with every action it has for the
+  -- range, and all of them were applied: `:w` ran a refactoring.
+  it("applies only the kind it asked for", function()
+    local applied = {}
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.lsp.util.apply_workspace_edit = function(edit)
+      applied[#applied + 1] = edit.id
+    end
+    answering({
+      { title = "a", kind = "refactor.inline", edit = { id = "refactor" } },
+      { title = "b", kind = "source.organizeImports", edit = { id = "wanted" } },
+      { title = "c", kind = "source.organizeImports.ts", edit = { id = "sub-kind" } },
+      { title = "d", kind = "source.organizeImportsNot", edit = { id = "other kind" } },
+      { title = "e", edit = { id = "no kind" } },
+    })
+    assert.is_true(require("lsp.core.util").organize_imports_sync(0, "source.organizeImports", 100))
+    assert.are.same({ "wanted", "sub-kind", "no kind" }, applied)
+  end)
+
   it("returns false without requesting when no client is attached", function()
     vim.lsp.get_clients = function()
       return {}

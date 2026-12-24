@@ -93,6 +93,20 @@ local function client_supports_code_action_kind(client, kind)
   return true
 end
 
+--- Is `action` one that was asked for with `only = { kind }`?
+---
+--- Not every server honours `only`, and what comes back is applied on save
+--- without a question. A kind covers its sub-kinds (`source.organizeImports`
+--- covers `source.organizeImports.ts`); an action without a kind is taken at
+--- the server's word.
+---@param action table
+---@param kind string
+---@return boolean
+local function wanted_action(action, kind)
+  local k = action.kind
+  return type(k) ~= "string" or k == kind or vim.startswith(k, kind .. ".")
+end
+
 --- Run a `source.*` code action (e.g. "source.organizeImports") synchronously
 --- and apply whatever it returns before returning control to the caller.
 ---
@@ -169,6 +183,9 @@ function M.organize_imports_sync(bufnr, kind, timeout_ms)
     local actions = ok and type(res) == "table" and res.result or nil
 
     if type(actions) == "table" then
+      actions = vim.tbl_filter(function(action)
+        return wanted_action(action, kind)
+      end, actions)
       for _, action in ipairs(actions) do
         if action.edit then
           -- This client's encoding, not the first eligible one's. Edits from a
