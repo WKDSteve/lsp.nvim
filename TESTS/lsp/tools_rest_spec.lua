@@ -9,6 +9,7 @@
 --- the failures are silent, and each needs a project on disk or a client
 --- behaving a particular way before it says anything at all.
 
+local file_uri = require("lib.nvim.uri")
 local uv = vim.uv or vim.loop
 
 ---@param files table<string, string>  # relative path -> contents
@@ -621,7 +622,7 @@ describe("lsp.tools.deprecated_help", function()
     end
 
     dispatch.notification("textDocument/publishDiagnostics", {
-      uri = vim.uri_from_bufnr(buf),
+      uri = file_uri.from_buf(buf),
       diagnostics = {
         diag(0, 26, "Field `tbl_add_reverse_lookup` is deprecated."),
         diag(1, 23, "Field `buf_get_clients` is deprecated."),
@@ -696,7 +697,7 @@ describe("lsp.tools.deprecated_help", function()
     })
 
     dispatch.notification("textDocument/publishDiagnostics", {
-      uri = vim.uri_from_bufnr(buf),
+      uri = file_uri.from_buf(buf),
       diagnostics = {
         {
           range = { start = { line = 0, character = 4 }, ["end"] = { line = 0, character = 26 } },
@@ -773,7 +774,7 @@ describe("lsp.tools.deprecated_help", function()
       return { id = 1, name = "lua_ls", offset_encoding = "utf-16" }
     end
     local ok, err = pcall(lsp_common.server_callbacks.lua_ls, nil, {
-      uri = vim.uri_from_bufnr(b),
+      uri = file_uri.from_buf(b),
       diagnostics = {
         {
           message = "Deprecated.",

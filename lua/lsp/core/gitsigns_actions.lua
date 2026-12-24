@@ -219,7 +219,7 @@ end
 ---@param params table
 ---@return table[]
 function M.code_actions(params)
-  local bufnr = vim.uri_to_bufnr(params.textDocument.uri)
+  local bufnr = require("lsp.core.uri").to_bufnr(params.textDocument.uri)
   local range = params.range
   if not range or not M.touches_hunk(bufnr, range.start.line, range["end"].line) then
     return {}

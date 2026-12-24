@@ -5,6 +5,7 @@
 --- project once and holds the result. Both were correct about the data and
 --- wrong about its extent.
 
+local file_uri = require("lib.nvim.uri")
 local tracker = dofile(vim.fn.getcwd() .. "/TESTS/support/scratch.lua")
 
 describe("lsp.servers.marksman.diagnostics_handler", function()
@@ -47,7 +48,7 @@ describe("lsp.servers.marksman.diagnostics_handler", function()
   end
 
   -- `republish_all` walked every URI it had ever cached, and Neovim's own
-  -- publishDiagnostics handler resolves a URI through `vim.uri_to_bufnr`,
+  -- publishDiagnostics handler resolves a URI through `vim.fn.bufadd`,
   -- which *creates* a buffer when none exists. So one `:LspMdHints` brought
   -- back a buffer for every markdown file the session had visited, with its
   -- diagnostics on it. Measured: close a file, toggle, and it is back.
@@ -65,7 +66,7 @@ describe("lsp.servers.marksman.diagnostics_handler", function()
 
     vim.cmd.edit(vim.fn.fnameescape(path))
     local bufnr = vim.api.nvim_get_current_buf()
-    local uri = vim.uri_from_bufnr(bufnr)
+    local uri = file_uri.from_buf(bufnr)
     handler(nil, { uri = uri, diagnostics = one_hint() }, {
       client_id = 1,
       method = "textDocument/publishDiagnostics",
@@ -86,7 +87,7 @@ describe("lsp.servers.marksman.diagnostics_handler", function()
   end)
 
   -- The server and Neovim spell one file differently: marksman sends
-  -- `file:///e%3A/repos/x.md` where `vim.uri_from_bufnr` says
+  -- `file:///e%3A/repos/x.md` where Neovim says
   -- `file:///e:/repos/x.md` (measured on Windows). Comparing raw URIs made
   -- every open buffer look closed, so `republish_all` dropped it from the cache
   -- and the hints toggle did nothing until the server's next push. A
@@ -105,7 +106,7 @@ describe("lsp.servers.marksman.diagnostics_handler", function()
     end
 
     vim.cmd.edit(vim.fn.fnameescape(path))
-    local uri = vim.uri_from_bufnr(vim.api.nvim_get_current_buf())
+    local uri = file_uri.from_buf(vim.api.nvim_get_current_buf())
     local odd = uri:gsub("/([^/])([^/]*)$", function(first, rest)
       return ("/%%%02X%s"):format(first:byte(), rest)
     end)

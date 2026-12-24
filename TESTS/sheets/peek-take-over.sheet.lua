@@ -21,7 +21,7 @@ return {
       _G.main, _G.other = root .. "/main.stubft", root .. "/other.stubft"
       vim.cmd.edit(vim.fn.fnameescape(_G.main))
       vim.bo.filetype = "stubft"
-      local target = vim.uri_from_fname(_G.other)
+      local target = require("lib.nvim.uri").from_fname(_G.other)
       S.start({
         name = "stubdef", bufnr = 0, root = root, capabilities = { definitionProvider = true },
         handlers = { ["textDocument/definition"] = function()

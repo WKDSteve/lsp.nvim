@@ -106,7 +106,7 @@ local function write_uri_buffers(uris)
   for _, uri in ipairs(uris) do
     if not seen[uri] then
       seen[uri] = true
-      local bufnr = vim.uri_to_bufnr(uri) -- loads buffer if not loaded yet
+      local bufnr = require("lsp.core.uri").to_bufnr(uri) -- loads buffer if not loaded yet
       if
         vim.api.nvim_buf_is_loaded(bufnr)
         and vim.bo[bufnr].modifiable

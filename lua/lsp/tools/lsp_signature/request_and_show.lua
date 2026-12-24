@@ -134,7 +134,7 @@ return function(bufnr, callback)
             and client.workspace_folders[1]
             and client.workspace_folders[1].uri
           if origin then
-            footer = vim.uri_to_fname(origin)
+            footer = require("lsp.core.uri").to_fname(origin)
           else
             -- fallback to buffer name
             footer = vim.api.nvim_buf_get_name(bufnr)

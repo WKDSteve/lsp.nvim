@@ -4,6 +4,7 @@
 --- has both folders, the real `$NAME` one and the one the value names. What a
 --- person typed or configured is still expanded, once.
 
+local file_uri = require("lib.nvim.uri")
 local tracker = dofile(vim.fn.getcwd() .. "/TESTS/support/scratch.lua")
 
 local NAME, OUTER = "LSP_NVIM_LITERAL_SPEC", "LSP_NVIM_LITERAL_SPEC_OUTER"
@@ -213,7 +214,7 @@ describe("a folder called $NAME", function()
       notify = function(_, method, params)
         if method == "textDocument/didOpen" then
           sent[#sent + 1] =
-            vim.fs.normalize(vim.uri_to_fname(params.textDocument.uri), { expand_env = false })
+            vim.fs.normalize(file_uri.to_fname(params.textDocument.uri), { expand_env = false })
         end
         return true
       end,

@@ -9,6 +9,8 @@
 --- Every case was reproduced against the adapter before it was fixed; the
 --- comment above each one carries the measurement rather than a description.
 
+local file_uri = require("lib.nvim.uri")
+
 describe("lsp.integrations.blink", function()
   local saved
 
@@ -551,7 +553,7 @@ describe("lsp.integrations.inc_rename", function()
       bufs[i] = vim.fn.bufadd(path)
       vim.fn.bufload(bufs[i])
       vim.api.nvim_buf_set_lines(bufs[i], 0, -1, false, { "new" })
-      edits[i] = { textDocument = { uri = vim.uri_from_bufnr(bufs[i]) }, edits = { {} } }
+      edits[i] = { textDocument = { uri = file_uri.from_buf(bufs[i]) }, edits = { {} } }
     end
     vim.bo[bufs[1]].readonly = true
 

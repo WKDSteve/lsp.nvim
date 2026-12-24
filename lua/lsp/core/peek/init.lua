@@ -414,7 +414,7 @@ end
 ---@param target LspPeek.Target
 ---@return integer bufnr, boolean fresh
 local function load_buffer(target)
-  local bufnr = vim.uri_to_bufnr(target.uri)
+  local bufnr = require("lsp.core.uri").to_bufnr(target.uri)
   local fresh = not api.nvim_buf_is_loaded(bufnr)
   if fresh then
     vim.fn.bufload(bufnr)
@@ -493,7 +493,7 @@ end
 ---@param target LspPeek.Target
 ---@return string
 local function describe(target)
-  local path = vim.fn.fnamemodify(vim.uri_to_fname(target.uri), ":~:.")
+  local path = vim.fn.fnamemodify(require("lsp.core.uri").to_fname(target.uri), ":~:.")
   return ("%s:%d"):format(path, target.lnum + 1)
 end
 

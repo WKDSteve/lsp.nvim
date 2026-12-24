@@ -75,7 +75,7 @@ local seeded = false
 --- The file key is the normalized, case-folded path (`M.key`), not the URI the
 --- server sent: a server and Neovim spell one file differently -- measured on
 --- Windows, `file:///E:/x` from a server against `file:///e:/x` from
---- `vim.uri_from_bufnr` -- and `release_buffer` has a buffer, not a URI, to
+--- Neovim -- and `release_buffer` has a buffer, not a URI, to
 --- look the push up by.
 ---@type table<string, table<integer, LspNvim.WorkspaceProjects.Held>>
 local held = {}
@@ -390,7 +390,7 @@ end
 
 ---@internal
 --- Whether a loaded buffer holds the file `folded` (normalized and folded).
---- Compared by name rather than resolved through `vim.uri_to_bufnr`, which
+--- Compared by name rather than resolved through `lsp.core.uri.to_bufnr`, which
 --- would *create* the buffer.
 ---@param folded string
 ---@return boolean
@@ -433,7 +433,7 @@ function M.hold_push(err, result, ctx, conf)
     return false
   end
 
-  local ok, fname = pcall(vim.uri_to_fname, result.uri)
+  local ok, fname = pcall(require("lsp.core.uri").to_fname, result.uri)
   if not ok or type(fname) ~= "string" then
     return false
   end

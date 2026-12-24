@@ -22,7 +22,7 @@ local function get_root()
         return cfg.root_dir
       end
       if cfg.workspace_folders and cfg.workspace_folders[1] and cfg.workspace_folders[1].uri then
-        return vim.uri_to_fname(cfg.workspace_folders[1].uri)
+        return require("lsp.core.uri").to_fname(cfg.workspace_folders[1].uri)
       end
     end
   end
@@ -124,7 +124,7 @@ local function loc_to_path_range(item)
     or item.targetSelectionRange
     or item.targetRange
     or (item.location and item.location.range)
-  local fname = uri and vim.uri_to_fname(uri) or nil
+  local fname = uri and require("lsp.core.uri").to_fname(uri) or nil
   local srow = (range and range.start and range.start.line or 0) + 1
   local scol = (range and range.start and range.start.character or 0) + 1
   local erow = (range and range["end"] and range["end"].line or 0) + 1

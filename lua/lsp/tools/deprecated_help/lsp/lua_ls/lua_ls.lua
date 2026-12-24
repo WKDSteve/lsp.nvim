@@ -85,7 +85,7 @@ local function on_publish(_err, result, ctx, _config)
     return -- only process lua_ls
   end
 
-  local bufnr = result and result.uri and vim.uri_to_bufnr(result.uri) or nil
+  local bufnr = result and result.uri and require("lsp.core.uri").to_bufnr(result.uri) or nil
   if not bufnr or not vim.api.nvim_buf_is_loaded(bufnr) then
     return
   end

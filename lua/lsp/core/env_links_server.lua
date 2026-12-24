@@ -90,7 +90,7 @@ local REFRESH_DELAY_MS = 300
 
 ---@internal
 --- The loaded buffer holding `uri`, or nil. Looked up by comparing URIs rather
---- than through `vim.uri_to_bufnr`, which *creates* a listed buffer for a name
+--- than through `lsp.core.uri.to_bufnr`, which *creates* a listed buffer for a name
 --- that has none -- a request for a document Neovim does not have open must
 --- not make one appear.
 ---@param uri string
@@ -98,7 +98,7 @@ local REFRESH_DELAY_MS = 300
 local function loaded_buffer(uri)
   for _, bufnr in ipairs(api.nvim_list_bufs()) do
     if api.nvim_buf_is_loaded(bufnr) then
-      local ok, buf_uri = pcall(vim.uri_from_bufnr, bufnr)
+      local ok, buf_uri = pcall(require("lsp.core.uri").from_bufnr, bufnr)
       if ok and buf_uri == uri then
         return bufnr
       end
@@ -191,7 +191,12 @@ function M.definition(params)
     line = links.heading_line(resolved.path, resolved.fragment) or 0
   end
   local at = { line = line, character = 0 }
-  return { { uri = vim.uri_from_fname(resolved.path), range = { start = at, ["end"] = at } } }
+  return {
+    {
+      uri = require("lsp.core.uri").from_fname(resolved.path),
+      range = { start = at, ["end"] = at },
+    },
+  }
 end
 
 --- `textDocument/hover`: where the link leads, whether it is there, and the
@@ -383,7 +388,7 @@ function M.document_links(params)
           start = { line = link.lnum, character = lsp_column(line, link.first - 1) },
           ["end"] = { line = link.lnum, character = lsp_column(line, link.last) },
         },
-        target = vim.uri_from_fname(resolved.path),
+        target = require("lsp.core.uri").from_fname(resolved.path),
       }
     end
   end
@@ -687,7 +692,7 @@ local function path_items(typing, lnum, line, col)
     return nil, nil
   end
 
-  local decoded_ok, decoded = pcall(vim.uri_decode, partial)
+  local decoded_ok, decoded = pcall(require("lib.nvim.uri").decode, partial)
   local want = fold(decoded_ok and decoded or partial)
   local typed = fold(partial)
   local show_hidden = want:sub(1, 1) == "."

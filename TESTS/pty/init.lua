@@ -45,7 +45,7 @@ require("lsp").setup({})
 vim.cmd.edit(vim.fn.fnameescape(file))
 vim.bo.filetype = "stubft"
 
-local uri = vim.uri_from_fname(file)
+local uri = require("lib.nvim.uri").from_fname(file)
 local scenario = vim.env.LSP_PTY_SCENARIO or "actions"
 local caps = { codeActionProvider = true }
 local handlers = {

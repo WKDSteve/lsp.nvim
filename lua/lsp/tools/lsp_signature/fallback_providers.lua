@@ -20,7 +20,7 @@ local state = require("lsp.tools.lsp_signature.state")
 local helper = require("lsp.tools.lsp_signature.utils.helper")
 local api = vim.api
 local schedule = vim.schedule
-local uri_to_fname = vim.uri_to_fname
+local uri_to_fname = require("lsp.core.uri").to_fname
 
 --- Provider list in preferred order. Can be adjusted.
 local DEFAULT_PROVIDERS = {
@@ -138,7 +138,7 @@ local function format_location_line_for_preview(entry)
   end
 
   local uri = entry.uri or ""
-  local fname = uri ~= "" and vim.uri_to_fname(uri) or "[unknown]"
+  local fname = uri ~= "" and uri_to_fname(uri) or "[unknown]"
   local display_path = helper.shorten_display_path(fname)
 
   local lnum = (entry.lnum or 0) + 1

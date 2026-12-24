@@ -13,6 +13,7 @@
 --- two resolution paths (gopath first, built-in otherwise) are both exercised
 --- and neither depends on whether gopath happens to be on the runtimepath.
 
+local file_uri = require("lib.nvim.uri")
 local uv = vim.uv or vim.loop
 
 ---@param path string
@@ -2697,7 +2698,7 @@ describe("lsp.core.env_links_server", function()
   ---@return table
   local function params(bufnr, lnum, character)
     return {
-      textDocument = { uri = vim.uri_from_bufnr(bufnr) },
+      textDocument = { uri = file_uri.from_buf(bufnr) },
       position = { line = lnum, character = character },
     }
   end
@@ -2746,7 +2747,7 @@ describe("lsp.core.env_links_server", function()
       local res = server.definition(params(buf, 0, 8))
 
       assert.is_truthy(res)
-      assert.are.equal(vim.uri_from_fname(root .. "/target.md"), res[1].uri)
+      assert.are.equal(file_uri.from_fname(root .. "/target.md"), res[1].uri)
       assert.are.equal(0, res[1].range.start.line)
     end)
 
@@ -2768,7 +2769,7 @@ describe("lsp.core.env_links_server", function()
       local buf = doc(root .. "/doc.md", line .. "\n")
       local res = server.definition(params(buf, 0, 14 + 8))
       assert.is_truthy(res)
-      assert.are.equal(vim.uri_from_fname(root .. "/target.md"), res[1].uri)
+      assert.are.equal(file_uri.from_fname(root .. "/target.md"), res[1].uri)
     end)
 
     it("answers nothing on an ordinary link, so marksman's answer stands alone", function()
@@ -2792,12 +2793,12 @@ describe("lsp.core.env_links_server", function()
       assert.is_nil(server.definition(params(buf, 0, 8)))
     end)
 
-    -- `vim.uri_to_bufnr` creates a listed buffer for a name Neovim does not
+    -- `lsp.core.uri.to_bufnr` creates a listed buffer for a name Neovim does not
     -- have; a request for such a document must leave the buffer list alone.
     it("does not create a buffer for a document that is not open", function()
       local before = #vim.api.nvim_list_bufs()
       local res = server.definition({
-        textDocument = { uri = vim.uri_from_fname(root .. "/never-opened.md") },
+        textDocument = { uri = file_uri.from_fname(root .. "/never-opened.md") },
         position = { line = 0, character = 3 },
       })
       assert.is_nil(res)
@@ -2814,7 +2815,7 @@ describe("lsp.core.env_links_server", function()
     -- be refused here rather than answered for the wrong line.
     it("refuses a position that is not a place in the document", function()
       local buf = doc(root .. "/doc.md", "[t]($LSPTEST_ENV_ROOT/target.md)\n")
-      local uri = vim.uri_from_bufnr(buf)
+      local uri = file_uri.from_buf(buf)
       for _, position in ipairs({
         { line = -1, character = 3 },
         { line = 0, character = -1 },
@@ -2922,13 +2923,13 @@ describe("lsp.core.env_links_server", function()
     local function links_of(text)
       seq = seq + 1
       local buf = doc(("%s/dl%d.md"):format(root, seq), text)
-      return server.document_links({ textDocument = { uri = vim.uri_from_bufnr(buf) } })
+      return server.document_links({ textDocument = { uri = file_uri.from_buf(buf) } })
     end
 
     it("returns the file an env link names, on the target span in UTF-16 columns", function()
       local res = links_of("[t]($LSPTEST_ENV_ROOT/target.md)\n")
       assert.are.equal(1, #res)
-      assert.are.equal(vim.uri_from_fname(root .. "/target.md"), res[1].target)
+      assert.are.equal(file_uri.from_fname(root .. "/target.md"), res[1].target)
       assert.are.same({
         start = { line = 0, character = 4 },
         ["end"] = { line = 0, character = 4 + #"$LSPTEST_ENV_ROOT/target.md" },
@@ -2944,7 +2945,7 @@ describe("lsp.core.env_links_server", function()
 
     it("does not carry the #fragment on the URI", function()
       local res = links_of("[t]($LSPTEST_ENV_ROOT/target.md#deep-section)\n")
-      assert.are.equal(vim.uri_from_fname(root .. "/target.md"), res[1].target)
+      assert.are.equal(file_uri.from_fname(root .. "/target.md"), res[1].target)
       assert.is_nil(res[1].target:find("#", 1, true))
       -- the range still covers the whole target, fragment included
       assert.are.equal(
@@ -2957,8 +2958,8 @@ describe("lsp.core.env_links_server", function()
       vim.fn.mkdir(root .. "/dir", "p")
       local res = links_of("[a]($LSPTEST_ENV_ROOT/dir) and [b]($LSPTEST_ENV_ROOT/target.md)\n")
       assert.are.equal(2, #res)
-      assert.are.equal(vim.uri_from_fname(root .. "/dir"), res[1].target)
-      assert.are.equal(vim.uri_from_fname(root .. "/target.md"), res[2].target)
+      assert.are.equal(file_uri.from_fname(root .. "/dir"), res[1].target)
+      assert.are.equal(file_uri.from_fname(root .. "/target.md"), res[2].target)
     end)
 
     it("gives no entry for a link that leads nowhere or cannot be judged", function()
@@ -2993,12 +2994,12 @@ describe("lsp.core.env_links_server", function()
       assert.is_falsy(client.server_capabilities.documentLinkProvider.resolveProvider)
       local res = client:request_sync(
         "textDocument/documentLink",
-        { textDocument = { uri = vim.uri_from_bufnr(buf) } },
+        { textDocument = { uri = file_uri.from_buf(buf) } },
         3000,
         buf
       )
       assert.is_nil(res.err)
-      assert.are.equal(vim.uri_from_fname(root .. "/target.md"), res.result[1].target)
+      assert.are.equal(file_uri.from_fname(root .. "/target.md"), res.result[1].target)
     end)
   end)
 
@@ -3015,7 +3016,7 @@ describe("lsp.core.env_links_server", function()
       local lnum = at_line or #lines - 1
       local line = lines[lnum + 1]
       return server.completion({
-        textDocument = { uri = vim.uri_from_bufnr(buf) },
+        textDocument = { uri = file_uri.from_buf(buf) },
         position = { line = lnum, character = character or vim.str_utfindex(line, "utf-16", #line) },
       })
     end
@@ -3156,7 +3157,7 @@ describe("lsp.core.env_links_server", function()
       -- loaded keeps its text when the file is written again.
       seq = seq + 1
       local buf = doc(("%s/doc%d.md"):format(root, seq), text)
-      local report = server.diagnostics({ textDocument = { uri = vim.uri_from_bufnr(buf) } })
+      local report = server.diagnostics({ textDocument = { uri = file_uri.from_buf(buf) } })
       assert.are.equal("full", report.kind)
       return report.items
     end
@@ -3254,7 +3255,7 @@ describe("lsp.core.env_links_server", function()
 
     it("answers an empty report for a document Neovim does not have", function()
       local report = server.diagnostics({
-        textDocument = { uri = vim.uri_from_fname(root .. "/never-opened.md") },
+        textDocument = { uri = file_uri.from_fname(root .. "/never-opened.md") },
       })
       assert.are.same({ kind = "full", items = {} }, report)
       assert.are.same({ kind = "full", items = {} }, server.diagnostics(nil))
@@ -3263,7 +3264,7 @@ describe("lsp.core.env_links_server", function()
 
     it("does not create a buffer for a document Neovim does not have", function()
       local before = #vim.api.nvim_list_bufs()
-      server.diagnostics({ textDocument = { uri = vim.uri_from_fname(root .. "/ghost.md") } })
+      server.diagnostics({ textDocument = { uri = file_uri.from_fname(root .. "/ghost.md") } })
       assert.are.equal(before, #vim.api.nvim_list_bufs())
     end)
 
@@ -3424,11 +3425,11 @@ describe("lsp.core.env_links_server", function()
       end
       local buf = doc(root .. "/unc.md", "[u]($LSPTEST_UNC/x.md)\n")
       local ok, hover = pcall(server.hover, {
-        textDocument = { uri = vim.uri_from_bufnr(buf) },
+        textDocument = { uri = file_uri.from_buf(buf) },
         position = { line = 0, character = 8 },
       })
       local definition = server.definition({
-        textDocument = { uri = vim.uri_from_bufnr(buf) },
+        textDocument = { uri = file_uri.from_buf(buf) },
         position = { line = 0, character = 8 },
       })
       vim.uv.fs_stat = real_stat
@@ -3445,7 +3446,7 @@ describe("lsp.core.env_links_server", function()
       vim.env.LSPTEST_SECRET = "sk-secret-token"
       local buf = doc(root .. "/secret.md", "[x]($LSPTEST_SECRET/a.md)\n")
       local hover = server.hover({
-        textDocument = { uri = vim.uri_from_bufnr(buf) },
+        textDocument = { uri = file_uri.from_buf(buf) },
         position = { line = 0, character = 8 },
       })
       vim.env.LSPTEST_SECRET = nil
@@ -3518,7 +3519,7 @@ describe("lsp.core.env_links_server", function()
       lnum = lnum or #lines - 1
       local line = lines[lnum + 1]
       return server.completion({
-        textDocument = { uri = vim.uri_from_bufnr(buf) },
+        textDocument = { uri = file_uri.from_buf(buf) },
         position = { line = lnum, character = character or vim.str_utfindex(line, "utf-16", #line) },
       })
     end
@@ -4078,11 +4079,11 @@ describe("lsp.core.env_links_server", function()
       }))
       local buf = doc(root .. "/one.md", "# x\n")
       assert.is_nil(server.completion({
-        textDocument = { uri = vim.uri_from_bufnr(buf) },
+        textDocument = { uri = file_uri.from_buf(buf) },
         position = { line = 99, character = 0 },
       }))
       assert.is_nil(server.completion({
-        textDocument = { uri = vim.uri_from_bufnr(buf) },
+        textDocument = { uri = file_uri.from_buf(buf) },
         position = { line = -1, character = 0 },
       }))
     end)
@@ -4118,7 +4119,7 @@ describe("lsp.core.env_links_server", function()
         end
       end
       assert.is_truthy(found)
-      assert.are.equal(vim.uri_from_fname(root .. "/target.md"), found[1].uri)
+      assert.are.equal(file_uri.from_fname(root .. "/target.md"), found[1].uri)
     end)
 
     it("answers hover through the same client", function()
@@ -4311,7 +4312,7 @@ describe("lsp.core.env_links_server", function()
       assert.are.same({ "/", "$", "{", "#" }, caps.completionProvider.triggerCharacters)
 
       local results = vim.lsp.buf_request_sync(buf, "textDocument/completion", {
-        textDocument = { uri = vim.uri_from_bufnr(buf) },
+        textDocument = { uri = file_uri.from_buf(buf) },
         position = { line = 0, character = #"[a]($LSPTEST_ENV_ROOT/notes/" },
       }, 3000)
       local found
@@ -4431,7 +4432,7 @@ describe("lsp.core.env_links_server", function()
         local byte = lnum == 7 and #"`[f]($LSPTEST_ENV_ROOT/notes/" or #line
         vim.api.nvim_win_set_cursor(0, { lnum, byte })
         local answer = server.completion({
-          textDocument = { uri = vim.uri_from_bufnr(buf) },
+          textDocument = { uri = file_uri.from_buf(buf) },
           position = { line = lnum - 1, character = byte },
         })
         local muted = server.answers_at_cursor()
@@ -4687,7 +4688,7 @@ describe("lsp.core.env_links_server", function()
         assert.is_true(vim.wait(3000, function()
           return #vim.lsp.get_clients({ bufnr = buf, name = server.NAME }) > 0
         end))
-        assert.are.same({}, marksman_pushes(vim.uri_from_bufnr(buf)))
+        assert.are.same({}, marksman_pushes(file_uri.from_buf(buf)))
       end)
 
       it("keeps it, annotated, for a document nobody has open", function()
@@ -4696,7 +4697,7 @@ describe("lsp.core.env_links_server", function()
         assert.is_true(vim.wait(3000, function()
           return #vim.lsp.get_clients({ bufnr = buf, name = server.NAME }) > 0
         end))
-        local got = marksman_pushes(vim.uri_from_fname(root .. "/other.md"))
+        local got = marksman_pushes(file_uri.from_fname(root .. "/other.md"))
         assert.are.equal(1, #got)
         assert.is_truthy(got[1].message:find("(resolved to " .. root .. "/gone.md)", 1, true))
       end)
@@ -4718,14 +4719,14 @@ describe("lsp.core.env_links_server", function()
           vim.lsp.buf_detach_client(loaded, c.id)
         end
         assert.are.equal(0, #vim.lsp.get_clients({ bufnr = loaded, name = server.NAME }))
-        local got = marksman_pushes(vim.uri_from_bufnr(loaded))
+        local got = marksman_pushes(file_uri.from_buf(loaded))
         assert.are.equal(1, #got)
       end)
 
       -- The annotation used to be lost whenever nothing else was dropped from
       -- the push: only a changed *count* made the handler pass the filtered list on.
       it("annotates it when the client is not running, with nothing else dropped", function()
-        local got = marksman_pushes(vim.uri_from_fname(root .. "/doc.md"))
+        local got = marksman_pushes(file_uri.from_fname(root .. "/doc.md"))
         assert.are.equal(1, #got)
         assert.is_truthy(got[1].message:find("(resolved to " .. root .. "/gone.md)", 1, true))
       end)

@@ -270,7 +270,7 @@ local function run(bufnr, nodes)
   ---@type { node: LspSymbols.Node, n: integer }[]
   local answers = {}
   local pending = #todo
-  local uri = vim.uri_from_bufnr(bufnr)
+  local uri = require("lsp.core.uri").from_bufnr(bufnr)
 
   ---@return nil
   local function settle()

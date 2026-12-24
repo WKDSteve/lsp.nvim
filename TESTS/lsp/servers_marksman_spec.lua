@@ -5,6 +5,8 @@
 --- URI Marksman's .NET URI parser rejects ("Invalid URI: The hostname could
 --- not be parsed."), crashing the server on `textDocument/didOpen`.
 
+local file_uri = require("lib.nvim.uri")
+
 describe("lsp.servers.marksman", function()
   ---@return table
   local function server()
@@ -83,7 +85,7 @@ describe("lsp.servers.marksman.diagnostics_handler: ambiguous relative links", f
       vim.fn.writefile({ "# pso" }, root .. "/Cases/" .. case .. "/Replies/00_PSO.md")
     end
     vim.fn.writefile({ "# state" }, root .. "/Cases/A/State.md")
-    uri = vim.uri_from_fname(root .. "/Cases/A/State.md")
+    uri = file_uri.from_fname(root .. "/Cases/A/State.md")
   end)
   after_each(function()
     vim.fn.delete(root, "rf")

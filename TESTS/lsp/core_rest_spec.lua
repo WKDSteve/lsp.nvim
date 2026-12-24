@@ -10,6 +10,7 @@
 --- `initialize` with a capability table and records the notifications it is
 --- sent, which is the whole surface under test.
 
+local file_uri = require("lib.nvim.uri")
 local uv = vim.uv or vim.loop
 
 ---@param path string
@@ -62,7 +63,7 @@ local function opened_by(sink, name)
   local out = {}
   for _, entry in ipairs(sink) do
     if entry.client == name and entry.method == "textDocument/didOpen" then
-      out[vim.fs.normalize(vim.uri_to_fname(entry.params.textDocument.uri))] = true
+      out[vim.fs.normalize(file_uri.to_fname(entry.params.textDocument.uri))] = true
     end
   end
   return out

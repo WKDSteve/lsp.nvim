@@ -61,7 +61,7 @@ end
 --- publishes for the whole workspace, files nobody has open included; the
 --- client answers for loaded buffers only, so for any other document dropping
 --- marksman's message would leave the broken link unreported.
---- (Files are compared by path, not through `vim.uri_to_bufnr`, which creates
+--- (Files are compared by path, not through `lsp.core.uri.to_bufnr`, which creates
 --- a buffer for a name that has none.)
 --- @param uri string|nil
 --- @return boolean
@@ -69,7 +69,7 @@ local function env_client_covers(uri)
   if type(uri) ~= "string" or not env_client_active() then
     return false
   end
-  local ok, fname = pcall(vim.uri_to_fname, uri)
+  local ok, fname = pcall(require("lsp.core.uri").to_fname, uri)
   if not ok or type(fname) ~= "string" then
     return false
   end
@@ -221,7 +221,7 @@ local function ambiguous_but_relative(msg, uri, known)
   if target:find("%z") then
     return false
   end
-  local ok, fname = pcall(vim.uri_to_fname, uri)
+  local ok, fname = pcall(require("lsp.core.uri").to_fname, uri)
   if not ok or type(fname) ~= "string" then
     return false
   end
@@ -368,9 +368,9 @@ end
 --- The files of all loaded buffers, as `workspace_projects.key` spells them.
 ---
 --- Files are compared by path, not by URI, and not resolved through
---- `vim.uri_to_bufnr`: that one *creates* a buffer when none exists, which is
+--- `lsp.core.uri.to_bufnr`: that one *creates* a buffer when none exists, which is
 --- the whole problem below. A raw URI comparison does not work either: marksman
---- spells `file:///e%3A/repos/x.md` where `vim.uri_from_bufnr` says
+--- spells `file:///e%3A/repos/x.md` where Neovim says
 --- `file:///e:/repos/x.md` (measured on Windows), so every open buffer looked
 --- closed.
 ---@return table<string, true>
@@ -393,7 +393,7 @@ end
 ---@param open table<string, true>
 ---@return boolean
 local function still_open(uri, open)
-  local ok, fname = pcall(vim.uri_to_fname, uri)
+  local ok, fname = pcall(require("lsp.core.uri").to_fname, uri)
   if not ok or type(fname) ~= "string" then
     return false
   end
@@ -406,7 +406,7 @@ end
 --- waiting for the next server push.
 ---
 --- Only the ones still open. This used to republish every URI it had ever
---- cached, and `vim.uri_to_bufnr` inside Neovim's handler *creates* a buffer
+--- cached, and `vim.fn.bufadd` inside Neovim's handler *creates* a buffer
 --- for a name that has none -- so one `:LspMdHints` brought back a buffer for
 --- every markdown file the session had visited, diagnostics included.
 --- Measured: close a file, toggle, and it is back with its diagnostic on it.

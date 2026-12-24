@@ -5,6 +5,7 @@
 --- needs several clients behaving differently to say anything at all -- which
 --- is exactly the condition under which both were wrong.
 
+local file_uri = require("lib.nvim.uri")
 local tracker = dofile(vim.fn.getcwd() .. "/TESTS/support/scratch.lua")
 
 describe("lsp.tools.ts_type_lookup.cmds", function()
@@ -440,7 +441,7 @@ describe("lsp.tools.lsp_signature.fallback_providers", function()
             local at = { line = lnum0, character = 0 }
             handler(
               nil,
-              { { uri = vim.uri_from_fname(file), range = { start = at, ["end"] = at } } }
+              { { uri = file_uri.from_fname(file), range = { start = at, ["end"] = at } } }
             )
             return true, 1
           end,
