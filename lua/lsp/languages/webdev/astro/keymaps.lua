@@ -100,6 +100,9 @@ function M.attach()
 
   -- Add import statement
   map("n", "<leader>aI", function()
+    -- The prompt stays open while another window is entered: `bufnr` gets the
+    -- import, not the buffer that is current with the answer.
+    local win = vim.api.nvim_get_current_win()
     require("ui.kit").input({
       title = "Component name: ",
       on_submit = function(component)
@@ -107,11 +110,21 @@ function M.attach()
           local import_line =
             string.format('import %s from "@/components/%s.astro";', component, component)
 
+          if not vim.api.nvim_buf_is_loaded(bufnr) then
+            notify.warn("The buffer was closed, import not added: " .. import_line)
+            return
+          end
+
           -- Find frontmatter end
-          vim.fn.cursor(1, 1)
-          local fm_end = vim.fn.search("^---$", "W", 20)
-          if fm_end > 0 then
-            vim.fn.append(fm_end - 1, import_line)
+          for i, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 1, 20, false)) do
+            if line == "---" then
+              if not pcall(vim.api.nvim_buf_set_lines, bufnr, i, i, false, { import_line }) then
+                notify.warn("The buffer is not modifiable, import not added: " .. import_line)
+              elseif vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == bufnr then
+                vim.api.nvim_win_set_cursor(win, { i + 2, 0 })
+              end
+              return
+            end
           end
         end
       end,
@@ -140,11 +153,24 @@ function M.attach()
     -- The range is captured, so leave Visual mode before the prompt opens its
     -- own window over it.
     vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "nx", false)
+    local tick = vim.api.nvim_buf_get_changedtick(bufnr)
 
     require("ui.kit").input({
       title = "Component name: ",
       on_submit = function(name)
         if name == "" then
+          return
+        end
+
+        -- The prompt stays open while another window is entered. The line numbers
+        -- hold for the text they were read from only.
+        if
+          not vim.api.nvim_buf_is_loaded(bufnr)
+          or vim.api.nvim_buf_get_changedtick(bufnr) ~= tick
+        then
+          notify.warn(
+            "The buffer was changed or closed since the selection, nothing extracted: " .. name
+          )
           return
         end
 
