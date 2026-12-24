@@ -364,6 +364,74 @@ describe("a file on another computer that a server names", function()
     assert.are.same({ SHARE, 5 }, opened)
   end)
 
+  it("gets no buffer for a diagnostic of lua_ls, unless it is open", function()
+    local publish
+    swap(
+      require("lsp.tools.deprecated_help.lsp_common"),
+      "register_server_callback",
+      function(_, fn)
+        publish = fn
+      end,
+      undo
+    )
+    local defaults = require("lsp.tools.deprecated_help.defaults")
+    require("lsp.tools.deprecated_help.lsp.lua_ls.lua_ls").setup({})
+    local client = { name = "lua_ls", offset_encoding = "utf-8", attached_buffers = {} }
+    swap(vim.lsp, "get_client_by_id", function()
+      return client
+    end, undo)
+    swap(vim, "notify", function() end, undo)
+    local function report(uri)
+      publish(nil, {
+        uri = uri,
+        diagnostics = {
+          {
+            range = { start = { line = 0, character = 0 }, ["end"] = { line = 0, character = 7 } },
+            severity = 2,
+            code = "deprecated",
+            message = "Deprecated.",
+          },
+        },
+      }, { client_id = 1 }, {})
+      vim.wait(50, function()
+        return false
+      end)
+    end
+    local function keys(buf)
+      return #vim.api.nvim_buf_get_keymap(buf, "n")
+    end
+    assert.is_truthy(defaults.keymap)
+
+    assert.are.same(
+      {},
+      looks(function()
+        report(URI)
+      end)
+    )
+
+    -- one the user has open is found by its name, without a look at it
+    local open = vim.api.nvim_get_current_buf()
+    vim.api.nvim_buf_set_lines(open, 0, -1, false, { "old_one()" })
+    local name = vim.api.nvim_buf_get_name
+    swap(vim.api, "nvim_buf_get_name", function(buf)
+      return buf == open and "\\\\LSP-FAR\\share\\x.lua" or name(buf)
+    end, undo)
+    local other = vim.api.nvim_create_buf(false, true)
+    client.attached_buffers = { [other] = true }
+    assert.are.same(
+      {},
+      looks(function()
+        report(URI)
+      end)
+    )
+    assert.are.equal(1, keys(open))
+
+    -- a local file as before: it has a buffer afterwards
+    local file = vim.fs.normalize(vim.fn.tempname()) .. ".lua"
+    report(require("lib.nvim.uri").from_fname(file))
+    assert.are.equal(1, vim.fn.bufexists(file))
+  end)
+
   it("is left alone by the preview of the fzf-lua pickers", function()
     local class = {}
     class.__index = class
