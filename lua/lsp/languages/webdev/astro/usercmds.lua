@@ -23,7 +23,8 @@ local M = {}
 --- `src/components` present.
 ---
 --- The `:edit` path is escaped, too: unescaped, a name with a space made
---- Neovim open two files.
+--- Neovim open two files. As an argument, not in a string: `vim.cmd("...")` runs
+--- each line of it.
 ---
 --- `path` is claimed with `O_CREAT|O_EXCL` before anything is written to it:
 --- a plain existence check leaves a race window between checking and writing,
@@ -41,7 +42,7 @@ local function scaffold(path, template)
   if not fd then
     if type(open_err) == "string" and open_err:match("^EEXIST") then
       notify.warn(path .. " already exists -- opening it instead of overwriting it")
-      vim.cmd("edit " .. vim.fn.fnameescape(path))
+      vim.cmd.edit(vim.fn.fnameescape(path))
     else
       notify.warn("Could not create " .. path .. ": " .. tostring(open_err))
     end
@@ -60,7 +61,7 @@ local function scaffold(path, template)
     return
   end
 
-  vim.cmd("edit " .. vim.fn.fnameescape(path))
+  vim.cmd.edit(vim.fn.fnameescape(path))
 end
 
 ---@return nil

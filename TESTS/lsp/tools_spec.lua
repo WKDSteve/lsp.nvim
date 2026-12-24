@@ -91,13 +91,16 @@ describe("lsp.tools.ts_type_lookup.cmds", function()
     local splits = 0
     local real_cmd = saved.cmd
     ---@diagnostic disable-next-line: duplicate-set-field
-    vim.cmd = function(c)
-      if type(c) == "string" and c:match("^vsplit") then
+    vim.cmd = setmetatable({
+      vsplit = function()
         splits = splits + 1
-        return
-      end
-      return real_cmd(c)
-    end
+      end,
+    }, {
+      __index = real_cmd,
+      __call = function(_, c)
+        return real_cmd(c)
+      end,
+    })
 
     local cmds = require("lsp.tools.ts_type_lookup.cmds")
     local fallbacks = 0
@@ -223,10 +226,19 @@ describe("lsp.tools.ts_type_lookup.cmds", function()
   it("opens the file rg named, at the line rg named", function()
     local opened
     ---@diagnostic disable-next-line: duplicate-set-field
-    vim.cmd = function(c)
+    local function note(c)
       opened = opened or {}
       opened[#opened + 1] = c
     end
+    vim.cmd = setmetatable({
+      vsplit = function(name)
+        note("vsplit " .. name)
+      end,
+    }, {
+      __call = function(_, c)
+        note(c)
+      end,
+    })
     for line, want in pairs({
       ["/p/node_modules/a/index.d.ts:12:export interface Foo {"] = "/p/node_modules/a/index.d.ts",
       ["/p/node_modules/a/index.d.ts:12:  foo: Foo;"] = "/p/node_modules/a/index.d.ts",
