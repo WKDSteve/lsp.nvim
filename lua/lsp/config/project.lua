@@ -105,8 +105,9 @@ M.ALLOWED = {
 ---@return string|nil path # Absolute path, or nil when there is none.
 function M.find(name, start)
   start = start or vim.uv.cwd() or vim.fn.getcwd()
-  local found = vim.fs.find(name, { upward = true, path = start, type = "file", limit = 1 })
-  return found[1]
+  -- Not `vim.fs.find`: it expands a folder that is really called `$NAME`.
+  local dir = require("lsp.core.real_dir").holder(start, { name }, "file")
+  return dir and vim.fs.joinpath(dir, name)
 end
 
 ---@internal
