@@ -46,7 +46,7 @@ function M.attach(legacy)
 
   usercmd.create("LspLog", function()
     local logfile = vim.lsp.log.get_filename()
-    vim.cmd("split " .. vim.fn.fnameescape(logfile))
+    require("lib.nvim.buffer.open_literal")(logfile, { cmd = "split" })
   end, { desc = desc_tag .. "Open LSP log file" })
 
   usercmd.create("LspStatus", function()

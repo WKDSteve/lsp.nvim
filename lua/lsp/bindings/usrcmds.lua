@@ -868,7 +868,7 @@ function M.setup()
             notify.warn("No LSP log file yet: " .. tostring(path))
             return
           end
-          vim.cmd("split " .. vim.fn.fnameescape(path))
+          require("lib.nvim.buffer.open_literal")(path, { cmd = "split" })
         end,
       },
       {

@@ -181,7 +181,12 @@ local function render_to_scratch(lines)
   end, opts)
   map("n", "gw", function()
     local path = fn.stdpath("cache") .. "/lspdoctor_" .. os.date("%Y%m%d_%H%M%S") .. ".md"
-    api.nvim_command("silent keepalt keepjumps write! " .. fn.fnameescape(path))
+    vim.cmd.write({
+      args = { path },
+      bang = true,
+      magic = { file = false, bar = false }, -- the path is a name, nothing in it is expanded
+      mods = { silent = true, keepalt = true, keepjumps = true },
+    })
     notify.info("Wrote report to: " .. path)
   end, opts)
   map("n", "?", show_help, opts)

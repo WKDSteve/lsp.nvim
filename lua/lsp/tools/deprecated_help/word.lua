@@ -22,6 +22,7 @@
 local notify = require("lib.nvim.notify").create("[lsp.tools.deprecated_help.word]")
 local help_float = require("lsp.tools.deprecated_help.help_float")
 local defaults = require("lsp.tools.deprecated_help.defaults")
+local expand_path = require("lib.nvim.cross.fs.expand_path")
 
 local M = {}
 
@@ -65,6 +66,12 @@ function M.words_under_cursor()
   return words
 end
 
+---@param path string the path of a real file: a `$NAME` in it is a part of the name
+---@return string
+local function literal(path)
+  return vim.fs.normalize(path, { expand_env = false })
+end
+
 --- The file a `help_pages` entry names, or nil when there is none.
 ---@param page string
 ---@return string|nil
@@ -73,7 +80,7 @@ function M.resolve_page(page)
     return nil
   end
   if page:find("[/\\]") or page:find("^~") then
-    local path = vim.fs.normalize(vim.fn.expand(page))
+    local path = literal(expand_path(page))
     return vim.fn.filereadable(path) == 1 and path or nil
   end
   local name = page:find("%.%w+$") and page or (page .. ".txt")
@@ -154,14 +161,13 @@ function M.jump(match)
   -- page outside the runtime help has no `doc/tags` entry, and a tag defined
   -- twice would take `:help` to the other definition.
   local via_tags = help_float.find_tags({ match.tag })[match.tag]
-  if via_tags and vim.fs.normalize(via_tags) == vim.fs.normalize(match.file) then
+  if via_tags and literal(via_tags) == literal(match.file) then
     if pcall(vim.api.nvim_cmd, { cmd = "help", args = { match.tag } }, {}) then
       return
     end
   end
-  -- `fnameescape`: a page is any path the config names, and `%`, `#` or a
-  -- space in it would otherwise be expanded or split by `:split`.
-  vim.cmd("split " .. vim.fn.fnameescape(match.file))
+  -- a page is any path the config names, and nothing in its name is expanded
+  require("lib.nvim.buffer.open_literal")(match.file, { cmd = "split" })
   vim.bo.readonly = true
   vim.bo.modifiable = false
   vim.bo.filetype = "help"
