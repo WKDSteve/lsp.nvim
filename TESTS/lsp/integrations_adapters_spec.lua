@@ -429,6 +429,46 @@ describe("lsp.integrations.mason.ensure_install defaults", function()
     assert.is_true(#asked > 0, "nothing was resolved at all, so the check below proves nothing")
     assert.are.same({}, unresolvable)
   end)
+
+  -- Mason raises "Package is already installing." when :Mason or a second
+  -- Neovim call got there first. The package stayed counted as pending, no
+  -- event ever took it off, and the summary was not shown: not for this run
+  -- and, the session being open, not for any later one.
+  it("still shows its summary when one install refuses to start", function()
+    package.loaded["mason"] = { setup = function() end }
+    package.loaded["mason-registry"] = {
+      refresh = function() end,
+      get_package = function(name)
+        return {
+          is_installed = function()
+            return name ~= "stylua"
+          end,
+          install = function()
+            error("Package is already installing.")
+          end,
+          on = function() end,
+        }
+      end,
+    }
+    local said, original = {}, vim.notify
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.notify = function(msg)
+      said[#said + 1] = tostring(msg)
+    end
+    package.loaded["lsp.integrations.mason.ensure_install"] = nil
+    require("lsp.integrations.mason.ensure_install").enable({
+      lsp = false,
+      dap = false,
+      linters = false,
+      overrides = { formatters = { stylua = true } },
+    })
+    vim.wait(300, function()
+      return #said > 0
+    end, 5)
+    vim.notify = original
+    assert.are.equal(1, #said)
+    assert.truthy(said[1]:find("already installing", 1, true), said[1])
+  end)
 end)
 
 describe("lsp.integrations.lensline", function()

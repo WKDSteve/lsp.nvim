@@ -273,8 +273,10 @@ local function ensure_tools(tools, log_prefix, seen)
 
     -- attempt install; aggregate events (no per-package notify)
     local ok_install, err = pcall(function()
-      SESSION.pending = SESSION.pending + 1
       pkg:install()
+      -- After the call: one that raises starts nothing whose event could take
+      -- the count down again, and the summary waits for zero.
+      SESSION.pending = SESSION.pending + 1
 
       pkg:on("install:success", function()
         table.insert(SESSION.installed[category], name)
