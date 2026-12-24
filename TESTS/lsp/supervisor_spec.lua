@@ -549,6 +549,70 @@ describe("lsp.core.supervisor", function()
   -- The damage is that it is silent: `:Lsp autorestart status` still says on,
   -- and a crash after a config reload is simply not recovered. Measured, the
   -- recorded attempts for a crashing client went 1 -> 0 across the reload.
+  describe("the relaunch", function()
+    local tracker = dofile(vim.fn.getcwd() .. "/TESTS/support/scratch.lua")
+    local S = dofile(vim.fn.getcwd() .. "/TESTS/support/stub_server.lua")
+    local NAME = "spec_relaunch"
+    local done_tracking
+    before_each(function()
+      done_tracking = tracker.track()
+    end)
+    after_each(function()
+      for _, client in ipairs(vim.lsp.get_clients({ name = NAME })) do
+        client:stop(true)
+      end
+      vim.wait(1000, function()
+        return #vim.lsp.get_clients({ name = NAME }) == 0
+      end, 5)
+      done_tracking()
+    end)
+
+    --- Two buffers on one in-process server registered as `NAME`.
+    ---@param opts table
+    ---@return table sup, integer[] bufs
+    local function two_buffers(opts)
+      local sup = reload()
+      sup.setup(vim.tbl_extend("force", { enable = true }, opts))
+      vim.lsp.config(NAME, { cmd = S.cmd({ name = NAME }), root_dir = vim.fn.getcwd() })
+      local bufs = { vim.api.nvim_create_buf(true, false), vim.api.nvim_create_buf(true, false) }
+      for _, b in ipairs(bufs) do
+        assert.is_true(sup.start(NAME, b))
+      end
+      return sup, bufs
+    end
+
+    ---@param bufnr integer
+    ---@return vim.lsp.Client|nil
+    local function on(bufnr)
+      return vim.lsp.get_clients({ bufnr = bufnr, name = NAME })[1]
+    end
+
+    --- Let the client of `bufnr` die the way a killed process does.
+    ---@param bufnr integer
+    ---@return nil
+    local function crash(bufnr)
+      local id = assert(on(bufnr)).id
+      assert(on(bufnr)).rpc.terminate()
+      assert.is_true(vim.wait(1000, function()
+        return vim.lsp.get_client_by_id(id) == nil
+      end, 5))
+    end
+
+    -- One server usually holds many buffers, and only one of them got it back.
+    -- The others had no hover and no diagnostics while the message said
+    -- "restarted".
+    it("brings the server back onto every buffer that had it", function()
+      local _, bufs = two_buffers({ initial_delay_ms = 10, max_delay_ms = 10 })
+      crash(bufs[1])
+      vim.wait(1000, function()
+        return on(bufs[1]) ~= nil and on(bufs[2]) ~= nil
+      end, 5)
+      assert.is_not_nil(on(bufs[1]), "first buffer")
+      assert.is_not_nil(on(bufs[2]), "second buffer")
+      assert.are.equal(on(bufs[1]).id, on(bufs[2]).id)
+    end)
+  end)
+
   describe("a second setup()", function()
     it("keeps covering the clients that were already attached", function()
       local sup = reload()
