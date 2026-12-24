@@ -392,17 +392,20 @@ local function running_on(name, bufnr)
 end
 
 ---@internal
---- The first buffer from a crashed client's set that is still worth restarting
---- into. A buffer that has since been wiped is not one.
+--- The buffers from a crashed client's set that are still worth restarting
+--- into, in ascending order. A buffer that has since been wiped is not one.
 ---@param buffers table<integer, true>
----@return integer|nil
-local function surviving_buffer(buffers)
+---@return integer[]
+local function surviving_buffers(buffers)
+  ---@type integer[]
+  local out = {}
   for bufnr in pairs(buffers) do
     if api.nvim_buf_is_valid(bufnr) and api.nvim_buf_is_loaded(bufnr) then
-      return bufnr
+      out[#out + 1] = bufnr
     end
   end
-  return nil
+  table.sort(out)
+  return out
 end
 
 ---@internal
@@ -419,26 +422,40 @@ local function backoff(n)
 end
 
 ---@internal
---- Bring one server back onto one of the buffers that had it.
+--- Bring one server back onto the buffers that had it. All of them: nothing
+--- else attaches a buffer that is already open, so one left out has no server
+--- until it is reloaded. `M.start` reuses the client from the second one on.
 ---@param name string
 ---@param buffers table<integer, true>
 ---@return nil
 local function relaunch(name, buffers)
-  local bufnr = surviving_buffer(buffers)
-  if bufnr == nil then
+  local alive = surviving_buffers(buffers)
+  if #alive == 0 then
     -- Every buffer that wanted this server is gone. Nothing to restore, and
     -- the counter should not outlive the incident.
     M.reset(name)
     return
   end
 
-  if running_on(name, bufnr) then
+  ---@type integer|nil
+  local bufnr = nil
+  local missing = 0
+  for _, candidate in ipairs(alive) do
+    if not running_on(name, candidate) then
+      missing = missing + 1
+      if M.start(name, candidate) then
+        bufnr = bufnr or candidate
+      end
+    end
+  end
+
+  if missing == 0 then
     -- Something else got there first (`:Lsp restart`, a fresh FileType).
     M.reset(name)
     return
   end
 
-  if not M.start(name, bufnr) then
+  if bufnr == nil then
     M.note_error(name, "restart failed: no usable configuration for " .. name)
     notify.error(("could not restart %s -- see :LspLog"):format(name))
     return
