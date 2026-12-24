@@ -8,7 +8,7 @@ You get user commands for running them manually, plus an optional autostart on s
 - Neovim 0.11 or newer, as for the rest of `lsp.nvim`
 - Mason (for installing the binaries)
   - `:MasonInstall eslint_d prettier`
-- The project must have an ESLint and/or Prettier configuration file in the project root:
+- The project must have an ESLint and/or Prettier configuration file in the project root (the nearest `package.json`), or, in a monorepo, further up to the directory that holds `.git`:
   - ESLint **flat config** — `eslint.config.js`, `.mjs`, `.cjs`, `.ts` — which has been the default since ESLint v9 and is the only format v10 reads. Looked for first.
   - or legacy `.eslintrc`, `.eslintrc.js`, `.eslintrc.cjs`, `.eslintrc.json`, `.eslintrc.yml`, `.eslintrc.yaml`
   - or `package.json` with a top-level `eslintConfig` key

@@ -90,12 +90,13 @@ describe("lsp.tools.eslint_prettier", function()
     done_tracking()
   end)
 
-  local dir, buf, spawned, pending
+  local dir, buf, spawned, pending, cwds
 
   ---@return table usercmds module, wired to a stubbed spawn
   local function reload_with_stubbed_spawn()
-    spawned, pending = {}, {}
-    package.loaded["lib.nvim.cross.uv.spawn_capture"] = function(argv, _opts, on_done)
+    spawned, pending, cwds = {}, {}, {}
+    package.loaded["lib.nvim.cross.uv.spawn_capture"] = function(argv, opts, on_done)
+      cwds[argv[1]] = vim.fs.normalize(opts.cwd)
       spawned[#spawned + 1] = argv[1]
       pending[#pending + 1] = on_done
     end
@@ -269,6 +270,68 @@ describe("lsp.tools.eslint_prettier", function()
       { "const a = 1; // fixed by eslint" },
       vim.api.nvim_buf_get_lines(buf, 0, -1, false)
     )
+  end)
+
+  -- A monorepo keeps one config at the top and a package.json per package. The
+  -- nearest package.json was the only place looked at: "No eslint config found".
+  it("finds the config above the package, up to the repository", function()
+    local usercmds = reload_with_stubbed_spawn()
+    usercmds.attach({})
+    require("lsp.tools.eslint_prettier.autocmds").attach({
+      _enabled = true,
+      filetypes = { "typescript" },
+    })
+    local notify = vim.notify
+    vim.notify = function() end
+
+    ---@param files table<string, string>
+    ---@param start string
+    ---@param pkg string|nil
+    ---@return string root, string[] ran
+    local function run(files, start, pkg)
+      local root = vim.fs.normalize(project(files))
+      vim.fn.mkdir(root .. "/pkg/src", "p")
+      vim.fn.writefile({ pkg or '{ "name": "pkg" }' }, root .. "/pkg/package.json")
+      vim.fn.writefile({ "const a = 1" }, root .. "/pkg/src/a.ts")
+      vim.cmd("silent edit " .. vim.fn.fnameescape(root .. "/pkg/src/a.ts"))
+      vim.bo.filetype = "typescript"
+      spawned, pending, cwds = {}, {}, {}
+      vim.cmd(start)
+      if spawned[1] == "ESLINT" then
+        pending[1]({ code = 0, stdout = "", stderr = "" })
+      end
+      return root, spawned
+    end
+
+    local ok, err = pcall(function()
+      local top = {
+        [".git"] = "gitdir: elsewhere",
+        ["eslint.config.js"] = "export default []",
+        [".prettierrc"] = "{}",
+      }
+      for start, want in pairs({
+        EslintFix = { "ESLINT" },
+        PrettierFormat = { "PRETTIER" },
+        LintAndFormat = { "ESLINT", "PRETTIER" },
+        ["silent write"] = { "ESLINT", "PRETTIER" },
+      }) do
+        local root, ran = run(top, start)
+        assert.are.same(want, ran, start)
+        for _, tool in ipairs(want) do
+          assert.are.equal(root, cwds[tool], start .. ": " .. tool)
+        end
+      end
+
+      -- Each tool has its own answer: the package's eslint config is nearer.
+      local root = run(top, "LintAndFormat", '{ "eslintConfig": {} }')
+      assert.are.same({ ESLINT = root .. "/pkg", PRETTIER = root }, cwds)
+
+      -- No repository around it: a config further up is somebody else's.
+      local _, ran = run({ [".prettierrc"] = "{}" }, "PrettierFormat")
+      assert.are.same({}, ran, "outside a repository")
+    end)
+    vim.notify = notify
+    assert(ok, err)
   end)
 
   -- `setup({ binaries = ... })` called `set_bins` on the fix/format modules.

@@ -4,7 +4,7 @@ local notify = require("lib.nvim.notify").create("[lsp.tools.eslint_prettier.use
 local usercmd = require("lib.nvim.bindings.usercmd")
 
 local api = vim.api
-local core = require("lsp.tools.eslint_prettier.core.find_root")
+local config_root = require("lsp.tools.eslint_prettier.core.config_root")
 local check = require("lsp.tools.eslint_prettier.core.check_config")
 local eslint_fix = require("lsp.tools.eslint_prettier.eslint.fix")
 local prettier_fmt = require("lsp.tools.eslint_prettier.prettier.format")
@@ -16,8 +16,7 @@ function M.attach(ctx)
   ctx = ctx or {}
   usercmd.create("EslintFix", function()
     local bufnr = api.nvim_get_current_buf()
-    local root = core(bufnr)
-    if not check.has_eslint(root) then
+    if not check.has_eslint(config_root.eslint(bufnr)) then
       notify.info("No eslint config found in project root; skipping")
       return
     end
@@ -26,8 +25,7 @@ function M.attach(ctx)
 
   usercmd.create("PrettierFormat", function()
     local bufnr = api.nvim_get_current_buf()
-    local root = core(bufnr)
-    if not check.has_prettier(root) then
+    if not check.has_prettier(config_root.prettier(bufnr)) then
       notify.info("No prettier config found in project root; skipping")
       return
     end
@@ -41,13 +39,12 @@ function M.attach(ctx)
   -- eslint's output -- the formatting the command was asked for was gone.
   usercmd.create("LintAndFormat", function()
     local bufnr = api.nvim_get_current_buf()
-    local root = core(bufnr)
     local function format()
-      if check.has_prettier(root) then
+      if check.has_prettier(config_root.prettier(bufnr)) then
         prettier_fmt.prettier_format(bufnr)
       end
     end
-    if check.has_eslint(root) then
+    if check.has_eslint(config_root.eslint(bufnr)) then
       eslint_fix.eslint_fix(bufnr, function(code)
         if eslint_fix.may_chain(bufnr, code) then
           format()
