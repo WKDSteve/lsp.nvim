@@ -362,6 +362,23 @@ describe("lsp.core.lightbulb", function()
       assert.are.equal(0, #marks())
     end)
 
+    -- An extmark moves with its line. With a line put in above, the mark was one
+    -- further down, and the recorded row said it was where the cursor is.
+    it("follows the cursor after a line was put in above the mark", function()
+      local lb = reload()
+      lb.setup({ enable = true, kinds = {}, debounce_ms = 0 })
+      local fix = { { title = "Fix it", kind = "quickfix" } }
+      with_client(fix, tick)
+      assert.are.equal(0, marks()[1][2], "precondition: drawn on the first line")
+
+      vim.api.nvim_buf_set_lines(0, 0, 0, false, { "local y = 2" })
+      vim.api.nvim_win_set_cursor(0, { 1, 0 })
+      with_client(fix, tick)
+
+      assert.are.equal(1, #marks())
+      assert.are.equal(0, marks()[1][2])
+    end)
+
     it("places nothing when only filtered-out kinds come back", function()
       local lb = reload()
       lb.setup({ enable = true, kinds = { "quickfix" }, debounce_ms = 0 })

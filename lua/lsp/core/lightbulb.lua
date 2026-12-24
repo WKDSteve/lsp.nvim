@@ -122,7 +122,7 @@ local inflight = {}
 --- Where the indicator currently is, so an unchanged result redraws nothing.
 --- Without this the extmark would be deleted and recreated on every cursor
 --- movement inside a line that keeps its actions, which flickers.
----@type { bufnr: integer, row: integer }|nil
+---@type { bufnr: integer, row: integer, id: integer }|nil
 local placed = nil
 
 -- ------------------------------------------------------------------ resolving
@@ -253,11 +253,19 @@ end
 ---@param row integer # 0-based.
 ---@return nil
 local function draw(bufnr, row)
-  if placed and placed.bufnr == bufnr and placed.row == row then
+  if not api.nvim_buf_is_valid(bufnr) then
+    erase(nil)
     return
   end
+  if placed and placed.bufnr == bufnr and placed.row == row then
+    -- Asked of the mark: it moves with the text, `placed.row` does not.
+    local at = api.nvim_buf_get_extmark_by_id(bufnr, NS, placed.id, {})
+    if at[1] == row then
+      return
+    end
+  end
   erase(nil)
-  if not api.nvim_buf_is_valid(bufnr) or row >= api.nvim_buf_line_count(bufnr) then
+  if row >= api.nvim_buf_line_count(bufnr) then
     return
   end
 
@@ -279,8 +287,8 @@ local function draw(bufnr, row)
     }
   end
 
-  local ok = pcall(api.nvim_buf_set_extmark, bufnr, NS, row, 0, opts)
-  placed = ok and { bufnr = bufnr, row = row } or nil
+  local ok, id = pcall(api.nvim_buf_set_extmark, bufnr, NS, row, 0, opts)
+  placed = ok and { bufnr = bufnr, row = row, id = id } or nil
 end
 
 -- ------------------------------------------------------------------ querying
