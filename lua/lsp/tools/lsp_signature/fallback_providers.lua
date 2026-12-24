@@ -263,12 +263,10 @@ local function try_client_providers(client, params, providers, opts)
               }
               local ft = map[ext]
               if ft then
+                -- Setting the option fires FileType for the popup's buffer.
+                -- `:doautocmd` would fire it for the current one: the user's.
                 pcall(function()
                   api.nvim_set_option_value("filetype", ft, { buf = buf })
-                end)
-                -- trigger FileType autocommands if needed
-                pcall(function()
-                  vim.cmd("doautocmd FileType " .. ft)
                 end)
               end
             end
