@@ -284,49 +284,14 @@ function M.find_in_node_modules(symbol)
     end
     local first = result[1]
 
-    -- Robust parsing:
-    -- Reason:
-    --  * On Windows absolute paths contain ":" (e.g., "C:\path\to\file.ts"), so naive patterns
-    --    that stop at the first ":" will fail and only capture "C".
-    --  * rg output format is typically "path:line:col:match" or "path:line:match".
-    -- Approach:
-    --  * Split on ":" and treat the last two fields as line and possibly column.
-    --  * Reconstruct path from the remaining leading fields. This preserves colons inside paths.
-    local parts = vim.split(first, ":", { plain = true })
-    local path, lnum
-
-    if #parts >= 3 then
-      -- Most common case: path:line:col:...  -> line is at index #parts-2
-      -- Or: path:line:match -> line is at index #parts-1 (but column absent)
-      -- We prioritize extracting the line number from #parts-2 if it is numeric,
-      -- otherwise from #parts-1.
-      local maybe_line = tonumber(parts[#parts - 2])
-      if maybe_line then
-        lnum = maybe_line
-        path = table.concat(parts, ":", 1, #parts - 2)
-      else
-        local maybe_line2 = tonumber(parts[#parts - 1])
-        if maybe_line2 then
-          lnum = maybe_line2
-          path = table.concat(parts, ":", 1, #parts - 1)
-        end
-      end
-    elseif #parts == 2 then
-      -- Simple case: path:line
-      path = parts[1]
-      lnum = tonumber(parts[2])
-    end
-
-    if not path or not lnum then
-      -- Last-resort fallback: try a greedy Lua pattern that captures everything before the last ":<digits>:" or last ":<digits>"
-      local p, ln = first:match("^(.*):(%d+):") -- greedy capture should handle drive-colon paths
-      if not p then
-        p, ln = first:match("^(.*):(%d+)$")
-      end
-      if p and ln then
-        path = p
-        lnum = tonumber(ln)
-      end
+    -- `path:line:match`: the first `:<digits>:` ends the path. The match is a
+    -- line of source and holds colons of its own (`export type A: B`), so
+    -- counting the fields from the end takes the line number for a part of the
+    -- path. A Windows drive (`C:`) is no field separator.
+    local drive, tail = first:match("^(%a:)([/\\].*)$")
+    local path, lnum = (tail or first):match("^(.-):(%d+):")
+    if path and drive then
+      path = drive .. path
     end
 
     if not path then

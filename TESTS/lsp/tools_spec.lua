@@ -215,6 +215,30 @@ describe("lsp.tools.ts_type_lookup.cmds", function()
       "the raw symbol must still be passed through"
     )
   end)
+
+  -- rg runs without `--column`, so its line is `path:line:match`, and the
+  -- match is source text with colons of its own. Fields counted from the end
+  -- made the line number a part of the path: `:vsplit .../index.d.ts:12`, an
+  -- empty new file of that name.
+  it("opens the file rg named, at the line rg named", function()
+    local opened
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.cmd = function(c)
+      opened = opened or {}
+      opened[#opened + 1] = c
+    end
+    for line, want in pairs({
+      ["/p/node_modules/a/index.d.ts:12:export interface Foo {"] = "/p/node_modules/a/index.d.ts",
+      ["/p/node_modules/a/index.d.ts:12:  foo: Foo;"] = "/p/node_modules/a/index.d.ts",
+      ["/p/node_modules/a/index.d.ts:12:  { a: 1, b: Foo }"] = "/p/node_modules/a/index.d.ts",
+      ["C:/p/node_modules/a/index.d.ts:12:  foo: Foo;"] = "C:/p/node_modules/a/index.d.ts",
+    }) do
+      opened = nil
+      stub_rg({ line }, 0)
+      require("lsp.tools.ts_type_lookup.cmds").find_in_node_modules("Foo")
+      assert.are.same({ "vsplit " .. vim.fn.fnameescape(want), "12" }, opened, line)
+    end
+  end)
 end)
 
 describe("lsp.tools.lsp_signature.fallback_providers", function()
