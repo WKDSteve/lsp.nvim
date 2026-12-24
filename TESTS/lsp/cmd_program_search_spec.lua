@@ -159,6 +159,21 @@ describe("lsp: no program from the current folder", function()
     )
   end)
 
+  it("follows the order of $PATH, only with an extension Windows runs", function()
+    local first, second = root .. "/first", root .. "/second"
+    vim.fn.mkdir(first, "p")
+    vim.fn.mkdir(second, "p")
+    for _, file in ipairs({ first .. "/tool", first .. "/tool.exe", second .. "/tool.cmd" }) do
+      vim.fn.writefile({ "rem" }, file)
+      uv.fs_chmod(file, 493)
+    end
+    set_path({ first, second })
+    assert.are.equal(
+      canon(first .. "/tool.exe"),
+      canon(require("lsp.core.safe_cmd").find("tool") or "")
+    )
+  end)
+
   it("starts no astro, pkill or build from the current folder", function()
     require("lsp.languages.webdev.astro.usercmds").setup()
     for _, command in ipairs({ "AstroDevStart", "AstroPreview", "AstroBuild", "AstroDevStop" }) do

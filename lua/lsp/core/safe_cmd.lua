@@ -51,8 +51,9 @@ end
 
 --- The program called `name`, from the absolute entries of `$PATH` only. Never from the current
 --- folder: `exepath()` and `executable()` look there first on Windows, so a `prettier.cmd` lying
---- in a cloned project would be started. On Windows a `.cmd` anywhere on `$PATH` comes first (npm
---- puts a shell script of the same name beside it, which Windows cannot start).
+--- in a cloned project would be started. The first hit in `$PATH` order; on Windows only with an
+--- extension Windows runs (in `PATHEXT` order), never the shell script without one that npm puts
+--- beside `<name>.cmd`.
 ---@param name string  # a bare name, no folder
 ---@return string|nil path  # absolute
 function M.find(name)
@@ -71,19 +72,19 @@ function M.find(name)
       dirs[#dirs + 1] = (dir:gsub("[/\\]+$", ""))
     end
   end
-  local passes = { { name } }
-  if windows and not name:find("%.[^./\\]+$") then
-    passes = { { name .. ".cmd" }, { name .. ".com", name .. ".exe", name .. ".bat" } }
+  local files = { name }
+  local ext = name:lower():match("%.(%a+)$")
+  if windows and not (ext == "com" or ext == "exe" or ext == "bat" or ext == "cmd") then
+    files = { name .. ".com", name .. ".exe", name .. ".bat", name .. ".cmd" }
   end
 
   local found = false
-  for _, files in ipairs(passes) do
-    for _, dir in ipairs(dirs) do
-      for _, file in ipairs(files) do
-        local candidate = dir .. "/" .. file
-        if not found and is_program(candidate, windows) then
-          found = native and (candidate:gsub("/", "\\")) or candidate
-        end
+  for _, dir in ipairs(dirs) do
+    for _, file in ipairs(files) do
+      local candidate = dir .. "/" .. file
+      if is_program(candidate, windows) then
+        found = native and (candidate:gsub("/", "\\")) or candidate
+        break
       end
     end
     if found then
