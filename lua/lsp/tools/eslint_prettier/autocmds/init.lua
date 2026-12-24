@@ -34,6 +34,11 @@ function M.attach(ctx)
     if not ctx._enabled then
       return
     end
+    -- `:w other.js` (and `:1,5w x.js`) fires here too, with the buffer still
+    -- modified: its own file was not written. Going on would `write!` it.
+    if api.nvim_get_option_value("modified", { buf = ev.buf }) then
+      return
+    end
     local ft = api.nvim_get_option_value("filetype", { buf = ev.buf })
     local allowed = false
     for _, v in ipairs(filetypes) do
