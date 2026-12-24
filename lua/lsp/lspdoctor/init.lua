@@ -47,7 +47,7 @@
 ---
 --- Keymaps in scratch buffer:
 ---   q     -> close buffer
----   y     -> yank entire buffer to clipboard
+---   y     -> yank entire buffer, also to the clipboard if there is one
 ---   gw    -> write to timestamped file in cache
 ---   ?     -> show this keymap cheatsheet
 
@@ -94,7 +94,7 @@ local probe = require("lsp.lspdoctor.probe")
 
 local SCRATCH_KEYMAPS = {
   { keys = { "q" }, desc = "Close buffer" },
-  { keys = { "y" }, desc = "Yank entire buffer to clipboard" },
+  { keys = { "y" }, desc = "Yank entire buffer, also to the clipboard if there is one" },
   { keys = { "gw" }, desc = "Write report to a timestamped file in cache" },
   { keys = { "?" }, desc = "Show this keymap cheatsheet" },
 }
@@ -173,7 +173,12 @@ local function render_to_scratch(lines)
   -- Buffer-local keymaps
   local opts = { nowait = true, noremap = true, silent = true, buffer = scratch }
   map("n", "q", "<cmd>bd!<CR>", opts)
-  map("n", "y", "ggyG", opts)
+  map("n", "y", function()
+    vim.cmd("normal! ggyG")
+    if fn.has("clipboard") == 1 then
+      pcall(fn.setreg, "+", fn.getreg('"'), "V")
+    end
+  end, opts)
   map("n", "gw", function()
     local path = fn.stdpath("cache") .. "/lspdoctor_" .. os.date("%Y%m%d_%H%M%S") .. ".md"
     api.nvim_command("silent keepalt keepjumps write! " .. fn.fnameescape(path))

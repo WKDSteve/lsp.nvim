@@ -727,6 +727,57 @@ describe("lsp.lspdoctor", function()
       end
     end)
 
+    -- The cheatsheet said "to clipboard", and the key filled the unnamed
+    -- register alone. The clipboard here is a table: the real one is never
+    -- asked. `false` is Neovim's way to say that there is none.
+    it("y yanks the report, and to the clipboard when there is one", function()
+      local saved, saved_reg = vim.g.clipboard, vim.fn.getreginfo('"')
+      local function provider(value)
+        vim.g.clipboard = value
+        vim.g.loaded_clipboard_provider = nil
+        -- With nil Neovim would look for a real clipboard tool.
+        if value ~= nil then
+          vim.cmd("runtime autoload/provider/clipboard.vim")
+        end
+      end
+      local function press_y()
+        vim.fn.setreg('"', "before")
+        doctor().buffer(0, true)
+        local report = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+        vim.api.nvim_feedkeys("y", "xt", false)
+        assert.are.same(report, vim.fn.getreg('"', 1, true))
+        return report
+      end
+
+      local copied
+      local ok, err = pcall(function()
+        local function copy(lines)
+          copied = lines
+        end
+        local function paste()
+          return { copied or {}, "V" }
+        end
+        provider({
+          name = "spec",
+          copy = { ["+"] = copy, ["*"] = copy },
+          paste = { ["+"] = paste, ["*"] = paste },
+        })
+        assert.are.equal(1, vim.fn.has("clipboard"), "precondition: a clipboard")
+        local report = press_y()
+        -- A linewise register reaches the provider with an empty last line.
+        assert.are.same(report, vim.list_slice(copied or {}, 1, #report))
+
+        copied = nil
+        provider(false)
+        assert.are.equal(0, vim.fn.has("clipboard"), "precondition: no clipboard")
+        press_y()
+        assert.is_nil(copied)
+      end)
+      provider(saved)
+      vim.fn.setreg('"', saved_reg)
+      assert(ok, err)
+    end)
+
     it("opens a second report while the first is still on screen", function()
       local mod = doctor()
       local ok_first, err_first = pcall(mod.buffer, 0, true)

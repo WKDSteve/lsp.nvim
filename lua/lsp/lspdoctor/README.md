@@ -174,7 +174,7 @@ two reports can be compared side by side. Verified: two consecutive
 | Key | Effect |
 | --- | ------ |
 | `q` | Close the buffer |
-| `y` | Yank the entire report to the clipboard |
+| `y` | Yank the entire report into the unnamed register, and to the clipboard if there is one |
 | `gw` | Write it to `stdpath('cache')/lspdoctor_YYYYMMDD_HHMMSS.md` |
 | `?` | Show this key list |
 
