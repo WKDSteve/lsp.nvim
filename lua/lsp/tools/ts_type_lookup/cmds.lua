@@ -139,8 +139,8 @@ local function open_in_vsplit(fname, line)
   if not fname then
     return
   end
-  -- Not as a string: `vim.cmd("...")` runs each line of it, and a file name can have more than one.
-  vim.cmd.vsplit(fn.fnameescape(fname))
+  -- As it is, without expansion: `fnameescape` does not keep Windows from expanding a `$NAME` in it.
+  vim.cmd({ cmd = "vsplit", args = { fname }, magic = { file = false, bar = false } })
   if line and line > 0 then
     -- Move cursor to requested line after opening
     vim.cmd(tostring(line))

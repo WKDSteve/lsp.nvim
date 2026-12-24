@@ -11,6 +11,13 @@ local uv = vim.uv or vim.loop
 local M = {}
 
 ---@internal
+--- `:edit` without expansion. `fnameescape` is not enough: on Windows a `$NAME`
+--- in the path is expanded however it is escaped.
+---@param path string
+local function edit(path)
+  vim.cmd({ cmd = "edit", args = { path }, magic = { file = false, bar = false } })
+end
+
 --- Write `template` to `path`, creating the directories above it, and open it.
 ---
 --- `vim.fn.writefile` creates no directories. Measured in a project without a
@@ -22,9 +29,8 @@ local M = {}
 --- (`:AstroNewComponent ui/Button`) failed the same way even with
 --- `src/components` present.
 ---
---- The `:edit` path is escaped, too: unescaped, a name with a space made
---- Neovim open two files. As an argument, not in a string: `vim.cmd("...")` runs
---- each line of it.
+--- `:edit` gets the path as it is (`edit`): as a part of a command line, a name
+--- with a space made Neovim open two files.
 ---
 --- `path` is claimed with `O_CREAT|O_EXCL` before anything is written to it:
 --- a plain existence check leaves a race window between checking and writing,
@@ -42,7 +48,7 @@ local function scaffold(path, template)
   if not fd then
     if type(open_err) == "string" and open_err:match("^EEXIST") then
       notify.warn(path .. " already exists -- opening it instead of overwriting it")
-      vim.cmd.edit(vim.fn.fnameescape(path))
+      edit(path)
     else
       notify.warn("Could not create " .. path .. ": " .. tostring(open_err))
     end
@@ -61,7 +67,7 @@ local function scaffold(path, template)
     return
   end
 
-  vim.cmd.edit(vim.fn.fnameescape(path))
+  edit(path)
 end
 
 ---@return nil
