@@ -26,6 +26,74 @@ local function is_batch_on_windows(program)
   return name:find("%.cmd$") ~= nil or name:find("%.bat$") ~= nil
 end
 
+---@type table<string, { path_env: string, found: string|false }>
+local looked_up = {}
+
+--- Whether `path` says where it is without the current folder. An empty or relative entry of
+--- `$PATH` means a folder below the current one.
+---@param path string
+---@return boolean
+local function is_absolute(path)
+  return path:match("^%a:[/\\]") ~= nil or path:match("^[/\\]") ~= nil
+end
+
+---@param path string
+---@param windows boolean
+---@return boolean
+local function is_program(path, windows)
+  local uv = vim.uv or vim.loop
+  local stat = uv.fs_stat(path)
+  if not stat or stat.type ~= "file" then
+    return false
+  end
+  return windows or uv.fs_access(path, "X") == true
+end
+
+--- The program called `name`, from the absolute entries of `$PATH` only. Never from the current
+--- folder: `exepath()` and `executable()` look there first on Windows, so a `prettier.cmd` lying
+--- in a cloned project would be started. On Windows a `.cmd` anywhere on `$PATH` comes first (npm
+--- puts a shell script of the same name beside it, which Windows cannot start).
+---@param name string  # a bare name, no folder
+---@return string|nil path  # absolute
+function M.find(name)
+  local windows = vim.fn.has("win32") == 1
+  local path_env = vim.env.PATH or ""
+  local hit = looked_up[name]
+  if hit and hit.path_env == path_env and (not hit.found or is_program(hit.found, windows)) then
+    return hit.found or nil
+  end
+
+  local native = package.config:sub(1, 1) == "\\"
+  local dirs = {}
+  for _, dir in ipairs(vim.split(path_env, native and ";" or ":", { plain = true })) do
+    dir = dir:gsub('^"(.*)"$', "%1")
+    if is_absolute(dir) then
+      dirs[#dirs + 1] = (dir:gsub("[/\\]+$", ""))
+    end
+  end
+  local passes = { { name } }
+  if windows and not name:find("%.[^./\\]+$") then
+    passes = { { name .. ".cmd" }, { name .. ".com", name .. ".exe", name .. ".bat" } }
+  end
+
+  local found = false
+  for _, files in ipairs(passes) do
+    for _, dir in ipairs(dirs) do
+      for _, file in ipairs(files) do
+        local candidate = dir .. "/" .. file
+        if not found and is_program(candidate, windows) then
+          found = native and (candidate:gsub("/", "\\")) or candidate
+        end
+      end
+    end
+    if found then
+      break
+    end
+  end
+  looked_up[name] = { path_env = path_env, found = found }
+  return found or nil
+end
+
 --- May `argv` be handed to a process as it is? Always for a program that is no batch file.
 ---@param argv string[]
 ---@return boolean ok
