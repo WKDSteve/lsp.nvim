@@ -9,7 +9,7 @@
 
 local notify = require("lib.nvim.notify").create("[lsp.formatter.conform]")
 local sys_env = require("lib.nvim.system.env")
-local executable = require("lib.nvim.cross.executable")
+local safe_cmd = require("lsp.core.safe_cmd")
 
 local api = vim.api
 local fn = vim.fn
@@ -39,11 +39,11 @@ end
 ---@param cmd string
 ---@return string
 local function resolve(cmd)
-  -- Memoized per name, and answered from a $PATH index on Windows once several
-  -- names were asked for (lib.nvim.cross.executable).
-  local exepath = executable.path(cmd)
-  if exepath ~= nil and exepath ~= "" then
-    return exepath
+  -- Memoized per name, and from the absolute entries of $PATH only: `exepath()`
+  -- looks into the current folder first on Windows.
+  local found = safe_cmd.find(cmd)
+  if found then
+    return found
   end
   local home = (uv.os_homedir and uv.os_homedir())
     or os.getenv("HOME")
@@ -73,6 +73,63 @@ local function resolve(cmd)
   -- missing formatter in the chain, on every save); for an absolute path it is
   -- one stat. `candidates[1]` is that Mason path.
   return candidates[1]
+end
+
+--- The `build_cmd` functions made by `guard_commands`, so that a second `setup()` wraps nothing.
+---@type table<function, boolean>
+local guarded = setmetatable({}, { __mode = "k" })
+
+--- Check what conform is about to start, on Windows (`lsp.core.safe_cmd`): every formatter goes
+--- through `conform.runner.build_cmd`, also conform's own definitions (`stylua`, `jq`, ...).
+---
+--- Conform resolves a bare command with `exepath()`, which looks into the current folder first, and
+--- a `.cmd` formatter gets the file name (`--stdin-filepath`) read again by `cmd.exe`. So a bare
+--- name is looked up on `$PATH` only, an npm or Mason shim is started as `node <script>`, and what
+--- cmd.exe would read starts nothing.
+---@return nil
+local function guard_commands()
+  local ok, runner = pcall(require, "conform.runner")
+  if not ok or type(runner.build_cmd) ~= "function" or guarded[runner.build_cmd] then
+    return
+  end
+  local build = runner.build_cmd
+
+  ---@param name string
+  ---@param why string
+  ---@return string[]
+  local function refuse(name, why)
+    notify.error(("%s not started: %s"):format(name, why))
+    -- an empty program name: `vim.system` raises, conform reports the formatter as failed
+    return { "" }
+  end
+
+  local function build_safe(name, ctx, config)
+    if fn.has("win32") ~= 1 then
+      return build(name, ctx, config)
+    end
+    local command = config.command
+    if type(command) == "function" then
+      command = command(config, ctx)
+    end
+    local program ---@type string|nil
+    if not command:find("[/\\]") then
+      program = safe_cmd.find(command)
+    elseif command:match("^%a:[/\\]") or command:match("^[/\\]") then
+      program = command
+    end
+    if not program then
+      return refuse(name, command .. " is not on PATH (the current folder is not searched)")
+    end
+    local cmd = build(name, ctx, vim.tbl_extend("force", {}, config, { command = program }))
+    local argv, why = safe_cmd.argv(cmd[1], vim.list_slice(cmd, 2))
+    if not argv then
+      return refuse(name, why or "cmd.exe would read its arguments")
+    end
+    return argv
+  end
+
+  guarded[build_safe] = true
+  runner.build_cmd = build_safe
 end
 
 -- Collect per-window views for all windows currently showing bufnr.
@@ -154,6 +211,7 @@ function M.setup()
   end
 
   ensure_mason_in_path()
+  guard_commands()
 
   conform.setup({
     formatters_by_ft = {
