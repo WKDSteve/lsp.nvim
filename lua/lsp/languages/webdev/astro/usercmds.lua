@@ -5,6 +5,7 @@
 
 local notify = require("lib.nvim.notify").create("[lsp.languages.webdev.astro.commands]")
 local usercmd = require("lib.nvim.bindings.usercmd")
+local find = require("lsp.languages.webdev.astro.find")
 
 local uv = vim.uv or vim.loop
 
@@ -177,20 +178,12 @@ function M.setup()
 
   -- List all components
   usercmd.create("AstroListComponents", function()
-    require("telescope.builtin").find_files({
-      prompt_title = "Astro Components",
-      search_dirs = { "src/components" },
-      file_ignore_patterns = { "%.test%.", "%.spec%." },
-    })
+    find.files("Astro Components", "src/components", { "%.test%.", "%.spec%." })
   end, { desc = "List all Astro components" })
 
   -- Find component usage
   usercmd.create("AstroFindUsage", function()
-    local component = vim.fn.expand("<cword>")
-    require("telescope.builtin").live_grep({
-      prompt_title = "Component Usage: " .. component,
-      default_text = "<" .. component,
-    })
+    find.usage(vim.fn.expand("<cword>"))
   end, { desc = "Find component usage" })
 
   -- Check project structure
