@@ -839,7 +839,8 @@ local function type_hierarchy(direction)
       clients,
       direction == "super" and "typeHierarchy/supertypes" or "typeHierarchy/subtypes"
     )
-    fzf[direction == "super" and "lsp_type_super" or "lsp_type_sub"]()
+    local name = direction == "super" and "type_super" or "type_sub"
+    fzf["lsp_" .. name](require("lsp.integrations.picker").guarded(name))
     return
   end
   vim.lsp.buf.typehierarchy(direction == "super" and "supertypes" or "subtypes")

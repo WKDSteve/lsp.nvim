@@ -29,11 +29,21 @@ local DEFAULT_PROVIDERS = {
   "textDocument/references",
 }
 
+--- The jump of the user that leads where a provider's answer points: `vim.lsp.buf.<name>()`.
+---@type table<string, string>
+local JUMP = {
+  ["textDocument/typeDefinition"] = "type_definition",
+  ["textDocument/implementation"] = "implementation",
+  ["textDocument/references"] = "references",
+}
+
 -- Helper: obtain a short preview snippet from a file/uri at a 0-based line index.
 --- @param uri_or_fname string
 --- @param lnum0 integer
---- @return string
-local function get_line_preview(uri_or_fname, lnum0)
+--- @param from integer # The buffer the server was asked for.
+--- @return string snippet
+--- @return string|nil host # Another computer the file is on: it is not read there.
+local function get_line_preview(uri_or_fname, lnum0, from)
   local fname = uri_or_fname or ""
   -- if it looks like a URI, convert
   if fname:match("^%a[%w+.-]*://") then
@@ -54,6 +64,10 @@ local function get_line_preview(uri_or_fname, lnum0)
   end
 
   if not ok then
+    local host = require("lsp.core.foreign").refused(fname, from)
+    if host then
+      return "", host
+    end
     local f_ok, f = pcall(io.open, fname, "r")
     if f_ok and f then
       local skip = 0
@@ -131,8 +145,9 @@ end
 -- Formats one location entry into a displayable main line and a display_path footer.
 -- Returns: main_line (string), display_path (string)
 --- @param entry table
---- @return string|nil, string|nil, string|nil, number|nil, number|nil
-local function format_location_line_for_preview(entry)
+--- @param from integer # The buffer the server was asked for.
+--- @return string|nil, string|nil, string|nil, number|nil, number|nil, string|nil host
+local function format_location_line_for_preview(entry, from)
   if not entry then
     return nil, nil, nil, nil, nil
   end
@@ -143,7 +158,7 @@ local function format_location_line_for_preview(entry)
 
   local lnum = (entry.lnum or 0) + 1
   local col = (entry.col or 0) + 1
-  local snippet = get_line_preview(uri or fname, entry.lnum or 0)
+  local snippet, host = get_line_preview(uri or fname, entry.lnum or 0, from)
   local name = entry.name and tostring(entry.name) or ""
 
   -- Prefer to show the actual snippet (code/signature) as the main line.
@@ -162,7 +177,14 @@ local function format_location_line_for_preview(entry)
     main = main .. "  –  " .. name
   end
 
-  return main, display_path, fname, lnum, col
+  if host then
+    main = ("%s  –  on another computer%s, not read"):format(
+      main,
+      host ~= "" and " (" .. require("lsp.core.foreign").text(host) .. ")" or ""
+    )
+  end
+
+  return main, display_path, fname, lnum, col, host
 end
 
 --- Try providers for a single client sequentially. On first non-empty result,
@@ -175,6 +197,7 @@ local function try_client_providers(client, params, providers, opts)
   opts = opts or {}
   local mode = opts.mode
   local callback = opts.callback
+  local from = opts.bufnr or api.nvim_get_current_buf()
 
   local i = 1
   local function next_provider()
@@ -191,9 +214,12 @@ local function try_client_providers(client, params, providers, opts)
         local lines = {}
         local footer = nil
         local first_fname, first_lnum, first_col = nil, nil, nil
+        local far, first_far = false, false
 
         for _, entry in ipairs(locs) do
-          local main, dp, full_fname, lnum, col = format_location_line_for_preview(entry)
+          local main, dp, full_fname, lnum, col, host =
+            format_location_line_for_preview(entry, from)
+          far = far or host ~= nil
           if main then
             table.insert(lines, main)
             if not footer and dp then
@@ -203,8 +229,15 @@ local function try_client_providers(client, params, providers, opts)
               first_fname = full_fname
               first_lnum = lnum
               first_col = col
+              first_far = host ~= nil
             end
           end
+        end
+
+        if far then
+          lines[#lines + 1] = ("%s in the code goes there."):format(
+            require("lsp.core.foreign").key_for(JUMP[method] or "definition", from)
+          )
         end
 
         schedule(function()
@@ -232,7 +265,7 @@ local function try_client_providers(client, params, providers, opts)
             title = title,
             focus = (mode == "n"),
           })
-          if buf and first_fname then
+          if buf and first_fname and not first_far then
             -- simple extension->filetype hints for common languages (improves highlight chance)
             local ext = first_fname:match("%.([^.]+)$")
             if ext then
@@ -314,6 +347,8 @@ function M.try_providers(clients, params, opts)
     return
   end
 
+  local bufnr = api.nvim_get_current_buf()
+
   -- iterate clients one by one; try providers on each until one produces output
   local ci = 1
 
@@ -384,6 +419,7 @@ function M.try_providers(clients, params, opts)
     end
 
     try_client_providers(client, params, providers, {
+      bufnr = bufnr,
       mode = mode,
       callback = wrapped_cb,
       settled = function()

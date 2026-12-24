@@ -203,7 +203,8 @@ end
 ---@type boolean
 M.windows = vim.fn.has("win32") == 1
 
---- Whether `path` is a Windows network path (`//host/share`, `\\host\share`). Only
+--- Whether `path` is a Windows network path (`//host/share`, `\\host\share`, and the
+--- other spellings `lsp.core.foreign` knows). Only
 --- there does a stat on a host that does not answer block for the OS connect
 --- timeout; on POSIX `//data` is an ordinary local path (the same as `/data`).
 ---@param path string
@@ -213,7 +214,7 @@ function M.is_network_path(path, win)
   if win == nil then
     win = M.windows
   end
-  return win and (path:find("^//[^/]") ~= nil or path:find("^\\\\") ~= nil)
+  return win and require("lsp.core.foreign").host(path) ~= nil
 end
 
 --- Most links `leads_to_network` follows by hand before it gives up.

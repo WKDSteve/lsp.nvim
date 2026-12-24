@@ -58,7 +58,9 @@ function M.pick(query)
   -- `lsp_query` is what goes to the server in `workspace/symbol`. fzf-lua's
   -- own `query` option is the filter applied to what came back, which is a
   -- different thing and would ask the server for everything.
-  fzf.lsp_workspace_symbols({ lsp_query = query })
+  local opts = require("lsp.integrations.picker").guarded("workspace_symbols")
+  opts.lsp_query = query
+  fzf.lsp_workspace_symbols(opts)
   return true
 end
 

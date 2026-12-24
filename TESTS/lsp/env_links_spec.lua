@@ -1419,7 +1419,11 @@ describe("lsp.core.env_links", function()
       )
       assert.is_false(links.is_network_path(string.rep(string.char(92), 2) .. "h", false))
       assert.is_false(links.is_network_path("C:/x", true))
-      assert.is_false(links.is_network_path("///x", true))
+      -- Windows reads three slashes, `/\\` and the device spelling of a share as one, too
+      assert.is_true(links.is_network_path("///x", true))
+      assert.is_true(links.is_network_path("/" .. string.char(92) .. "h/s/a.md", true))
+      assert.is_true(links.is_network_path("//?/UNC/h/s/a.md", true))
+      assert.is_false(links.is_network_path("//?/C:/x", true))
     end)
 
     it("shows a path only when its directory exists", function()
