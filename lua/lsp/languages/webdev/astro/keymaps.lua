@@ -4,6 +4,7 @@
 
 local notify = require("lib.nvim.notify").create("[lsp.languages.webdev.astro.keymaps]")
 local map = require("lib.nvim.bindings.keymap")
+local find = require("lsp.languages.webdev.astro.find")
 
 local uv = vim.uv or vim.loop
 
@@ -19,27 +20,17 @@ function M.attach()
 
   -- Component navigation
   map("n", "gC", function()
-    require("telescope.builtin").find_files({
-      prompt_title = "Astro Components",
-      search_dirs = { "src/components" },
-      file_ignore_patterns = { "%.test%.", "%.spec%." },
-    })
+    find.files("Astro Components", "src/components", { "%.test%.", "%.spec%." })
   end, { buffer = bufnr, desc = "Find Astro Components" })
 
   -- Layout navigation
   map("n", "gL", function()
-    require("telescope.builtin").find_files({
-      prompt_title = "Astro Layouts",
-      search_dirs = { "src/layouts" },
-    })
+    find.files("Astro Layouts", "src/layouts")
   end, { buffer = bufnr, desc = "Find Astro Layouts" })
 
   -- Page navigation
   map("n", "gP", function()
-    require("telescope.builtin").find_files({
-      prompt_title = "Astro Pages",
-      search_dirs = { "src/pages" },
-    })
+    find.files("Astro Pages", "src/pages")
   end, { buffer = bufnr, desc = "Find Astro Pages" })
 
   -- Script Block Navigation

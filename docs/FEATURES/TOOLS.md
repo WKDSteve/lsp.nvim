@@ -29,7 +29,8 @@ have installed.
 
 Telescope is not gone from the plugin: `languages/webdev/astro` still uses
 `telescope.builtin` for component, layout and page navigation, behind a
-`FileType astro` autocommand. What is gone is a second picker for the same
+`FileType astro` autocommand, and `ui.kit`'s chooser stands in when it is not
+installed. What is gone is a second picker for the same
 list.
 
 `integrations/picker.lua` is still presence-reporting rather than an

@@ -2,6 +2,9 @@
 
 ## keymaps (Astro)
 
+Without Telescope the file searches (`gC`, `gL`, `gP`, `:AstroListComponents`) use the chooser of ui.nvim;
+`:AstroFindUsage` needs Telescope and says so.
+
 | Mode | Key combination | Description                                                          |
 | ---- | --------------- | -------------------------------------------------------------------- |
 | n    | gC              | Opens Telescope to search for Astro components in src/components     |
