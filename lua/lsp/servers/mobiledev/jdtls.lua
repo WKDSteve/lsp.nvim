@@ -61,6 +61,23 @@ local java_root_markers = {
   ".git",
 }
 
+---@internal
+--- What `cmd.exe` reads in an argument (`jdtls` is a batch file on Windows, see `lsp.core.safe_cmd`).
+local CMD_CHARS = '[%z\1-\31\127^%%!&|<>"()]'
+
+---@internal
+--- The folder name of the server's cache for a project called `name`. The project's own name,
+--- except on Windows when it holds something cmd.exe reads: then those characters are replaced
+--- and a hash of the real name keeps two such projects apart.
+---@param name string
+---@return string
+local function workspace_name(name)
+  if vim.fn.has("win32") ~= 1 or not name:find(CMD_CHARS) then
+    return name
+  end
+  return (name:gsub(CMD_CHARS, "_")) .. "-" .. vim.fn.sha256(name):sub(1, 8)
+end
+
 ---@param shared {capabilities?:table,on_attach?:fun(client,bufnr),on_init?:fun(client,init_result):boolean}|nil
 ---@param opts { enable?: boolean }|nil
 ---@return nil
@@ -87,14 +104,17 @@ function M.setup(shared, opts)
 
   local data_dir = vim.fn.stdpath("cache") .. "/jdtls"
   local project_name = vim.fn.fnamemodify(vim.fn.getcwd(), ":p:h:t")
-  local workspace_dir = data_dir .. "/" .. project_name
+  local workspace_dir = data_dir .. "/" .. workspace_name(project_name)
+
+  -- Never through cmd.exe with a path it would read (the cache folder, the install itself).
+  local cmd, refused = require("lsp.core.safe_cmd").argv(jdtls_cmd, { "-data", workspace_dir })
+  if not cmd then
+    notify.warn("Java LSP setup skipped: " .. refused)
+    return
+  end
 
   vim.lsp.config("jdtls", {
-    cmd = {
-      jdtls_cmd,
-      "-data",
-      workspace_dir,
-    },
+    cmd = cmd,
     filetypes = { "java" },
     root_markers = java_root_markers,
     capabilities = shared.capabilities,
