@@ -58,7 +58,8 @@ local function make_handler()
       local action = result[i]
       local title = type(action.title) == "string" and action.title:lower() or ""
 
-      if not title:find("toc", 1, true) and not title:find("table of contents", 1, true) then
+      -- "toc" as a word: "Create 'protocol.md'" is not about one
+      if not title:find("%f[%w]toc%f[%W]") and not title:find("table of contents", 1, true) then
         filtered[#filtered + 1] = action
       end
     end
