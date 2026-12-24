@@ -227,17 +227,10 @@ function M.peek_type_definition_for(symbol)
       return
     end
     -- map 'o' in preview to open actual location in vsplit
-    -- ...use the correct module path here to call the internal helper.
-    api.nvim_buf_set_keymap(
-      surf.bufnr,
-      "n",
-      "o",
-      ("<cmd>lua require('lsp.tools.ts_type_lookup.cmds')._open_loc_in_split(%q,%d)<CR>"):format(
-        fname,
-        srow
-      ),
-      { nowait = true, noremap = true, silent = true }
-    )
+    -- A function: in the text of a mapping, key notation in the path would be translated.
+    vim.keymap.set("n", "o", function()
+      M._open_loc_in_split(fname, srow)
+    end, { buffer = surf.bufnr, nowait = true, silent = true })
   end)
 end
 

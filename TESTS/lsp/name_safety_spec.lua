@@ -70,6 +70,50 @@ describe("file names in lsp.nvim", function()
     end
   end)
 
+  it("lead `o` in the type definition preview to that file", function()
+    local saved = vim.lsp.get_clients
+    local path
+    vim.lsp.get_clients = function()
+      return {
+        {
+          id = 1,
+          name = "ls",
+          supports_method = function()
+            return true
+          end,
+          request = function(_, _, _, handler)
+            local pos = { line = 1, character = 0 }
+            handler(nil, {
+              {
+                name = "T",
+                location = {
+                  uri = vim.uri_from_fname(path),
+                  range = { start = pos, ["end"] = pos },
+                },
+              },
+            })
+            return true, 1
+          end,
+        },
+      }
+    end
+    local ok, err = pcall(function()
+      for _, name in ipairs(NAMES) do
+        path = vim.fs.normalize(root, { expand_env = false }) .. "/" .. name .. ".ts"
+        vim.fn.writefile({ "one", "two" }, path)
+        require("lsp.tools.ts_type_lookup.cmds").peek_type_definition_for("T")
+        local mapped = vim.fn.maparg("o", "n", false, true)
+        assert.are.equal(1, mapped.buffer, name)
+        vim.api.nvim_feedkeys("o", "mx", false)
+        assert.are.equal(path, current(), name)
+        assert.are.equal(2, vim.api.nvim_win_get_cursor(0)[1], name)
+        close_others()
+      end
+    end)
+    vim.lsp.get_clients = saved
+    assert(ok, err)
+  end)
+
   it("open as they are from the type lookup", function()
     for _, name in ipairs(NAMES) do
       local path = vim.fs.normalize(root, { expand_env = false }) .. "/" .. name .. ".ts"
