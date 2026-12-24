@@ -106,12 +106,15 @@ local function on_publish(_err, result, ctx, _config)
         buf_cache[symbol] = true
 
         -- notify user with appended actionable hint
-        local notify_msg = string.format(
-          "%s\n[Hint] Press %s to show the help for '%s' (buffer-local).",
-          diag.message,
-          defaults.keymap,
-          symbol
-        )
+        local notify_msg = diag.message
+        if defaults.keymap then
+          notify_msg = string.format(
+            "%s\n[Hint] Press %s to show the help for '%s' (buffer-local).",
+            diag.message,
+            defaults.keymap,
+            symbol
+          )
+        end
         notify.warn(notify_msg)
 
         -- set buffer-local keymap to open help for the newest symbol

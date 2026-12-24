@@ -650,6 +650,42 @@ describe("lsp.tools.deprecated_help", function()
     )
   end)
 
+  it("names no key in the notification when `keymap = false`", function()
+    local b = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_buf_set_name(b, vim.fn.tempname() .. ".lua")
+    vim.api.nvim_buf_set_lines(b, 0, -1, false, { "getfenv(1)" })
+    local lsp_common = require("lsp.tools.deprecated_help.lsp_common")
+    require("lsp.tools.deprecated_help").setup({ keymap = false })
+
+    local seen, real_notify, real_get = {}, vim.notify, vim.lsp.get_client_by_id
+    vim.notify = function(msg)
+      seen[#seen + 1] = tostring(msg)
+    end
+    vim.lsp.get_client_by_id = function()
+      return { id = 1, name = "lua_ls", offset_encoding = "utf-16" }
+    end
+    local ok, err = pcall(lsp_common.server_callbacks.lua_ls, nil, {
+      uri = vim.uri_from_bufnr(b),
+      diagnostics = {
+        {
+          message = "Deprecated.",
+          code = "deprecated",
+          severity = 2,
+          tags = { 2 },
+          range = { start = { line = 0, character = 0 }, ["end"] = { line = 0, character = 7 } },
+        },
+      },
+    }, { client_id = 1 }, {})
+    vim.wait(50, function()
+      return #seen > 0
+    end, 5)
+    vim.notify, vim.lsp.get_client_by_id = real_notify, real_get
+    assert.is_true(ok, tostring(err))
+    assert.are.equal(1, #seen)
+    assert.truthy(seen[1]:find("Deprecated.", 1, true))
+    assert.is_nil(seen[1]:find("Press", 1, true), seen[1])
+  end)
+
   -- `buf_symbol_cache` was a plain per-bufnr table cleared by no event: a
   -- buffer's entry (and whatever `set_buf_keymap_once` had already keyed to
   -- it) stayed alive for the rest of the session even after the buffer was
