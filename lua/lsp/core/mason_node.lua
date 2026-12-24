@@ -149,4 +149,146 @@ function M.cmd_or(mason_pkg, fallback, args, bin_name)
   return direct
 end
 
+---@param path string
+---@return boolean
+local function is_file(path)
+  local stat = (vim.uv or vim.loop).fs_stat(path)
+  return stat ~= nil and stat.type == "file"
+end
+
+---@param path string
+---@return string
+local function normalize(path)
+  -- a folder called "$NAME" keeps its name
+  return vim.fs.normalize(path, { expand_env = false })
+end
+
+--- What a batch shim passes its arguments (`%*`) to, when every such line says the same and has
+--- a shape npm, pnpm or Mason write: `node "<script>" %*` or `"<another shim>.cmd" %*`.
+--- Anything else, also flags of its own or a `NODE_PATH` to set up, is nil: better no answer than
+--- a command that differs from what the shim runs.
+---@param shim string
+---@return string|nil target  # absolute path
+local function shim_target(shim)
+  local ok, lines = pcall(vim.fn.readfile, shim)
+  if not ok or type(lines) ~= "table" then
+    return nil
+  end
+
+  local quoted, node_is_prog
+  for _, line in ipairs(lines) do
+    if line:find("NODE_PATH", 1, true) then
+      return nil
+    end
+    node_is_prog = node_is_prog or line:find('"_prog=node"', 1, true) ~= nil
+  end
+  for _, line in ipairs(lines) do
+    if line:find("%*", 1, true) then
+      local head, target = line:match('^(.-)"([^"]*)"%s+%%%*%s*$')
+      if not target or (quoted and target ~= quoted) then
+        return nil
+      end
+      head = vim.trim(head)
+      local runs_it
+      if target:lower():match("%.cmd$") then
+        runs_it = head == "" or head == "@" or head:sub(-1) == "&"
+      else
+        runs_it = head == "node"
+          or head == "@node"
+          or head:match('[\\/]node%.exe"$') ~= nil
+          or (node_is_prog and head:sub(-#'"%_prog%"') == '"%_prog%"')
+      end
+      if not runs_it then
+        return nil
+      end
+      quoted = target
+    end
+  end
+  if not quoted then
+    return nil
+  end
+
+  -- `%dp0%` / `%~dp0` is the folder of the shim; any other variable is not ours to guess
+  local rel = quoted:match("^%%dp0%%(.*)$") or quoted:match("^%%~dp0(.*)$")
+  if (rel or quoted):find("%", 1, true) then
+    return nil
+  end
+  if rel then
+    rel = rel:gsub("\\", "/"):gsub("^/+", "")
+    return normalize(vim.fs.dirname(normalize(shim)) .. "/" .. rel)
+  end
+  if not (quoted:match("^%a:[/\\]") or quoted:match("^[/\\]")) then
+    return nil
+  end
+  return normalize(quoted)
+end
+
+--- The `node.exe` a shim would use: the one beside it, else the first on PATH. Not
+--- `exepath()`, which on Windows looks into the current folder first, and no relative PATH
+--- entry: a `node.exe` lying in a project must not be started.
+---@param shim_dir string
+---@return string|nil
+local function find_node(shim_dir)
+  local beside = shim_dir .. "/node.exe"
+  if is_file(beside) then
+    return beside
+  end
+  for _, dir in ipairs(vim.split(vim.env.PATH or "", ";", { plain = true, trimempty = true })) do
+    dir = dir:gsub('^"(.*)"$', "%1")
+    if dir:match("^%a:[/\\]") or dir:match("^[/\\]") then
+      local candidate = normalize(dir .. "/node.exe")
+      if is_file(candidate) then
+        return candidate
+      end
+    end
+  end
+  return nil
+end
+
+--- Is `path` something `node` runs?
+---@param path string
+---@return boolean
+local function is_node_script(path)
+  if not is_file(path) then
+    return false
+  end
+  local ext = path:match("%.([^./\\]+)$")
+  if ext then
+    ext = ext:lower()
+    return ext == "js" or ext == "cjs" or ext == "mjs"
+  end
+  local ok, first = pcall(vim.fn.readfile, path, "", 1)
+  return ok and (first[1] or ""):match("^#!.*node") ~= nil
+end
+
+--- `node <script>` for what the batch file `shim` would run: exactly this shim is read (following
+--- Mason's `bin/<name>.cmd` into the package's `.bin/<name>.cmd`), so the answer is the same
+--- install the shim starts. With it no `cmd.exe` is involved, which reads every argument again.
+---
+--- nil when anything is not as expected; the caller then has to treat `shim` as a batch file.
+---@param shim string  # absolute path of a `.cmd`
+---@param depth integer|nil
+---@return string[]|nil cmd  # `{ node, script }`
+function M.from_shim(shim, depth)
+  depth = depth or 0
+  local target = shim_target(shim)
+  if not target then
+    return nil
+  end
+  if target:lower():match("%.cmd$") then
+    if depth >= 2 then
+      return nil
+    end
+    return M.from_shim(target, depth + 1)
+  end
+  if not is_node_script(target) then
+    return nil
+  end
+  local node = find_node(vim.fs.dirname(normalize(shim)))
+  if not node then
+    return nil
+  end
+  return { node, target }
+end
+
 return M

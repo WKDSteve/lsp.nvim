@@ -3,3 +3,17 @@
 Main entry for eslint/prettier tooling. Exposes `setup()` and `attach()`
 (the latter registers autocmds/user commands). Works cross-platform and
 resolves mason-installed binaries automatically.
+
+## Windows: how the tools are started
+
+npm and Mason install these tools as `.cmd` shims. Windows runs a `.cmd` through
+`cmd.exe`, which reads the arguments again, so a file or folder name with `&`,
+`%` or `(` would be read as part of a command. The tools are therefore started as
+`node <script>`, read out of exactly the shim that would have run.
+
+Where the shim cannot be resolved that way (a wrapper of its own, pnpm's
+`NODE_PATH` shims), the `.cmd` is started only if
+`lib.nvim.cross.batch_argv` finds nothing in the program path and the file name
+that `cmd.exe` would read. Otherwise nothing is started and an error names the
+word, for example `prettier not started: cmd.exe would read argument 2 ...`.
+Rename the file or folder, or install the tool so that its shim is npm's own.

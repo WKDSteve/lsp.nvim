@@ -84,6 +84,13 @@ function M.eslint_fix(bufnr, on_done)
     return done(-1)
   end
 
+  -- Never through cmd.exe with a name it would read (`lsp.core.safe_cmd`).
+  local args, refused = require("lsp.core.safe_cmd").argv(bin, { "--fix", filename })
+  if not args then
+    notify.error("eslint_d not started: " .. refused)
+    return done(-1)
+  end
+
   -- Write buffer before running eslint
   if api.nvim_get_option_value("modified", { buf = bufnr }) then
     api.nvim_buf_call(bufnr, function()
@@ -97,8 +104,6 @@ function M.eslint_fix(bufnr, on_done)
     notify.warn("Could not determine project root, using current directory.")
     root = vim.fn.getcwd()
   end
-
-  local args = { bin, "--fix", filename }
 
   -- Sammle stdout/stderr, setze cwd auf Projekt-Root
   run_cmd_collect(args, {
