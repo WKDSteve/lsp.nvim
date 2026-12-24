@@ -1,9 +1,7 @@
 ---@module 'lsp.tools.eslint_prettier.core.find_root'
---- Find project root by searching upward for markers. Delegates to
---- lib.nvim.fs.find_root (cached, per-directory LRU) instead of a
---- hand-rolled upward walk -- this module used to carry its own copy of
---- that walk, including a manual `vim.fs.find`-unavailable fallback that
---- lib.nvim.fs.find_root's own `find_upward_dir` already covers.
+--- Find project root by searching upward for markers. Not through
+--- lib.nvim.fs.find_root: that one expands a folder that is really called
+--- `$NAME`, and eslint and prettier are started in the answer.
 local api = vim.api
 local fn = vim.fn
 
@@ -11,7 +9,7 @@ local fn = vim.fn
 local markers = require("lsp.tools.eslint_prettier.core.check_config").file_names()
 markers[#markers + 1] = ".git"
 
-local root_finder = require("lib.nvim.fs.find_root")({ markers = markers })
+local real_dir = require("lsp.core.real_dir")
 
 ---@param bufnr number|nil
 ---@return string|nil
@@ -22,7 +20,7 @@ local function find_root(bufnr)
     return nil
   end
   local start_dir = fn.fnamemodify(bufname, ":p:h")
-  return root_finder.find(start_dir)
+  return (real_dir.holder(start_dir, markers))
 end
 
 return find_root
