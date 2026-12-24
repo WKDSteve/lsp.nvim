@@ -83,4 +83,29 @@ describe("a folder called $NAME", function()
     local want = { cwd = literal, file = literal .. "/src/a.ts" }
     assert.are.same({ ESLINT = want, PRETTIER = want }, started)
   end)
+
+  it("`flutter run` is started in the project of the buffer", function()
+    both("app/pubspec.yaml", "name: app")
+    both("app/packages/x/.git", "gitdir: elsewhere")
+    both("app/packages/x/lib/main.dart")
+    both("tool/.git", "gitdir: elsewhere")
+    both("tool/bin/main.dart")
+    local started = {}
+    stub(vim.fn, "jobstart", function(_, opts)
+      started[#started + 1] = opts.cwd
+      return 1
+    end)
+    stub(package.loaded, "lsp.languages.app.dart", nil)
+    local run = require("lsp.languages.app.dart")._run_or_focus
+
+    buffer(literal .. "/app/packages/x/lib/main.dart")
+    run()
+    -- the pubspec above wins over the nearer `.git`, as before
+    assert.are.same({ literal .. "/app" }, started)
+
+    package.loaded["lsp.languages.app.dart"] = nil
+    buffer(literal .. "/tool/bin/main.dart")
+    require("lsp.languages.app.dart")._run_or_focus()
+    assert.are.equal(literal .. "/tool", started[2])
+  end)
 end)
