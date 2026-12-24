@@ -35,10 +35,6 @@ describe("lsp.usercmds", function()
   before_each(function()
     done_tracking = tracker.track()
   end)
-  after_each(function()
-    done_tracking()
-  end)
-
   ---@type integer[]
   local spawned = {}
 
@@ -192,6 +188,12 @@ describe("lsp.usercmds", function()
     end
     spawned = {}
     settle(100)
+    -- The buffers go last, after every client that was on one: when a client ends whose buffer is gone, Neovim 0.11
+    -- throws `Invalid buffer id` (the `true` of spec_css_* is such a client, it ends before it answers).
+    vim.wait(2000, function()
+      return #vim.lsp.get_clients({ _uninitialized = true }) == 0
+    end, 20)
+    done_tracking()
   end)
 
   describe("stop", function()
