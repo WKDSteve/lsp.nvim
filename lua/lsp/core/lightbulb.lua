@@ -306,9 +306,12 @@ local function line_diagnostics(bufnr, row)
 end
 
 ---@internal
---- Drop whatever is still on the wire from a previous cursor position.
+--- Drop whatever is still on the wire from a previous cursor position. The
+--- token goes with it: a cancelled request is still answered, and often with
+--- the result, when the server had it ready.
 ---@return nil
 local function cancel_inflight()
+  token = token + 1
   for _, req in ipairs(inflight) do
     pcall(function()
       req.client:cancel_request(req.id)
@@ -330,7 +333,6 @@ local function refresh()
     return
   end
 
-  token = token + 1
   cancel_inflight()
 
   local bufnr = api.nvim_get_current_buf()
@@ -514,6 +516,7 @@ function M.setup(opts)
     if scheduled then
       scheduled.cancel()
     end
+    cancel_inflight()
     erase(nil)
   end, {
     group = group,

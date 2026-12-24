@@ -343,6 +343,25 @@ describe("lsp.core.lightbulb", function()
       assert.are.equal(0, #left_behind, "the indicator was orphaned in the buffer it was drawn in")
     end)
 
+    -- The debounce was cancelled, the request already sent was not: its answer
+    -- drew the bulb into the line being typed, where it stayed until <Esc>.
+    it("draws no late answer once insert mode has begun", function()
+      local lb = reload()
+      lb.setup({ enable = true, kinds = {}, debounce_ms = 0 })
+      local answer
+      with_client({}, function()
+        vim.lsp.get_clients()[1].request = function(_, _, _, handler)
+          answer = handler
+          return true, 1
+        end
+        tick()
+      end)
+      assert.is_function(answer, "precondition: a request is out")
+      vim.api.nvim_exec_autocmds("InsertEnter", {})
+      answer(nil, { { title = "Fix it", kind = "quickfix" } })
+      assert.are.equal(0, #marks())
+    end)
+
     it("places nothing when only filtered-out kinds come back", function()
       local lb = reload()
       lb.setup({ enable = true, kinds = { "quickfix" }, debounce_ms = 0 })
