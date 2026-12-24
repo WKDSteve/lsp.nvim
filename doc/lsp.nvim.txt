@@ -1331,4 +1331,8 @@ COMMAND TAGS                                                *lsp-command-tags*
 :LspWorkspaceDiagnosticsNow
     Populate workspace diagnostics now.
 
+                                                             *:CmpReloadWords*
+:CmpReloadWords
+    Reload the personal word lists of the completion without a restart.
+
 vim:tw=78:ts=8:ft=help:norl:
