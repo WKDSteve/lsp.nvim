@@ -98,6 +98,10 @@ describe("lsp.tools.ts_type_lookup.cmds", function()
     }, {
       __index = real_cmd,
       __call = function(_, c)
+        if type(c) == "table" and c.cmd == "vsplit" then
+          splits = splits + 1
+          return
+        end
         return real_cmd(c)
       end,
     })
@@ -236,7 +240,7 @@ describe("lsp.tools.ts_type_lookup.cmds", function()
       end,
     }, {
       __call = function(_, c)
-        note(c)
+        note(type(c) == "table" and (c.cmd .. " " .. c.args[1]) or c)
       end,
     })
     for line, want in pairs({
@@ -248,7 +252,7 @@ describe("lsp.tools.ts_type_lookup.cmds", function()
       opened = nil
       stub_rg({ line }, 0)
       require("lsp.tools.ts_type_lookup.cmds").find_in_node_modules("Foo")
-      assert.are.same({ "vsplit " .. vim.fn.fnameescape(want), "12" }, opened, line)
+      assert.are.same({ "vsplit " .. want, "12" }, opened, line)
     end
   end)
 end)
