@@ -78,6 +78,38 @@ describe("lsp.formatter.conform.format_preserve_view", function()
 
     assert.are.equal(target, seen.bufnr)
   end)
+
+  -- `:LspFormat` and the format key pass 0. No window shows a buffer of that
+  -- number, so no view was saved and none was put back: the split next to it
+  -- jumped to the top.
+  it("keeps the views for buffer 0 as well", function()
+    package.loaded["conform"] = {
+      format = function()
+        for _, win in ipairs(vim.api.nvim_list_wins()) do
+          vim.api.nvim_win_set_cursor(win, { 1, 0 })
+        end
+        return true
+      end,
+    }
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_set_current_buf(buf)
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "a", "b", "c", "d" })
+    vim.cmd("split")
+    local wins = vim.fn.win_findbuf(buf)
+    assert.are.equal(2, #wins)
+
+    local confmod = require("lsp.formatter.conform")
+    local api_ = require("lsp.formatter").build({ format_on_save = false })
+    for what, run in pairs({ helper = confmod.format_preserve_view, api = api_.format }) do
+      for _, win in ipairs(wins) do
+        vim.api.nvim_win_set_cursor(win, { 3, 0 })
+      end
+      assert.is_true(run(0), what)
+      for _, win in ipairs(wins) do
+        assert.are.same({ 3, 0 }, vim.api.nvim_win_get_cursor(win), what)
+      end
+    end
+  end)
 end)
 
 --- The shared formatter instance `lsp.init`'s bootstrap and
