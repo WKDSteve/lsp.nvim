@@ -114,7 +114,10 @@ end
 ---@param opts table|nil
 ---@return boolean
 function M.format_preserve_view(bufnr, opts)
-  bufnr = bufnr or 0
+  -- The real number: `collect_views` compares it with what the windows show.
+  if bufnr == nil or bufnr == 0 then
+    bufnr = api.nvim_get_current_buf()
+  end
   local ok_conform, conform = pcall(require, "conform")
   if not ok_conform or type(conform.format) ~= "function" then
     return false

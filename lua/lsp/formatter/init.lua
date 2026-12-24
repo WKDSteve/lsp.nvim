@@ -137,7 +137,10 @@ function M.build(opts)
   ---@param bufnr? integer
   ---@return boolean
   local function format(bufnr)
-    bufnr = bufnr or 0
+    -- The real number: `collect_views` compares it with what the windows show.
+    if bufnr == nil or bufnr == 0 then
+      bufnr = api.nvim_get_current_buf()
+    end
 
     -- Skip special buffers early
     if vim.bo[bufnr].buftype ~= "" then
