@@ -60,11 +60,12 @@ local function started(os_name, fn)
   return seen
 end
 
----The name of a program without its folder: lib.nvim may give the full path.
+---The name of a program without its folder and without `.exe`, in lower case: lib.nvim may give the
+---full path (either separator) or the bare name, and Windows does not tell the case apart.
 ---@param program string
 ---@return string
 local function program_name(program)
-  return (program:match("[^/\\]*$"):lower())
+  return (program:match("[^/\\]*$"):lower():gsub("%.exe$", ""))
 end
 
 describe("lsp.core.system_open", function()
@@ -75,7 +76,7 @@ describe("lsp.core.system_open", function()
     end)
     assert.equals(1, #seen)
     local program = program_name(seen[1][1])
-    assert.is_true(program == "explorer.exe" or program == "rundll32.exe", seen[1][1])
+    assert.is_true(program == "explorer" or program == "rundll32", seen[1][1])
     assert.equals("\\tmp\\a&b\\src", seen[1][#seen[1]])
   end)
 
@@ -95,7 +96,7 @@ describe("lsp.core.system_open", function()
       local url = "http://localhost:4321/a%26b"
       assert.equals(1, #seen, os_name)
       seen[1][1] = program_name(seen[1][1])
-      assert.same({ { "rundll32.exe", "url.dll,FileProtocolHandler", url } }, seen, os_name)
+      assert.same({ { "rundll32", "url.dll,FileProtocolHandler", url } }, seen, os_name)
     end
     vim.api.nvim_set_current_buf(before)
     vim.api.nvim_buf_delete(buf, { force = true })
