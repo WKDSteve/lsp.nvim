@@ -166,6 +166,18 @@ describe("lsp: no file name reaches cmd.exe", function()
       assert.are.same({ root .. "/packages/tool/node_modules/.bin/node.exe", script }, cmd)
     end)
 
+    it("reads npm's older shim, one call per branch and both the same", function()
+      local script = write(root .. "/.bin/pkg/x.js", { "" })
+      local shim = write(root .. "/.bin/old.cmd", {
+        '@IF EXIST "%~dp0\\node.exe" (',
+        '  "%~dp0\\node.exe"  "%~dp0\\pkg\\x.js" %*',
+        ") ELSE (",
+        '  node  "%~dp0\\pkg\\x.js" %*',
+        ")",
+      })
+      assert.are.same({ root .. "/.bin/node.exe", norm(script) }, mason_node.from_shim(shim))
+    end)
+
     it("gives no answer where the shim does more than run one script", function()
       write(root .. "/.bin/pkg/x.js", { "" })
       write(root .. "/.bin/pkg/x.py", { "" })
