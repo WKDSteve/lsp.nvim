@@ -283,10 +283,11 @@ describe("lsp.tools.lsp_signature.fallback_providers", function()
       mode = "preview",
       callback = function() end,
     })
-    -- Long enough for both guards to fire and the chain to run out.
-    vim.wait(3000, function()
-      return false
-    end, 50)
+    assert.is_true(live_timers() > before, "the first guard is running")
+    -- Until both guards fired and the chain ran out; a guard left open keeps this waiting to the end.
+    vim.wait(5000, function()
+      return live_timers() <= before
+    end, 20)
 
     assert.are.equal(before, live_timers(), "a timed-out guard was left open")
   end)
@@ -308,6 +309,7 @@ describe("lsp.tools.lsp_signature.fallback_providers", function()
       },
     }
 
+    local asked, replied = 0, 0
     local slow = {
       id = 1,
       name = "slow",
@@ -317,8 +319,10 @@ describe("lsp.tools.lsp_signature.fallback_providers", function()
         return true
       end,
       request = function(_self, _method, _params, handler)
+        asked = asked + 1
         vim.defer_fn(function()
           handler(nil, loc)
+          replied = replied + 1
         end, 1200)
         return true, 1
       end,
@@ -350,9 +354,13 @@ describe("lsp.tools.lsp_signature.fallback_providers", function()
         calls = calls + 1
       end,
     })
-    vim.wait(3000, function()
-      return false
-    end, 50)
+    assert.is_true(
+      vim.wait(5000, function()
+        return asked > 0 and replied == asked
+      end, 20),
+      "the slow client answered in the end"
+    )
+    vim.wait(100) -- a second preview would be scheduled: let it come
 
     assert.are.equal(1, calls, "the late answer opened a second preview")
   end)
