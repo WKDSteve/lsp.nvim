@@ -52,7 +52,10 @@ open), so in a Lua buffer with no client already answering
 on demand, if it is installed with `opts.callhierarchy = true`: `install()` for
 the buffer's own project root (the same root `lsp.servers.lua_ls.rootresolver`
 would give lua_ls), then the picker. The scan is real work — ~2s measured on
-this repository — and happens once per project, not on every keypress. Without
+this repository — and happens once per project, not on every keypress. The
+first press then waits up to 2 s for docmap.nvim's client to attach; if a
+loaded machine needs longer, the key warns: press it again, or raise
+`require("lsp.core.call_hierarchy").attach_timeout_ms` (milliseconds). Without
 docmap.nvim, or in a non-Lua buffer with no answering client, the key
 says so instead of a wait and then "No results".
 

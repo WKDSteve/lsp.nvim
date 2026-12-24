@@ -231,6 +231,13 @@ describe("lsp.core.call_hierarchy", function()
 
     assert.is_false(opened)
     assert.is_truthy(said[#said]:find("^warn: docmap.nvim's call%-hierarchy client did not attach"))
+    -- how long it waited, and the setting as a line that can be run
+    assert.is_truthy(said[#said]:find("within 50 ms", 1, true))
+    local set = assert(said[#said]:match("require%b().attach_timeout_ms = %d+$"))
+    assert(loadstring(set))()
+    local raised = call_hierarchy.attach_timeout_ms
+    call_hierarchy.attach_timeout_ms = real_timeout
+    assert.are.equal(5000, raised)
   end)
 
   it("fires only docmap.nvim's groups, not a handler that moves the cursor", function()
