@@ -28,7 +28,12 @@ local function run_cmd_collect(argv, opts)
   opts = opts or {}
   spawn_capture(argv, { cwd = opts.cwd }, function(result)
     if opts.on_exit then
-      opts.on_exit(result.code, non_empty_lines(result.stdout), non_empty_lines(result.stderr))
+      -- code 0 with a signal is a process that was killed (the OOM killer), not a success
+      local code = result.code
+      if code == 0 and (result.signal or 0) ~= 0 then
+        code = 128 + result.signal
+      end
+      opts.on_exit(code, non_empty_lines(result.stdout), non_empty_lines(result.stderr))
     end
   end)
 end
