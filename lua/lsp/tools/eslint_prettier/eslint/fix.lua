@@ -105,8 +105,10 @@ function M.eslint_fix(bufnr, on_done)
   run_cmd_collect(args, {
     cwd = root,
     on_exit = function(code, stdout, stderr)
+      -- On every exit, not only on 0: eslint exits 1 when problems are left that
+      -- `--fix` cannot solve, and has written the ones it could by then.
+      vim.cmd("checktime") -- Refresh buffer
       if code == 0 then
-        vim.cmd("checktime") -- Refresh buffer
         notify.info("eslint_d: fixed")
       else
         local msg = {}
