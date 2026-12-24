@@ -122,6 +122,20 @@ describe("lsp.usercmds", function()
     end, 20)
   end
 
+  --- Wait until no client called `name` is attached; the assertion after it says what is left.
+  ---@param bufnr integer
+  ---@param name string
+  local function gone(bufnr, name)
+    vim.wait(6000, function()
+      for _, c in ipairs(vim.lsp.get_clients({ bufnr = bufnr })) do
+        if c.name == name then
+          return false
+        end
+      end
+      return true
+    end, 20)
+  end
+
   ---@param ft string|nil
   ---@return integer bufnr
   local function current_buffer(ft)
@@ -188,7 +202,7 @@ describe("lsp.usercmds", function()
       assert.are.equal(2, #attached(bufnr))
 
       require("lsp.usercmds.stop").execute({ args = "dup" })
-      settle(1000)
+      gone(bufnr, "dup")
 
       assert.are.same({}, attached(bufnr), "both instances went down")
     end)
@@ -206,7 +220,7 @@ describe("lsp.usercmds", function()
       assert.are.equal(1, #attached(bufnr), "graceful shutdown is still being waited on")
 
       -- The 3s deadline, plus room for the SIGTERM to land.
-      settle(3000)
+      gone(bufnr, "mute")
       assert.are.same({}, attached(bufnr), "the deadline force-stopped it")
     end)
 
@@ -235,7 +249,8 @@ describe("lsp.usercmds", function()
       local said = messages_of(function()
         require("lsp.usercmds.stop").execute({ args = "" })
       end)
-      settle(1000)
+      gone(bufnr, "real_server")
+      settle(100) -- a stop of the in-process client would show by now
 
       assert.is_true(any_matches(said, "Stopped 1 LSP client"), table.concat(said, " | "))
       local left = attached(bufnr)
@@ -266,7 +281,8 @@ describe("lsp.usercmds", function()
       attach("dup", bufnr)
 
       require("lsp.usercmds.restart").execute({ args = "dup" })
-      settle(600)
+      gone(bufnr, "dup")
+      settle(100) -- a restart would bring one back
 
       -- `dup` has no registered configuration, so nothing comes back up; what
       -- is asserted is that nothing was left behind. The old loop `break`ed
