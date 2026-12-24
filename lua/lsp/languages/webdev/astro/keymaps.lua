@@ -201,6 +201,9 @@ function M.attach()
   map("n", "<leader>ap", function()
     local file = vim.fn.expand("%:p")
     local relative = vim.fn.fnamemodify(file, ":~:.")
+    if vim.fn.has("win32") == 1 then
+      relative = (relative:gsub("\\", "/"))
+    end
 
     -- Convert file path to URL path
     local url_path = relative:gsub("^src/pages/", ""):gsub("%.astro$", "")
@@ -208,15 +211,22 @@ function M.attach()
       url_path = url_path:gsub("index$", "")
     end
 
+    -- The file name is part of the URL: encoded, so that a blank, `#` or `?` stays part of it.
+    url_path = url_path:gsub("[^A-Za-z0-9%-%._~/]", function(char)
+      return ("%%%02X"):format(char:byte())
+    end)
     local url = "http://localhost:4321/" .. url_path
-    -- vim.ui.open() picks the platform opener itself (xdg-open / open / start)
-    -- and spawns it detached via vim.system(), so the UI thread is never
-    -- blocked. The previous vim.fn.system({"xdg-open", url}) both blocked until
-    -- the opener returned and only worked on Linux.
-    -- "No opener here" is a return value (nil, message), not an error.
-    local ok_open, cmd, err = pcall(vim.ui.open, url)
-    if not ok_open or not cmd then
-      notify.warn("Could not open " .. url .. ": " .. tostring(ok_open and err or cmd))
+    -- Not vim.ui.open(): on Windows that is `cmd.exe /c start`, which reads a `&` in the URL as
+    -- the start of a command. lib.nvim's open_default has its own opener per platform, detached,
+    -- and no shell on any.
+    local ok_mod, open_default = pcall(require, "lib.nvim.cross.open_default")
+    if not ok_mod then
+      notify.warn("Cannot open " .. url .. ": lib.nvim has no cross.open_default")
+      return
+    end
+    local opened, err = open_default(url, { schemes = { "http" } })
+    if not opened then
+      notify.warn("Could not open " .. url .. ": " .. tostring(err))
     end
   end, { buffer = bufnr, desc = "Preview in browser" })
 
