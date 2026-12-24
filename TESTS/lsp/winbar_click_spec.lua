@@ -149,15 +149,36 @@ describe("lsp.core.winbar.click", function()
     assert.are.equal("init.lua", vim.fn.getreg('"'))
   end)
 
-  it("shows the folder of a file in the system explorer", function()
-    local real = vim.ui.open
-    local seen
-    vim.ui.open = function(path)
-      seen = path
+  -- `vim.ui.open` is `cmd.exe /c start` on Windows: a `&` in a folder name would start a
+  -- command. Both openers are stubs, and the `&` folder is a name that `fs_lstat` answers for.
+  it("shows the folder of a file in the system explorer, never through vim.ui.open", function()
+    local key = "lib.nvim.cross.open_default"
+    local uv = vim.uv or vim.loop
+    local real_open_default, real_ui_open, real_lstat =
+      package.loaded[key], vim.ui.open, uv.fs_lstat
+    local seen, through_ui = {}, 0
+    package.loaded[key] = function(path, opts)
+      seen[#seen + 1] = { path, opts }
+      return true
     end
-    click.menu_items(win, file)[2].cmd()
-    vim.ui.open = real
-    assert.are.equal(root .. "/src", seen)
+    vim.ui.open = function()
+      through_ui = through_ui + 1
+    end
+    uv.fs_lstat = function(path, ...)
+      if path == root .. "/a&b" then
+        return { type = "directory" }
+      end
+      return real_lstat(path, ...)
+    end
+    local ok, err = pcall(function()
+      click.menu_items(win, { path = root .. "/a&b/init.lua", kind = "file" })[2].cmd()
+      -- a folder that is not there opens nothing (a name must not be expanded to another one)
+      click.menu_items(win, { path = root .. "/gone", kind = "folder" })[2].cmd()
+    end)
+    package.loaded[key], vim.ui.open, uv.fs_lstat = real_open_default, real_ui_open, real_lstat
+    assert(ok, err)
+    assert.are.equal(0, through_ui)
+    assert.are.same({ { root .. "/a&b", { literal = true } } }, seen)
   end)
 
   it("forgets the targets of a closed window", function()

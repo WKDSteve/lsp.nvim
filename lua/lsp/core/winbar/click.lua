@@ -126,6 +126,27 @@ local function in_window(win, fn)
   end
 end
 
+--- Show the folder `path` in the system file manager. Not `vim.ui.open`: on Windows that is
+--- `cmd.exe /c start`, which reads a `&` in the folder's name as the start of a command.
+---@param path string
+---@return nil
+local function show_folder(path)
+  -- only what is there under exactly this name: nothing is expanded or taken for a URL
+  if not (vim.uv or vim.loop).fs_lstat(path) then
+    notify.warn("No such folder: " .. path)
+    return
+  end
+  local ok, open_default = pcall(require, "lib.nvim.cross.open_default")
+  if not ok then
+    notify.warn("Cannot open the folder: lib.nvim has no cross.open_default")
+    return
+  end
+  local opened, err = open_default(path, { literal = true })
+  if not opened then
+    notify.warn("Could not open " .. path .. ": " .. tostring(err))
+  end
+end
+
 ---@param win integer
 ---@param target LspWinbar.Target
 ---@return Lib.ContextMenu.Item[]
@@ -143,7 +164,7 @@ function M.menu_items(win, target)
       end)
     end),
     contextmenu.entry(true, "Show in system explorer", function()
-      vim.ui.open(is_file and vim.fs.dirname(target.path) or target.path)
+      show_folder(is_file and vim.fs.dirname(target.path) or target.path)
     end)
   )
 
