@@ -1,0 +1,86 @@
+--- A folder may really be called `$NAME`. With a variable of that name set,
+--- `vim.fs.find`, `vim.fs.root`, `vim.fs.dir` and `vim.fs.normalize` answer
+--- with the folder its value names, and a program was started there. Every case
+--- has both folders, the real `$NAME` one and the one the value names. What a
+--- person typed or configured is still expanded, once.
+
+local tracker = dofile(vim.fn.getcwd() .. "/TESTS/support/scratch.lua")
+
+local NAME, OUTER = "LSP_NVIM_LITERAL_SPEC", "LSP_NVIM_LITERAL_SPEC_OUTER"
+
+describe("a folder called $NAME", function()
+  local done_tracking, base, literal, foreign, cwd
+  ---@type (fun())[]
+  local undo
+
+  --- Replace `tbl[key]` until the case is over.
+  local function stub(tbl, key, value)
+    local before = tbl == vim.env and vim.env[key] or rawget(tbl, key)
+    undo[#undo + 1] = function()
+      tbl[key] = before
+    end
+    tbl[key] = value
+  end
+
+  --- The same file in both folders.
+  local function both(rel, text)
+    for _, dir in ipairs({ literal, foreign }) do
+      vim.fn.mkdir(vim.fs.dirname(dir .. "/" .. rel), "p")
+      vim.fn.writefile({ text or "" }, dir .. "/" .. rel)
+    end
+  end
+
+  local function buffer(path)
+    local bufnr = vim.fn.bufadd(path)
+    vim.fn.bufload(bufnr)
+    vim.api.nvim_set_current_buf(bufnr)
+    return bufnr
+  end
+
+  before_each(function()
+    done_tracking = tracker.track()
+    undo = {}
+    cwd = vim.uv.cwd()
+    base = vim.fn.tempname()
+    vim.fn.mkdir(base, "p")
+    base = vim.uv.fs_realpath(base)
+    literal, foreign = base .. "/$" .. NAME, base .. "/val"
+    vim.fn.mkdir(literal, "p")
+    vim.fn.mkdir(foreign, "p")
+    vim.env[NAME] = "val"
+  end)
+
+  after_each(function()
+    for i = #undo, 1, -1 do
+      undo[i]()
+    end
+    vim.env[NAME], vim.env[OUTER] = nil, nil
+    vim.uv.chdir(cwd)
+    done_tracking()
+    vim.fn.delete(base, "rf")
+  end)
+
+  it("eslint and prettier are started in the project of the buffer", function()
+    both("package.json", '{ "eslintConfig": {}, "prettier": {} }')
+    both("src/a.ts", "const a = 1")
+    local buf = buffer(literal .. "/src/a.ts")
+    local started = {}
+    stub(package.loaded, "lib.nvim.cross.uv.spawn_capture", function(argv, opts)
+      started[argv[1]] = { cwd = opts.cwd, file = argv[3] }
+    end)
+    stub(package.loaded, "lsp.tools.eslint_prettier.eslint.fix", nil)
+    stub(package.loaded, "lsp.tools.eslint_prettier.prettier.format", nil)
+    stub(require("lsp.tools.eslint_prettier.eslint"), "get_eslint_bin", function()
+      return "ESLINT"
+    end)
+    stub(require("lsp.tools.eslint_prettier.prettier"), "get_prettier_bin", function()
+      return "PRETTIER"
+    end)
+
+    require("lsp.tools.eslint_prettier.eslint.fix").eslint_fix(buf)
+    require("lsp.tools.eslint_prettier.prettier.format").prettier_format(buf)
+
+    local want = { cwd = literal, file = literal .. "/src/a.ts" }
+    assert.are.same({ ESLINT = want, PRETTIER = want }, started)
+  end)
+end)
