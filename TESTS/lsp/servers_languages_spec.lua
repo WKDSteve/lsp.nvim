@@ -167,6 +167,61 @@ describe("lsp.languages.documentation.markdown_words", function()
     pcall(vim.fn.delete, dir, "rf")
   end)
 
+  -- `%w` is ASCII: "Größe" was offered as "Gr" (too short) and "e", "Änderung"
+  -- as "nderung". The bytes are spelled out so that no editor can change them.
+  it("keeps a word with an umlaut in one piece", function()
+    local dir = vim.fn.tempname()
+    vim.fn.mkdir(dir, "p")
+    vim.fn.writefile({
+      "Gr\195\182\195\159e \195\132nderung-neu plain don't \208\188\208\184\209\128",
+      -- too short in characters, not in bytes
+      "\195\188b",
+      -- decomposed u + diaeresis, and U+1EBF
+      "fu\204\136r ti\225\186\191ng",
+      -- punctuation still separates: quotation marks, en dash, no-break space,
+      -- guillemets, multiplication sign, an emoji
+      "\226\128\158quoted\226\128\156 left\226\128\147right hard\194\160space",
+      "\194\187inner\194\171 wide\195\151high smile\240\159\152\128",
+      -- Latin-1: no valid UTF-8, no candidate
+      "stra\223e",
+    }, dir .. "/a.md")
+
+    local mw = require("lsp.languages.documentation.markdown_words")
+    mw.setup()
+    mw.set_root(dir)
+    assert.is_true(vim.wait(30000, function()
+      local s = mw.stats()
+      return s.cached and not s.building
+    end, 20))
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.bo[buf].filetype = "markdown"
+    local source = assert(require("lsp.completion.register").spec("md_words"))
+
+    local got = {}
+    for _, item in ipairs(source.items()) do
+      got[#got + 1] = item.label
+    end
+    table.sort(got)
+    local want = {
+      "Gr\195\182\195\159e",
+      "\195\132nderung-neu",
+      "\208\188\208\184\209\128",
+      "fu\204\136r",
+      "ti\225\186\191ng",
+    }
+    vim.list_extend(want, { "plain", "don't", "quoted", "left", "right", "hard", "space" })
+    vim.list_extend(want, { "inner", "wide", "high", "smile" })
+    table.sort(want)
+    assert.are.same(want, got)
+
+    -- nvim-cmp replaces what this pattern matches before the cursor. Starting
+    -- after the umlaut it would insert the whole word behind it.
+    local at = vim.regex(source.keyword_pattern .. [[\m$]]):match_str("\195\132nder")
+    assert.are.equal(0, at)
+
+    pcall(vim.fn.delete, dir, "rf")
+  end)
+
   -- `max_files` counts only *matching* files, so a tree with few Markdown files
   -- (a home directory, %TEMP%) used to be walked to its last directory: measured
   -- 7176 directories and 32 000 entries for 501 files, one freeze of ~1.3 s up
