@@ -8,7 +8,8 @@ local api = vim.api
 local fn = vim.fn
 
 ---markers to detect project root
-local markers = { "package.json", ".git", ".eslintrc", ".prettierrc" }
+local markers = require("lsp.tools.eslint_prettier.core.check_config").file_names()
+markers[#markers + 1] = ".git"
 
 local root_finder = require("lib.nvim.fs.find_root")({ markers = markers })
 

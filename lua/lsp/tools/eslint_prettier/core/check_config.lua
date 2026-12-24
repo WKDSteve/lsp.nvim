@@ -12,6 +12,8 @@ local eslint_patterns = {
   "eslint.config.mjs",
   "eslint.config.cjs",
   "eslint.config.ts",
+  "eslint.config.mts",
+  "eslint.config.cts",
   ".eslintrc",
   ".eslintrc.js",
   ".eslintrc.cjs",
@@ -20,18 +22,38 @@ local eslint_patterns = {
   ".eslintrc.yaml",
   "package.json",
 }
+-- Every name on https://prettier.io/docs/configuration but `package.yaml`,
+-- which would need a YAML reader to tell whether it has a `prettier` key.
 local prettier_patterns = {
   ".prettierrc",
-  ".prettierrc.js",
-  ".prettierrc.cjs",
   ".prettierrc.json",
   ".prettierrc.yml",
   ".prettierrc.yaml",
+  ".prettierrc.json5",
+  ".prettierrc.js",
+  ".prettierrc.ts",
+  ".prettierrc.mjs",
+  ".prettierrc.mts",
+  ".prettierrc.cjs",
+  ".prettierrc.cts",
+  ".prettierrc.toml",
   "prettier.config.js",
+  "prettier.config.ts",
+  "prettier.config.mjs",
+  "prettier.config.mts",
+  "prettier.config.cjs",
+  "prettier.config.cts",
   "package.json",
 }
 
 local M = {}
+
+--- The file names above, for `core.find_root`: a directory holding one of them
+--- is a project root, whether or not it has a package.json.
+---@return string[]
+function M.file_names()
+  return vim.list_extend(vim.list_extend({}, eslint_patterns), prettier_patterns)
+end
 
 --- True when package.json declares `key` at the top level.
 ---

@@ -8,11 +8,12 @@ You get user commands for running them manually, plus an optional autostart on s
 - Neovim 0.11 or newer, as for the rest of `lsp.nvim`
 - Mason (for installing the binaries)
   - `:MasonInstall eslint_d prettier`
-- The project must have an ESLint and/or Prettier configuration file in the project root (the nearest `package.json`), or, in a monorepo, further up to the directory that holds `.git`:
-  - ESLint **flat config** — `eslint.config.js`, `.mjs`, `.cjs`, `.ts` — which has been the default since ESLint v9 and is the only format v10 reads. Looked for first.
+- The project must have an ESLint and/or Prettier configuration file in the project root (the nearest directory with one of these files, a `package.json` or `.git`), or, in a monorepo, further up to the directory that holds `.git`:
+  - ESLint **flat config** — `eslint.config.js`, `.mjs`, `.cjs`, `.ts`, `.mts`, `.cts` — which has been the default since ESLint v9 and is the only format v10 reads. Looked for first.
   - or legacy `.eslintrc`, `.eslintrc.js`, `.eslintrc.cjs`, `.eslintrc.json`, `.eslintrc.yml`, `.eslintrc.yaml`
   - or `package.json` with a top-level `eslintConfig` key
-  - `.prettierrc`, `.prettierrc.js`, `.prettierrc.cjs`, `.prettierrc.json`, `.prettierrc.yml`, `.prettierrc.yaml`, `prettier.config.js`
+  - `.prettierrc`, or `.prettierrc` with `.json`, `.yml`, `.yaml`, `.json5`, `.js`, `.ts`, `.mjs`, `.mts`, `.cjs`, `.cts` or `.toml`
+  - or `prettier.config` with `.js`, `.ts`, `.mjs`, `.mts`, `.cjs` or `.cts`
   - or `package.json` with a top-level `prettier` key
 
 `package.json` counts only when it *declares* the tool's own key. The file is
