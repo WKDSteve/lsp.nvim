@@ -43,7 +43,8 @@ describe("a folder called $NAME", function()
     cwd = vim.uv.cwd()
     base = vim.fn.tempname()
     vim.fn.mkdir(base, "p")
-    base = vim.uv.fs_realpath(base)
+    -- with "/" on Windows, too: that is how the modules answer
+    base = vim.fs.normalize(vim.uv.fs_realpath(base), { expand_env = false })
     literal, foreign = base .. "/$" .. NAME, base .. "/val"
     vim.fn.mkdir(literal, "p")
     vim.fn.mkdir(foreign, "p")
@@ -211,7 +212,8 @@ describe("a folder called $NAME", function()
       end,
       notify = function(_, method, params)
         if method == "textDocument/didOpen" then
-          sent[#sent + 1] = vim.uri_to_fname(params.textDocument.uri)
+          sent[#sent + 1] =
+            vim.fs.normalize(vim.uri_to_fname(params.textDocument.uri), { expand_env = false })
         end
         return true
       end,
