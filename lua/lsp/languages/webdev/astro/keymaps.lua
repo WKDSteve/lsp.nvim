@@ -209,6 +209,10 @@ function M.attach()
       url_path = url_path:gsub("index$", "")
     end
 
+    -- The file name is part of the URL: encoded, so that a blank, `#` or `?` stays part of it.
+    url_path = url_path:gsub("[^A-Za-z0-9%-%._~/]", function(char)
+      return ("%%%02X"):format(char:byte())
+    end)
     local url = "http://localhost:4321/" .. url_path
     -- system_open (vim.ui.open() outside Windows) picks the platform opener itself (xdg-open / open / start)
     -- and spawns it detached via vim.system(), so the UI thread is never

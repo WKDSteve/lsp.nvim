@@ -55,6 +55,13 @@ local function started(os_name, fn)
   return seen
 end
 
+---The name of a program without its folder: lib.nvim may give the full path.
+---@param program string
+---@return string
+local function program_name(program)
+  return (program:match("[^/\\]*$"):lower())
+end
+
 describe("lsp.core.system_open", function()
   it("shows the folder of the winbar as a path", function()
     local folder = { path = "/tmp/a&b/src", kind = "folder" }
@@ -62,11 +69,12 @@ describe("lsp.core.system_open", function()
       require("lsp.core.winbar.click").menu_items(vim.api.nvim_get_current_win(), folder)[2].cmd()
     end)
     assert.equals(1, #seen)
-    assert.is_true(seen[1][1] == "explorer.exe" or seen[1][1] == "rundll32.exe")
+    local program = program_name(seen[1][1])
+    assert.is_true(program == "explorer.exe" or program == "rundll32.exe", seen[1][1])
     assert.equals("\\tmp\\a&b\\src", seen[1][#seen[1]])
   end)
 
-  it("hands the astro preview address over unchanged", function()
+  it("hands the astro preview address over as one argument", function()
     local before, buf = vim.api.nvim_get_current_buf(), vim.api.nvim_create_buf(true, true)
     vim.api.nvim_set_current_buf(buf)
     vim.api.nvim_buf_set_name(buf, vim.fn.getcwd() .. "/src/pages/a&b.astro")
@@ -79,7 +87,9 @@ describe("lsp.core.system_open", function()
     end
     for _, os_name in ipairs({ "windows", "wsl" }) do
       local seen = started(os_name, preview)
-      local url = "http://localhost:4321/a&b"
+      local url = "http://localhost:4321/a%26b"
+      assert.equals(1, #seen, os_name)
+      seen[1][1] = program_name(seen[1][1])
       assert.same({ { "rundll32.exe", "url.dll,FileProtocolHandler", url } }, seen, os_name)
     end
     vim.api.nvim_set_current_buf(before)
