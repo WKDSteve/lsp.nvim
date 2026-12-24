@@ -611,6 +611,33 @@ describe("lsp.core.supervisor", function()
       assert.is_not_nil(on(bufs[2]), "second buffer")
       assert.are.equal(on(bufs[1]).id, on(bufs[2]).id)
     end)
+
+    -- The counter is cleared by a relaunched client that survives
+    -- `reset_after_ms`. Any client of that name on the buffer counted, so a
+    -- server crashing a little faster than that was forgiven each time by its
+    -- own successor, and `max_attempts` was never reached.
+    it("does not count the successor of a crashed client as its survival", function()
+      local sup, bufs =
+        two_buffers({ initial_delay_ms = 10, max_delay_ms = 10, reset_after_ms = 1500 })
+      crash(bufs[1])
+      assert.is_true(vim.wait(1000, function()
+        return on(bufs[1]) ~= nil
+      end, 5))
+      vim.wait(900)
+      crash(bufs[1])
+      assert.is_true(vim.wait(400, function()
+        return on(bufs[1]) ~= nil
+      end, 5))
+      assert.are.equal(2, sup.attempts(NAME))
+      vim.wait(800) -- the first window is over, the second one is not
+      assert.are.equal(2, sup.attempts(NAME))
+      assert.is_true(
+        vim.wait(5000, function()
+          return sup.attempts(NAME) == 0
+        end, 10),
+        "the client that did survive clears it"
+      )
+    end)
   end)
 
   describe("a second setup()", function()
