@@ -200,7 +200,8 @@ function M.attach()
   -- Preview in Browser
   map("n", "<leader>ap", function()
     local file = vim.fn.expand("%:p")
-    local relative = vim.fn.fnamemodify(file, ":~:.")
+    -- the pattern below and the address want "/", Windows gives "\"
+    local relative = vim.fs.normalize(vim.fn.fnamemodify(file, ":."), { expand_env = false })
 
     -- Convert file path to URL path
     local url_path = relative:gsub("^src/pages/", ""):gsub("%.astro$", "")
