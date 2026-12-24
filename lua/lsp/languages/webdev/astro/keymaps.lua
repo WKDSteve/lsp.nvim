@@ -209,12 +209,12 @@ function M.attach()
     end
 
     local url = "http://localhost:4321/" .. url_path
-    -- vim.ui.open() picks the platform opener itself (xdg-open / open / start)
+    -- system_open (vim.ui.open() outside Windows) picks the platform opener itself (xdg-open / open / start)
     -- and spawns it detached via vim.system(), so the UI thread is never
     -- blocked. The previous vim.fn.system({"xdg-open", url}) both blocked until
     -- the opener returned and only worked on Linux.
     -- "No opener here" is a return value (nil, message), not an error.
-    local ok_open, cmd, err = pcall(vim.ui.open, url)
+    local ok_open, cmd, err = pcall(require("lsp.core.system_open"), url)
     if not ok_open or not cmd then
       notify.warn("Could not open " .. url .. ": " .. tostring(ok_open and err or cmd))
     end
