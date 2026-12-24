@@ -154,7 +154,7 @@ return function(bufnr, callback)
                 start_col = param.label[1] + 1
                 end_col = param.label[2]
               elseif type(param.label) == "string" then
-                local s, e = string.find(sig.label, vim.pesc(param.label), 1, true)
+                local s, e = string.find(sig.label, param.label, 1, true)
                 start_col = s
                 end_col = e
               end
