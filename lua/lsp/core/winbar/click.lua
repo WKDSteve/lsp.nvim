@@ -143,7 +143,7 @@ function M.menu_items(win, target)
       end)
     end),
     contextmenu.entry(true, "Show in system explorer", function()
-      vim.ui.open(is_file and vim.fs.dirname(target.path) or target.path)
+      require("lsp.core.system_open")(is_file and vim.fs.dirname(target.path) or target.path)
     end)
   )
 

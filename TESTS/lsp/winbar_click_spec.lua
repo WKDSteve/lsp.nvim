@@ -151,12 +151,18 @@ describe("lsp.core.winbar.click", function()
 
   it("shows the folder of a file in the system explorer", function()
     local real = vim.ui.open
+    local real_has = vim.fn.has
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.fn.has = function(feature) -- not Windows or WSL, where `vim.ui.open` is not used
+      return (feature == "win32" or feature == "wsl") and 0 or real_has(feature)
+    end
     local seen
     vim.ui.open = function(path)
       seen = path
     end
     click.menu_items(win, file)[2].cmd()
     vim.ui.open = real
+    vim.fn.has = real_has
     assert.are.equal(root .. "/src", seen)
   end)
 
