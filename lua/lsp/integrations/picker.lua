@@ -1,10 +1,10 @@
 ---@module 'lsp.integrations.picker'
 ---@brief The symbol and diagnostics picker.
 ---@description
---- Currently fzf-lua, hardwired: the catalogue's four picker entries are
---- `<cmd>FzfLua …<cr>` strings, exactly as the config had them, and
---- `:TypeDefPick` calls `fzf_lua.lsp_workspace_symbols` directly
---- (`lsp.tools.ts_type_lookup.symbol_picker`).
+--- Currently fzf-lua, hardwired: the catalogue's four picker entries go through
+--- `M.open`, and `:TypeDefPick` calls `fzf_lua.lsp_workspace_symbols` directly
+--- (`lsp.tools.ts_type_lookup.symbol_picker`). Both with the preview of
+--- `M.guarded`.
 ---
 --- Roadmap section 7 wants this to become a real abstraction over fzf-lua,
 --- telescope, snacks and pickers.nvim. It is not one yet, and this adapter does
@@ -53,12 +53,13 @@ end
 
 --- Options for an fzf-lua picker over what a language server answered: its preview leaves a file on another computer
 --- alone and says which key goes there. Empty with a previewer that is a command (`bat`, ...), which stays as it is.
----@param name string # The picker's part of fzf-lua's `lsp` options, e.g. "workspace_symbols".
+---@param name string # The picker's part of fzf-lua's `lsp` options, e.g. "workspace_symbols", or "diagnostics".
 ---@return table
 function M.guarded(name)
   local ok, spec = pcall(function()
     local globals = require("fzf-lua.config").globals
-    local previewer = ((globals.lsp or {})[name] or {}).previewer
+    local previewer = (name == "diagnostics" and globals.diagnostics or {}).previewer
+      or ((globals.lsp or {})[name] or {}).previewer
       or ((globals.lsp or {}).symbols or {}).previewer
     if type(previewer) == "function" then
       previewer = previewer()
@@ -102,6 +103,20 @@ function M.guarded(name)
       end,
     }),
   }
+end
+
+--- Open one of fzf-lua's pickers with the preview of `guarded`. fzf-lua is loaded here, when the key is pressed.
+---@param command string # As in `:FzfLua <command>`.
+---@param name string # See `guarded`.
+---@return nil
+function M.open(command, name)
+  local ok, fzf = pcall(require, "fzf-lua")
+  if ok and type(fzf[command]) == "function" then
+    fzf[command](M.guarded(name))
+    return
+  end
+  -- A plugin manager may load it for its command only; without the plugin this is the error it always was.
+  vim.cmd({ cmd = "FzfLua", args = { command } })
 end
 
 return M

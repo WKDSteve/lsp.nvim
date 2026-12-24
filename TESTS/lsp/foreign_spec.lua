@@ -484,6 +484,10 @@ describe("a file on another computer that a server names", function()
       lsp_outgoing_calls = ask,
       lsp_type_super = ask,
       lsp_type_sub = ask,
+      lsp_document_symbols = ask,
+      lsp_live_workspace_symbols = ask,
+      diagnostics_document = ask,
+      diagnostics_workspace = ask,
     }, undo)
     clients = { {
       supports_method = function()
@@ -497,6 +501,18 @@ describe("a file on another computer that a server names", function()
     for _, name in ipairs({ "incoming_calls", "outgoing_calls", "type_super", "type_sub" }) do
       asked = nil
       actions[name]()
+      assert.is_truthy(asked and asked.previewer, name)
+    end
+    local entries = require("lsp.config.KEYMAPS").entries
+    for _, name in ipairs({
+      "picker_document_symbols",
+      "picker_workspace_symbols",
+      "picker_document_diagnostics",
+      "picker_workspace_diagnostics",
+    }) do
+      asked = nil
+      assert.are.equal("function", type(entries[name].rhs), name)
+      entries[name].rhs()
       assert.is_truthy(asked and asked.previewer, name)
     end
     clients = {}
@@ -528,6 +544,22 @@ describe("a file on another computer that a server names", function()
     assert.is_truthy(shown:find("enter goes there.", 1, true))
     previewer:populate_preview_buf("i\194\160/home/me/x.lua:3:1: [Class] //T:1:")
     assert.are.equal(1, #real)
+  end)
+
+  it("leaves a picker to the command of fzf-lua when the module cannot be loaded", function()
+    swap(package.loaded, "fzf-lua", nil, undo)
+    swap(package.preload, "fzf-lua", function()
+      error("not there")
+    end, undo)
+    local ran
+    vim.api.nvim_create_user_command("FzfLua", function(args)
+      ran = args.args
+    end, { nargs = "*" })
+    undo[#undo + 1] = function()
+      vim.api.nvim_del_user_command("FzfLua")
+    end
+    require("lsp.config.KEYMAPS").entries.picker_workspace_symbols.rhs()
+    assert.are.equal("lsp_live_workspace_symbols", ran)
   end)
 
   it("is one with the answers of Neovim 0.13 too", function()
