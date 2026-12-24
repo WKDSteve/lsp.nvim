@@ -119,6 +119,12 @@ return {
     },
     { steady = 1000, timeout = 30000 },
     { lua = "vim.api.nvim_win_set_cursor(0, { 6, 11 })", note = "on function M.helper()" },
+    {
+      -- the wait ends as soon as the client is attached; past its default of 2 s, which a loaded machine can miss,
+      -- the key only warns and no window comes
+      lua = [[require("lsp.core.call_hierarchy").attach_timeout_ms = 45000]],
+      note = "lsc waits for docmap.nvim's client to attach, however long the machine takes",
+    },
     { input = "lsc", note = "lsc: who calls M.helper" },
     {
       wait = "_G.fzf() ~= nil",

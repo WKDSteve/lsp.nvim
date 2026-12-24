@@ -45,7 +45,8 @@
 local M = {}
 
 --- How long the first `lsc`/`lsC` of a project waits for docmap.nvim's
---- client to attach and initialize, in milliseconds.
+--- client to attach and initialize, in milliseconds. A host may raise it on
+--- a slow or loaded machine; the warning after a miss names it.
 ---@type integer
 M.attach_timeout_ms = 2000
 
@@ -188,7 +189,12 @@ local function ensure_lua_call_hierarchy(bufnr)
     return has_call_hierarchy_client(bufnr)
   end, 10)
   if not attached then
-    notify().warn("docmap.nvim's call-hierarchy client did not attach to this buffer")
+    notify().warn(
+      (
+        "docmap.nvim's call-hierarchy client did not attach to this buffer within %d ms; press the key again, or allow"
+        .. ' more time: require("lsp.core.call_hierarchy").attach_timeout_ms = %d'
+      ):format(M.attach_timeout_ms, math.max(2 * M.attach_timeout_ms, 5000))
+    )
   end
   return attached
 end
