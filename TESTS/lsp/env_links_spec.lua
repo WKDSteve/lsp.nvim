@@ -2237,38 +2237,68 @@ describe("lsp.core.env_links", function()
     -- heading line below is the longest one that is still read, and shaped to
     -- make the title steps -- link text, `{#id}`, tags -- search again from
     -- each opener. Each of those is a single sweep now.
+    --
+    -- Measured as growth, not in milliseconds, which say as much about the
+    -- machine: the same number of bytes in lines eight times as long takes as
+    -- long when the work is linear in the line, and up to eight times as long
+    -- when a step searches again from each opener.
     it("stays fast on hostile heading lines", function()
-      local width = links.MAX_HEADING_BYTES - 6
       local shapes = {
-        ("["):rep(width),
-        ("[a]("):rep(width / 4),
-        ("[a]("):rep(width / 8) .. ("](x "):rep(width / 8),
-        ("<a "):rep(width / 3),
-        ("{#"):rep(width / 2),
-        ("a "):rep((width - 4) / 2) .. "{#x}",
-        ("]("):rep(width / 2),
+        ["["] = function(width)
+          return ("["):rep(width)
+        end,
+        ["[a]("] = function(width)
+          return ("[a]("):rep(width / 4)
+        end,
+        ["[a](, then ](x"] = function(width)
+          return ("[a]("):rep(width / 8) .. ("](x "):rep(width / 8)
+        end,
+        ["<a"] = function(width)
+          return ("<a "):rep(width / 3)
+        end,
+        ["{#"] = function(width)
+          return ("{#"):rep(width / 2)
+        end,
+        ["words, then {#x}"] = function(width)
+          return ("a "):rep((width - 4) / 2) .. "{#x}"
+        end,
+        ["]("] = function(width)
+          return ("]("):rep(width / 2)
+        end,
       }
-      -- A shape over the cap is rejected before any title step runs, and would
-      -- measure nothing: every one has to be a heading line that is read.
-      for _, shape in ipairs(shapes) do
-        assert.is_true(#("## " .. shape) <= links.MAX_HEADING_BYTES, #shape)
-      end
-      local lines = {}
-      for _ = 1, 100 do
-        for _, shape in ipairs(shapes) do
-          lines[#lines + 1] = "## " .. shape
+      local times = 8
+      local long, short = links.MAX_HEADING_BYTES, links.MAX_HEADING_BYTES / times
+
+      ---@param shape fun(width: number): string
+      ---@param bytes number # Length of a line.
+      ---@param count integer
+      ---@return fun() index
+      local function indexer(shape, bytes, count)
+        local line = "## " .. shape(bytes - 6)
+        -- A line over the cap is rejected before any title step runs, and would
+        -- measure nothing: every one has to be a heading line that is read.
+        assert.is_true(#line <= links.MAX_HEADING_BYTES, #line)
+        local path = ("%s/hostile-%d.md"):format(root, bytes)
+        write_file(path, (line .. "\n"):rep(count))
+        return function()
+          links.clear_cache()
+          assert.is_table(links.heading_index(path))
         end
       end
-      write_file(root .. "/hostile.md", table.concat(lines, "\n"))
 
-      -- Under the 2 MB read cap, or the index would be nil and measure nothing.
-      assert.is_table(links.heading_index(root .. "/hostile.md"))
-      local ms = best_ms(function()
-        links.clear_cache()
-        links.heading_index(root .. "/hostile.md")
-      end, 3)
-      -- A cubic title pattern is seconds per line, and this is 700 of them.
-      assert.is_true(ms < 400, ("took %.0f ms"):format(ms))
+      for name, shape in pairs(shapes) do
+        local of_long, of_short = indexer(shape, long, 20), indexer(shape, short, 20 * times)
+        local long_ms, short_ms = math.huge, math.huge
+        -- In turns, so that a busy moment of the machine meets both.
+        for _ = 1, 7 do
+          long_ms = math.min(long_ms, best_ms(of_long, 1))
+          short_ms = math.min(short_ms, best_ms(of_short, 1))
+        end
+        assert.is_true(
+          long_ms < 3 * short_ms,
+          ("%s: %.1f ms in long lines, %.1f ms in short ones"):format(name, long_ms, short_ms)
+        )
+      end
     end)
   end)
 
