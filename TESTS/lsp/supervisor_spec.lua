@@ -672,12 +672,14 @@ describe("lsp.core.supervisor", function()
     -- The delay grows to 30 s, and `:Lsp autorestart off` is what one types on
     -- seeing "restarting in 8000ms".
     it("does not happen once auto-restart was switched off in the delay", function()
-      local sup, bufs = two_buffers({ initial_delay_ms = 100, max_delay_ms = 100 })
+      local sup, bufs = two_buffers({ initial_delay_ms = 1500, max_delay_ms = 1500 })
       crash(bufs[1])
-      vim.wait(20)
+      vim.wait(1000, function()
+        return sup.attempts(NAME) == 1
+      end, 5)
       assert.are.equal(1, sup.attempts(NAME), "precondition: the crash was seen")
       sup.set(false)
-      vim.wait(300)
+      vim.wait(2000)
       assert.is_nil(on(bufs[1]))
     end)
 

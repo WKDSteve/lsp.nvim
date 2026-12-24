@@ -729,7 +729,7 @@ describe("lsp.lspdoctor", function()
 
     -- The cheatsheet said "to clipboard", and the key filled the unnamed
     -- register alone. The clipboard here is a table: the real one is never
-    -- asked. `false` is Neovim's way to say that there is none.
+    -- asked.
     it("y yanks the report, and to the clipboard when there is one", function()
       local saved, saved_reg = vim.g.clipboard, vim.fn.getreginfo('"')
       local function provider(value)
@@ -767,10 +767,15 @@ describe("lsp.lspdoctor", function()
         -- A linewise register reaches the provider with an empty last line.
         assert.are.same(report, vim.list_slice(copied or {}, 1, #report))
 
+        -- "None" is told to the report alone: on Windows Neovim finds one of its own.
         copied = nil
-        provider(false)
-        assert.are.equal(0, vim.fn.has("clipboard"), "precondition: no clipboard")
-        press_y()
+        local has = vim.fn.has
+        rawset(vim.fn, "has", function(what)
+          return what == "clipboard" and 0 or has(what)
+        end)
+        local ok_none, err_none = pcall(press_y)
+        rawset(vim.fn, "has", has)
+        assert(ok_none, err_none)
         assert.is_nil(copied)
       end)
       provider(saved)
