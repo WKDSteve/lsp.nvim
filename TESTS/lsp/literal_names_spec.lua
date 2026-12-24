@@ -108,4 +108,36 @@ describe("a folder called $NAME", function()
     require("lsp.languages.app.dart")._run_or_focus()
     assert.are.equal(literal .. "/tool", started[2])
   end)
+
+  it("omnisharp gets the project of the buffer", function()
+    both("proj/App.csproj")
+    both("proj/src/Q.cs")
+    both("repo/.git", "gitdir: elsewhere")
+    both("repo/src/Q.cs")
+    local real = vim.fn.executable
+    stub(vim.fn, "executable", function(name)
+      return name == "omnisharp" and 1 or real(name)
+    end)
+    stub(package.loaded, "lsp.servers.csharp", nil)
+    local config
+    -- a table, which the module checks for, that takes the registration
+    stub(
+      vim.lsp,
+      "config",
+      setmetatable({}, {
+        __call = function(_, _, cfg)
+          config = cfg
+        end,
+      })
+    )
+    require("lsp.servers.csharp").setup({}, { enable = false })
+
+    local got = {}
+    for _, rel in ipairs({ "proj/src/Q.cs", "repo/src/Q.cs" }) do
+      config.root_dir(buffer(literal .. "/" .. rel), function(root)
+        got[#got + 1] = root
+      end)
+    end
+    assert.are.same({ literal .. "/proj", literal .. "/repo" }, got)
+  end)
 end)

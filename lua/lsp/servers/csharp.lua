@@ -86,11 +86,11 @@ local function csharp_root_dir(bufnr, on_dir)
   end
 
   local dir = vim.fs.dirname(fname)
-  local found = vim.fs.find(function(name)
+  -- Not `vim.fs.find`: it expands a folder that is really called `$NAME`.
+  local real_dir = require("lsp.core.real_dir")
+  local root = real_dir.holder(dir, function(name)
     return name:match("%.sln$") ~= nil or name:match("%.csproj$") ~= nil
-  end, { upward = true, path = dir, limit = 1 })
-
-  local root = found[1] and vim.fs.dirname(found[1]) or vim.fs.root(dir, { ".git" })
+  end) or real_dir.holder(dir, { ".git" })
   if root then
     on_dir(root)
   end
