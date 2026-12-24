@@ -183,4 +183,101 @@ describe("a folder called $NAME", function()
       assert.are.equal(exe, require("lsp.core.direct_exe").resolve("x", { exe }))
     end)
   end)
+
+  it("a server is told about the files and folders of the buffer's project", function()
+    both(".git/HEAD")
+    both("a.lua", "return 1")
+    both("package.json", "{}")
+    both("packages/web/package.json", "{}")
+    vim.fn.writefile({ "return 2" }, foreign .. "/foreign.lua")
+    vim.fn.writefile({ "return 2" }, literal .. "/mine.lua")
+    local buf = buffer(literal .. "/a.lua")
+    local sent, folders = {}, {}
+    local client = {
+      id = 4711,
+      name = "stub",
+      config = { filetypes = { "lua" } },
+      attached_buffers = { [buf] = true },
+      workspace_folders = {},
+      server_capabilities = {
+        workspace = { workspaceFolders = { supported = true, changeNotifications = true } },
+        textDocumentSync = 1,
+      },
+      is_stopped = function()
+        return false
+      end,
+      supports_method = function()
+        return true
+      end,
+      notify = function(_, method, params)
+        if method == "textDocument/didOpen" then
+          sent[#sent + 1] = vim.uri_to_fname(params.textDocument.uri)
+        end
+        return true
+      end,
+      _add_workspace_folder = function(_, dir)
+        folders[#folders + 1] = dir
+      end,
+    }
+    stub(vim.lsp, "get_clients", function()
+      return { client }
+    end)
+    stub(vim.lsp, "get_client_by_id", function()
+      return client
+    end)
+
+    assert.is_true((require("lsp.core.workspace_diagnostics").populate_now(buf)))
+    vim.wait(2000, function()
+      return vim.list_contains(sent, literal .. "/mine.lua")
+        or vim.list_contains(sent, foreign .. "/foreign.lua")
+    end, 10)
+    assert.is_true(vim.list_contains(sent, literal .. "/mine.lua"), vim.inspect(sent))
+
+    local workspace = require("lsp.core.workspace_folders")
+    vim.fn.delete(foreign .. "/packages", "rf")
+    local offered = workspace.candidates(buf)
+    assert.is_true(vim.list_contains(offered, literal), vim.inspect(offered))
+    assert.is_true(vim.list_contains(offered, literal .. "/packages/web"), vim.inspect(offered))
+    assert.is_true((workspace.add(literal, buf)))
+    assert.are.same({ literal }, folders)
+  end)
+
+  it("the project of the working directory and its settings file are its own", function()
+    both(".git/HEAD")
+    both("sub/x")
+    vim.fn.writefile({ "{}" }, foreign .. "/.nvim-lsp.json")
+    vim.fn.mkdir(foreign .. "/other")
+    vim.uv.chdir(literal .. "/sub")
+    assert.are.equal(literal, (require("lsp.core.workspace_projects").resolve(".")))
+    stub(vim.env, "REPOS_DIR", literal)
+    assert.are.same({ "sub" }, require("lsp.core.workspace_projects").repo_names())
+    local project = require("lsp.config.project")
+    assert.is_nil(project.find(".nvim-lsp.json", literal .. "/sub"))
+    vim.fn.writefile({ "{}" }, literal .. "/.nvim-lsp.json")
+    assert.are.equal(
+      literal .. "/.nvim-lsp.json",
+      project.find(".nvim-lsp.json", literal .. "/sub")
+    )
+  end)
+
+  it("a typed or configured project is expanded, once", function()
+    -- the value names a folder whose own name holds the name of the other variable
+    vim.env[OUTER] = literal
+    stub(package.loaded, "lsp.core.workspace_projects", nil)
+    local projects = require("lsp.core.workspace_projects")
+    assert.are.equal(literal, (projects.resolve("$" .. OUTER)))
+    vim.uv.chdir(base)
+    assert.are.equal(foreign, (projects.resolve("$" .. NAME)))
+
+    assert.are.same({}, projects.seed({ ["$" .. OUTER .. "/a"] = false, ["~/b"] = false }))
+    local seen = {}
+    for _, entry in ipairs(projects.list()) do
+      seen[entry.path] = entry.enabled
+    end
+    assert.are.same({
+      [literal .. "/a"] = false,
+      [vim.fs.normalize(vim.uv.os_homedir()) .. "/b"] = false,
+    }, seen)
+    assert.is_false((projects.state_of(literal .. "/a/x.lua")))
+  end)
 end)
