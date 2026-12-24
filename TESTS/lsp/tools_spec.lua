@@ -25,9 +25,8 @@ describe("lsp.tools.ts_type_lookup.cmds", function()
       cmd = vim.cmd,
       executable = vim.fn.executable,
       isdirectory = vim.fn.isdirectory,
-      systemlist = vim.fn.systemlist,
+      system = vim.system,
       notify = vim.notify,
-      v = vim.v,
     }
   end)
 
@@ -36,9 +35,8 @@ describe("lsp.tools.ts_type_lookup.cmds", function()
     vim.cmd = saved.cmd
     vim.fn.executable = saved.executable
     vim.fn.isdirectory = saved.isdirectory
-    vim.fn.systemlist = saved.systemlist
+    vim.system = saved.system
     vim.notify = saved.notify
-    vim.v = saved.v
     package.loaded["lsp.tools.ts_type_lookup.cmds"] = nil
   end)
 
@@ -140,14 +138,12 @@ describe("lsp.tools.ts_type_lookup.cmds", function()
 
   --- Common setup for `find_in_node_modules`: an attached-client-free buffer
   --- (so `get_root` falls back to `getcwd`), an existing node_modules, and rg
-  --- available -- only `systemlist`'s result and exit code vary per case.
-  ---
-  --- `vim.v.shell_error` is read-only from Lua (only the C side sets it,
-  --- after a real `system()` call), so it cannot be poked directly. `vim.v`
-  --- itself is just a plain global reference, though -- swapping it for a
-  --- proxy that reports the exit code this case wants, falling through to
-  --- the real `vim.v` for everything else, gets the same effect.
-  local function stub_rg(result, shell_error)
+  --- available. `vim.system` answers at once with what the case wants; the
+  --- argv of the last run is returned in the table.
+  ---@param result string[]  Lines rg prints: stdout, or stderr when it failed.
+  ---@param code integer
+  local function stub_rg(result, code)
+    local seen = {}
     vim.lsp.get_clients = function()
       return {}
     end
@@ -157,10 +153,30 @@ describe("lsp.tools.ts_type_lookup.cmds", function()
     vim.fn.isdirectory = function()
       return 1
     end
-    vim.fn.systemlist = function(cmd)
-      vim.v = setmetatable({ shell_error = shell_error }, { __index = saved.v })
-      return result, cmd
+    vim.system = function(cmd, _, on_exit)
+      seen.cmd = cmd
+      local text = table.concat(result, "\n")
+      on_exit({
+        code = code,
+        signal = 0,
+        stdout = code == 0 and text or "",
+        stderr = code ~= 0 and text or "",
+      })
+      return { kill = function() end }
     end
+    return seen
+  end
+
+  --- `find_in_node_modules`, and everything it scheduled.
+  local function find(symbol)
+    require("lsp.tools.ts_type_lookup.cmds").find_in_node_modules(symbol)
+    local done = false
+    vim.schedule(function()
+      done = true
+    end)
+    assert(vim.wait(5000, function()
+      return done
+    end))
   end
 
   ---@return string[] messages
@@ -178,8 +194,7 @@ describe("lsp.tools.ts_type_lookup.cmds", function()
     stub_rg({}, 1)
     local messages = capture_notify()
 
-    local cmds = require("lsp.tools.ts_type_lookup.cmds")
-    cmds.find_in_node_modules("Foo")
+    find("Foo")
 
     assert.are.equal(1, #messages)
     assert.truthy(messages[1]:match("No results"))
@@ -192,8 +207,7 @@ describe("lsp.tools.ts_type_lookup.cmds", function()
     stub_rg({ "rg: unmatched bracket" }, 2)
     local messages = capture_notify()
 
-    local cmds = require("lsp.tools.ts_type_lookup.cmds")
-    cmds.find_in_node_modules("Foo(")
+    find("Foo(")
 
     assert.are.equal(1, #messages)
     assert.falsy(messages[1]:match("No results"))
@@ -203,18 +217,12 @@ describe("lsp.tools.ts_type_lookup.cmds", function()
   -- The pattern reaches rg as a literal string (`-F`), not a regex -- a
   -- symbol with regex metacharacters must not be reinterpreted (SEC-30).
   it("passes the symbol to rg as a fixed string", function()
-    stub_rg({}, 1)
-    local seen_cmd
-    local fake_systemlist = vim.fn.systemlist
-    vim.fn.systemlist = function(cmd)
-      seen_cmd = cmd
-      return fake_systemlist(cmd)
-    end
+    local seen = stub_rg({}, 1)
     capture_notify()
 
-    local cmds = require("lsp.tools.ts_type_lookup.cmds")
-    cmds.find_in_node_modules("Foo.Bar")
+    find("Foo.Bar")
 
+    local seen_cmd = seen.cmd
     assert.truthy(seen_cmd)
     assert.is_true(vim.tbl_contains(seen_cmd, "-F"), "rg was not told to match literally")
     assert.is_true(
@@ -251,7 +259,7 @@ describe("lsp.tools.ts_type_lookup.cmds", function()
     }) do
       opened = nil
       stub_rg({ line }, 0)
-      require("lsp.tools.ts_type_lookup.cmds").find_in_node_modules("Foo")
+      find("Foo")
       assert.are.same({ "vsplit " .. want, "12" }, opened, line)
     end
   end)

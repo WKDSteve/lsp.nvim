@@ -241,7 +241,97 @@ function M._open_loc_in_split(fname, line)
   open_in_vsplit(fname, line)
 end
 
---- Fallback: ripgrep in node_modules; opens first match in vsplit
+--- How long `rg` may search `node_modules` before it is stopped.
+local RG_TIMEOUT_MS = 30000
+
+--- Number of the newest node_modules search: the answer of an older one is dropped.
+local latest = 0
+---@type vim.SystemObj|nil  The `rg` of that search while it runs.
+local running = nil
+
+--- Where the user is, as far as a result that opens a split has to know it.
+---@return { win: integer, buf: integer, mode: string }
+local function place()
+  return {
+    win = api.nvim_get_current_win(),
+    buf = api.nvim_get_current_buf(),
+    mode = api.nvim_get_mode().mode:sub(1, 1),
+  }
+end
+
+--- The first match of `rg -n`, as file and line.
+---@param first string
+---@return string|nil path
+---@return number|nil lnum
+local function parse_match(first)
+  -- `path:line:match`: the first `:<digits>:` ends the path. The match is a
+  -- line of source and holds colons of its own (`export type A: B`), so
+  -- counting the fields from the end takes the line number for a part of the
+  -- path. A Windows drive (`C:`) is no field separator.
+  local drive, tail = first:match("^(%a:)([/\\].*)$")
+  local path, lnum = (tail or first):match("^(.-):(%d+):")
+  if path and drive then
+    path = drive .. path
+  end
+  return path, tonumber(lnum)
+end
+
+--- Report or open what a finished `rg` found.
+---@param symbol string
+---@param res vim.SystemCompleted
+---@param from table  What `place()` returned when the search was started.
+local function show_match(symbol, res, from)
+  -- `timeout` of `vim.system` ends the run with 124
+  if res.code == 124 then
+    notify.error(
+      ("ripgrep took longer than %d s searching for '%s' in node_modules and was stopped"):format(
+        RG_TIMEOUT_MS / 1000,
+        symbol
+      )
+    )
+    return
+  end
+  local first = (res.stdout or ""):match("^[^\r\n]+")
+  -- rg exits 1 for "no matches" and 2 for an actual failure (malformed
+  -- args, unreadable path); collapsing both onto "No results" hides a real
+  -- failure behind a message that reads like a successful, empty search.
+  if res.code == 1 or (res.code == 0 and not first) then
+    notify.info("No results for '" .. symbol .. "' in node_modules")
+    return
+  elseif res.code ~= 0 then
+    notify.error(
+      ("ripgrep failed (exit %d) searching for '%s' in node_modules: %s"):format(
+        res.code,
+        symbol,
+        (vim.trim(res.stderr or ""):gsub("%s*[\r\n]+%s*", " "))
+      )
+    )
+    return
+  end
+
+  local path, lnum = parse_match(first)
+  if not path then
+    notify.error("Could not parse rg result: " .. first)
+    return
+  end
+  if not lnum then
+    notify.error("Could not parse line number from rg result: " .. first)
+    return
+  end
+
+  -- A split must not pull the focus away from what the user went on to do.
+  local now = place()
+  if now.win ~= from.win or now.buf ~= from.buf or (now.mode ~= from.mode and now.mode ~= "n") then
+    notify.info(("'%s' found, not opened since you moved on: %s:%d"):format(symbol, path, lnum))
+    return
+  end
+  open_in_vsplit(path, lnum)
+end
+
+--- Fallback: ripgrep in node_modules; opens first match in vsplit.
+---
+--- `rg` runs in the background. A newer search stops the running one and only
+--- its own answer counts.
 ---@param symbol string|nil
 function M.find_in_node_modules(symbol)
   symbol = symbol or fn.expand("<cword>")
@@ -251,56 +341,37 @@ function M.find_in_node_modules(symbol)
     notify.warn("No node_modules in project root: " .. cwd)
     return
   end
-  if fn.executable("rg") == 1 then
-    -- `-F`: match `symbol` literally. Without it a symbol containing regex
-    -- metacharacters (e.g. "Foo.Bar") is reinterpreted as a pattern rather
-    -- than matched verbatim.
-    local cmd = { "rg", "--no-ignore", "-n", "--hidden", "-S", "-F", symbol, node_dir }
-    -- Run ripgrep and collect lines
-    local result = fn.systemlist(cmd)
-    local exit = vim.v.shell_error
-    -- rg exits 1 for "no matches" and 2 for an actual failure (malformed
-    -- args, unreadable path); collapsing both onto "No results" hides a real
-    -- failure behind a message that reads like a successful, empty search.
-    if exit == 1 or (exit == 0 and vim.tbl_isempty(result)) then
-      notify.info("No results for '" .. symbol .. "' in node_modules")
-      return
-    elseif exit ~= 0 then
-      notify.error(
-        ("ripgrep failed (exit %d) searching for '%s' in node_modules: %s"):format(
-          exit,
-          symbol,
-          table.concat(result, " ")
-        )
-      )
-      return
-    end
-    local first = result[1]
-
-    -- `path:line:match`: the first `:<digits>:` ends the path. The match is a
-    -- line of source and holds colons of its own (`export type A: B`), so
-    -- counting the fields from the end takes the line number for a part of the
-    -- path. A Windows drive (`C:`) is no field separator.
-    local drive, tail = first:match("^(%a:)([/\\].*)$")
-    local path, lnum = (tail or first):match("^(.-):(%d+):")
-    if path and drive then
-      path = drive .. path
-    end
-
-    if not path then
-      notify.error("Could not parse rg result: " .. first)
-      return
-    end
-
-    local safe_lnum = tonumber(lnum)
-    if safe_lnum ~= nil then
-      open_in_vsplit(path, safe_lnum)
-    else
-      notify.error("Could not parse line number from rg result: " .. first)
-    end
-  else
+  if fn.executable("rg") ~= 1 then
     notify.warn("ripgrep (rg) not found; install rg or rely on LSP")
+    return
   end
+
+  latest = latest + 1
+  local ticket = latest
+  if running then
+    pcall(running.kill, running, "sigterm")
+    running = nil
+  end
+
+  -- `-F`: match `symbol` literally. Without it a symbol containing regex
+  -- metacharacters (e.g. "Foo.Bar") is reinterpreted as a pattern rather
+  -- than matched verbatim.
+  local cmd = { "rg", "--no-ignore", "-n", "--hidden", "-S", "-F", symbol, node_dir }
+  local from = place()
+  local ok, job = pcall(vim.system, cmd, { text = true, timeout = RG_TIMEOUT_MS }, function(res)
+    vim.schedule(function()
+      if ticket ~= latest then
+        return
+      end
+      running = nil
+      show_match(symbol, res, from)
+    end)
+  end)
+  if not ok then
+    notify.error("ripgrep could not be started: " .. tostring(job))
+    return
+  end
+  running = job
 end
 
 --- Setup convenience usercommands with optional argument (default: <cword>)
