@@ -17,15 +17,25 @@
 --- where two modules owned the same key without knowing about each other.
 ---
 --- Behaviour lives in `bindings/actions.lua`; an entry names an action, it does
---- not implement one. Command-string entries (`<cmd>Trouble …<cr>`,
---- `:FzfLua …<cr>`) are deliberately left as strings: they stay inert until
---- pressed, so the plugin manager can keep loading those plugins on demand.
+--- not implement one. Command-string entries (`<cmd>Trouble …<cr>`) are
+--- deliberately left as strings: they stay inert until pressed, so the plugin
+--- manager can keep loading that plugin on demand. The fzf-lua entries load it
+--- when pressed, too (`integrations/picker.lua`).
 ---
 ---@see lsp.bindings.keymaps
 ---@see lsp.bindings.actions
 ---@see lsp.config.DEFAULTS
 
 local actions = require("lsp.bindings.actions")
+
+---@param command string # As in `:FzfLua <command>`.
+---@param name string # Its part of fzf-lua's options, for the preview.
+---@return fun()
+local function picker(command, name)
+  return function()
+    require("lsp.integrations.picker").open(command, name)
+  end
+end
 
 ---@type table<string, LspNvim.KeymapSpec>
 local entries = {
@@ -434,28 +444,28 @@ local entries = {
   picker_document_symbols = {
     lhs = "<leader>dS",
     mode = "n",
-    rhs = "<cmd>FzfLua lsp_document_symbols<cr>",
+    rhs = picker("lsp_document_symbols", "document_symbols"),
     desc = "Picker: document symbols",
     requires = "fzf-lua",
   },
   picker_workspace_symbols = {
     lhs = "<leader>wS",
     mode = "n",
-    rhs = "<cmd>FzfLua lsp_live_workspace_symbols<cr>",
+    rhs = picker("lsp_live_workspace_symbols", "workspace_symbols"),
     desc = "Picker: workspace symbols (live)",
     requires = "fzf-lua",
   },
   picker_document_diagnostics = {
     lhs = "<leader>do",
     mode = "n",
-    rhs = "<cmd>FzfLua diagnostics_document<cr>",
+    rhs = picker("diagnostics_document", "diagnostics"),
     desc = "Picker: document diagnostics",
     requires = "fzf-lua",
   },
   picker_workspace_diagnostics = {
     lhs = "<leader>wo",
     mode = "n",
-    rhs = "<cmd>FzfLua diagnostics_workspace<cr>",
+    rhs = picker("diagnostics_workspace", "diagnostics"),
     desc = "Picker: workspace diagnostics",
     requires = "fzf-lua",
   },

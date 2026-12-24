@@ -67,8 +67,8 @@ window, and one you edited so it could not be unloaded, are both **listed** —
 A definition in a file on **another computer** (`//server/share/...`) is not read
 for a peek: the float names the file and the keys that open it, and pressing one
 goes there. The same holds for the signature popup's fallback, `:TypeDefPeek` and
-the preview of the fzf-lua pickers this plugin opens for symbols, calls and type
-hierarchies (with fzf-lua's own previewer; a command such as `bat` is not
+the preview of the fzf-lua pickers this plugin opens for symbols, diagnostics,
+calls and type hierarchies (with fzf-lua's own previewer; a command such as `bat` is not
 covered). A computer the project itself is on is not another one: the file you
 are in, a client's root or a workspace folder. The names are compared as text,
 regardless of case, so `localhost` and `wsl.localhost` count as another computer
