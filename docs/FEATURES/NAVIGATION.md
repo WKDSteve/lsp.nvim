@@ -68,11 +68,15 @@ A definition in a file on **another computer** (`//server/share/...`) is not rea
 for a peek: the float names the file and the keys that open it, and pressing one
 goes there. The same holds for the signature popup's fallback, `:TypeDefPeek` and
 the preview of the fzf-lua pickers this plugin opens for symbols, diagnostics,
-calls and type hierarchies (with fzf-lua's own previewer; a command such as `bat` is not
-covered). A computer the project itself is on is not another one: the file you
-are in, a client's root or a workspace folder. The names are compared as text,
-regardless of case, so `localhost` and `wsl.localhost` count as another computer
-unless the project is opened through that name.
+calls and type hierarchies. A computer the project itself is on is not another
+one: the file you are in, a client's root or a workspace folder. The names are
+compared as text, regardless of case, so `localhost` and `wsl.localhost` count
+as another computer unless the project is opened through that name.
+
+Not covered: Neovim's own result lists (`lsr`, `lsi`), which read a line of every
+file they name, and the lists that [the finder](#finder) and Trouble build
+themselves; a workspace edit such as a rename, which you asked for; and fzf-lua
+with a command as its previewer, such as `bat`.
 
 After a peek is taken into a real window the target line flashes
 (`peek.beacon`), which is the one moment the eye loses the cursor.
