@@ -387,5 +387,16 @@ describe("lsp.tools.lsp_signature.fallback_providers", function()
     vim.wait(100) -- a second preview would be scheduled: let it come
 
     assert.are.equal(1, calls, "the late answer opened a second preview")
+
+    -- Not reaching the caller is not enough: the window was opened before
+    -- anyone asked, and `state` then knew the second one only. The first
+    -- stayed on screen with nothing left to close it.
+    local floats = 0
+    for _, win in ipairs(vim.api.nvim_list_wins()) do
+      if vim.api.nvim_win_get_config(win).relative ~= "" then
+        floats = floats + 1
+      end
+    end
+    assert.are.equal(1, floats, "one popup on screen")
   end)
 end)

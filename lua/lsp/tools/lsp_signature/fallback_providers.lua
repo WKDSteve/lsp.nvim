@@ -208,6 +208,11 @@ local function try_client_providers(client, params, providers, opts)
         end
 
         schedule(function()
+          -- Another client was faster: its popup is the one on screen.
+          if opts.settled and opts.settled() then
+            return
+          end
+
           -- build title as "path:line:col" (compact display_path plus numeric position)
           local title = footer or ""
           if first_fname and first_lnum and first_col then
@@ -218,6 +223,10 @@ local function try_client_providers(client, params, providers, opts)
               first_col
             )
           end
+
+          -- One popup at a time: `state` tracks a single window, and a second
+          -- one opened over it can never be closed again by the toggle.
+          state.close()
 
           -- pass orig file/pos so preview can set buffer name / attempt filetype & highlighting
           local buf, win = open_floating_preview(lines, {
@@ -321,6 +330,10 @@ function M.try_providers(clients, params, opts)
   local answered = false
 
   local function next_client()
+    -- A client given up on has answered after all: no one else is needed.
+    if answered then
+      return
+    end
     local client = clients[ci]
     ci = ci + 1
     if not client then
@@ -378,7 +391,13 @@ function M.try_providers(clients, params, opts)
       end
     end
 
-    try_client_providers(client, params, providers, { mode = mode, callback = wrapped_cb })
+    try_client_providers(client, params, providers, {
+      mode = mode,
+      callback = wrapped_cb,
+      settled = function()
+        return answered
+      end,
+    })
   end
 
   next_client()
