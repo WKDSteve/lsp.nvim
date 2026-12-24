@@ -32,6 +32,9 @@ return {
   -- read as a hang ("exceeds case_ms 30000") instead of the specific assertion about what stayed
   -- silent. The budget covers both waits and the teardown (so does file_ms, default 60 s); the case's own timeouts stay the finite part.
   timeouts = { case_ms = 75000, file_ms = 100000 },
+  -- The sheets on the installed config (`config = "user"`): the config finds the own plugins, docmap.nvim among them,
+  -- below $REPOS_DIR. A child editor inherits only an allowlist, and without the variable lsc finds no docmap.nvim.
+  env_allow = { "REPOS_DIR" },
   -- Safety nets (docs/GUARDS.md of testing.nvim). Every guard is an error: the suite leaves nothing behind but what
   -- setup() builds on purpose, which the state guard is told about below.
   guards = {
