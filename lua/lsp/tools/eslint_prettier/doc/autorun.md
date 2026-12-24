@@ -11,7 +11,8 @@ This file explains the behaviour of running `eslint_d` and `prettier` automatica
   2. Is there an ESLint or Prettier configuration in the project root?
 - Only if the respective configuration is present does it start `eslint_d --fix` resp. `prettier --write`.
 - The binaries are resolved automatically:
-  - first via `executable(name)` (PATH),
+  - first on `PATH`, absolute entries only (never the current folder, so that a `prettier.cmd` lying in a
+    project is not run; a relative `PATH` entry such as `node_modules/.bin` does not count either),
   - then in the Mason bin folder (`stdpath('data') .. '/mason/bin'`) (including the `.cmd` fallback on Windows).
 - A Mason installation therefore works out of the box on Linux/macOS/Windows without manual PATH tweaking.
 

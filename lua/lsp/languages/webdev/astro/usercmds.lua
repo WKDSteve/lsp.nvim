@@ -74,9 +74,10 @@ end
 function M.setup()
   -- Start Astro dev server
   usercmd.create("AstroDevStart", function()
-    vim.cmd("terminal astro dev")
-    vim.cmd("wincmd J")
-    vim.cmd("resize 10")
+    if require("lsp.languages.webdev.astro.build").terminal("dev") then
+      vim.cmd("wincmd J")
+      vim.cmd("resize 10")
+    end
   end, { desc = "Start Astro dev server" })
 
   -- Stop Astro dev server (in the background: lsp.languages.webdev.astro.build)
@@ -95,9 +96,10 @@ function M.setup()
 
   -- Preview production build
   usercmd.create("AstroPreview", function()
-    vim.cmd("terminal astro preview")
-    vim.cmd("wincmd J")
-    vim.cmd("resize 10")
+    if require("lsp.languages.webdev.astro.build").terminal("preview") then
+      vim.cmd("wincmd J")
+      vim.cmd("resize 10")
+    end
   end, { desc = "Preview Astro build" })
 
   -- Create new component

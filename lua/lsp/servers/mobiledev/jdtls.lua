@@ -10,7 +10,8 @@ local M = {}
 ---Find jdtls installation path
 ---@return string|nil
 local function find_jdtls()
-  return executable.mason_bin("jdtls") or executable.path("jdtls")
+  -- never a `jdtls.cmd` from the current folder: it would start on opening a Java file there
+  return executable.mason_bin("jdtls") or require("lsp.core.safe_cmd").find("jdtls")
 end
 
 ---Check if Java runtime is available

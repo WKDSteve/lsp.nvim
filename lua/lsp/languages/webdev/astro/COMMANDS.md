@@ -69,9 +69,9 @@ own `setup()` spec.
 | telescope.nvim  | File and usage search                    |
 | conform.nvim    | Formatter integration (fallback to LSP)  |
 | Astro LSP       | Code actions, formatting                 |
-| astro CLI       | Dev server, build, preview (on Windows `astro.cmd` is started when npm put one there) |
+| astro CLI       | Dev server, build, preview (on Windows the `astro` on an absolute `PATH` entry, never one from the current folder, started without a shell) |
 | pkill           | Process termination (Linux/macOS)        |
-| a platform opener | Browser preview. Picked by `vim.ui.open` (`xdg-open`, `open`, `start`, …) rather than hard-coded, so `<leader>ap` is not Linux/macOS-only |
+| a platform opener | Browser preview, through `lib.nvim.cross.open_default` (no shell on any platform), so `<leader>ap` is not Linux/macOS-only |
 
 ---
 

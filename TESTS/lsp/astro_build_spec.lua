@@ -31,6 +31,15 @@ describe("lsp.languages.webdev.astro.build", function()
   before_each(function()
     notes, jobs, spawn_fails = {}, {}, false
     saved.system, saved.executable, saved.notify = vim.system, vim.fn.executable, vim.notify
+    local safe_cmd = require("lsp.core.safe_cmd")
+    saved.find = safe_cmd.find
+    ---@diagnostic disable-next-line: duplicate-set-field
+    safe_cmd.find = function(name)
+      if name == "astro" or name == "pkill" then
+        return name
+      end
+      return saved.find(name)
+    end
 
     ---@diagnostic disable-next-line: duplicate-set-field
     vim.notify = function(msg)
@@ -77,6 +86,7 @@ describe("lsp.languages.webdev.astro.build", function()
 
   after_each(function()
     vim.system, vim.fn.executable, vim.notify = saved.system, saved.executable, saved.notify
+    require("lsp.core.safe_cmd").find = saved.find
     for _, name in ipairs({ "AstroDevStart", "AstroDevStop", "AstroBuild", "AstroBuildCancel" }) do
       pcall(vim.api.nvim_del_user_command, name)
     end
@@ -215,6 +225,7 @@ describe("lsp.languages.webdev.astro.build", function()
   -- `executable("astro")` is 1.
   it("starts astro.cmd on Windows when npm put a shim next to it", function()
     vim.fn.executable = saved.executable
+    require("lsp.core.safe_cmd").find = saved.find
     local dir = vim.fs.normalize(vim.fn.tempname()) .. "_astro_bin"
     vim.fn.mkdir(dir, "p")
     vim.fn.writefile({ "#!/bin/sh", 'exec node "$0" "$@"' }, dir .. "/astro")

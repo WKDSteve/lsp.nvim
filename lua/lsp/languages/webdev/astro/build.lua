@@ -20,22 +20,41 @@ local run_argv = require("lib.nvim.cross.run_argv")
 
 local M = {}
 
----The program to start for `name`: on Windows `<name>.cmd` when there is one.
----npm installs a command line tool as `<name>.cmd` and puts an extensionless sh
----shim next to it; `exepath()` (and so `vim.system` with the bare name) takes
----the shim, which Windows cannot start (ENOENT), although
----`vim.fn.executable(name)` says 1. Elsewhere the bare name, so that a
----stand-in on the PATH takes it. (Not memoized: one lookup per command.)
+---The program to start for `name`: on Windows the one on `$PATH` (`<name>.cmd` first, as npm
+---installs command line tools), never one from the current folder, where `exepath()` would look
+---first: an `astro.cmd` in a cloned project is not astro. nil when there is none. Elsewhere the
+---bare name, so that a stand-in on the PATH takes it.
 ---@param name string
----@return string
+---@return string|nil
 function M.program(name)
   if is_windows() then
-    local launcher = vim.fn.exepath(name .. ".cmd")
-    if launcher ~= "" then
-      return launcher
-    end
+    return require("lsp.core.safe_cmd").find(name)
   end
   return name
+end
+
+---`astro <subcommand>` in a terminal in the current window. On Windows not through the shell:
+---cmd.exe looks into the current folder first.
+---@param subcommand string  "dev" or "preview"
+---@return boolean started
+function M.terminal(subcommand)
+  if not is_windows() then
+    vim.cmd("terminal astro " .. subcommand)
+    return true
+  end
+  local program = M.program("astro")
+  if not program then
+    notify.warn("astro not found on PATH")
+    return false
+  end
+  local argv, refused = require("lsp.core.safe_cmd").argv(program, { subcommand })
+  if not argv then
+    notify.error("astro not started: " .. refused)
+    return false
+  end
+  vim.cmd("enew")
+  vim.fn.jobstart(argv, { term = true })
+  return true
 end
 
 ---@class Lsp.Astro.Run
@@ -131,13 +150,19 @@ function M.build()
   -- non-zero result: without this, running it where astro is not installed said
   -- "vim/_core/system.lua:324: ENOENT: no such file or directory (cmd): 'astro'",
   -- which reads like a bug in Neovim.
-  if vim.fn.executable("astro") ~= 1 then
+  local program = vim.fn.executable("astro") == 1 and M.program("astro") or nil
+  if not program then
     notify.warn("astro not found on PATH")
+    return false
+  end
+  local argv, refused = require("lsp.core.safe_cmd").argv(program, { "build" })
+  if not argv then
+    notify.error("astro build not started: " .. refused)
     return false
   end
   local run = start(
     "build",
-    { M.program("astro"), "build" },
+    argv,
     { title = "[astro build]", text = "astro build", progress = true },
     function(res)
       if res.cancelled then
@@ -182,7 +207,8 @@ end
 ---`pkill -f "astro dev"` in the background (the dev server `:AstroDevStart` runs).
 ---@return boolean started
 function M.dev_stop()
-  if vim.fn.executable("pkill") ~= 1 then
+  local pkill = vim.fn.executable("pkill") == 1 and M.program("pkill") or nil
+  if not pkill then
     notify.warn("pkill not available on this system")
     return false
   end
@@ -191,7 +217,7 @@ function M.dev_stop()
   end
   local run = start(
     "dev_stop",
-    { "pkill", "-f", "astro dev" },
+    { pkill, "-f", "astro dev" },
     { title = "[astro dev stop]", text = "pkill", progress = false },
     function(res)
       -- pkill: 0 = something matched and was signalled, 1 = nothing matched
