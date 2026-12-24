@@ -33,6 +33,10 @@
 --- unloaded are both listed, so `:ls`, the tabline and the pickers show what
 --- the editor is holding.
 ---
+--- **Another computer.** A definition in a file on another computer than the
+--- project's is not read for a peek (`lsp.core.foreign`): the float says so, and
+--- its "take it" keys go there.
+---
 --- lspsaga had this as `peek_definition` / `peek_type_definition`; the float,
 --- the four "take it" keys and the nesting are the same idea, minus a plugin.
 ---
@@ -70,6 +74,7 @@ M.METHODS = {
 ---@field buf integer
 ---@field parent integer # The window it was opened from: a normal one, or the peek below it.
 ---@field fresh boolean # The buffer was not loaded before this peek loaded it.
+---@field elsewhere? LspPeek.Target # On another computer: `buf` holds the notice, not the file.
 
 --- The open peeks, bottom first.
 ---@type LspPeek.Entry[]
@@ -430,13 +435,57 @@ local function load_buffer(target)
   return bufnr, fresh
 end
 
+--- The configured keys that take the file of a peek into a window, as a sentence.
+---@return string|nil
+local function take_keys()
+  local keys, out = opts().keys, {}
+  for _, action in ipairs({
+    { "edit", "in the window you came from" },
+    { "vsplit", "in a vertical split" },
+    { "split", "in a horizontal split" },
+    { "tabedit", "in a new tab" },
+  }) do
+    local lhs = keys[action[1]]
+    if type(lhs) == "string" and lhs ~= "" then
+      out[#out + 1] = ("%s opens it %s."):format(lhs, action[2])
+    end
+  end
+  return out[1] and table.concat(out, " ") or nil
+end
+
+---@internal
+--- A buffer that says why the file is not shown.
+---@param path string
+---@param host string
+---@param kind string
+---@return integer bufnr
+local function notice_buffer(path, host, kind)
+  local how = take_keys() or (require("lsp.core.foreign").key_for(kind) .. " goes there.")
+  local lines = require("lsp.core.foreign").notice(path, host, how)
+  local bufnr = api.nvim_create_buf(false, true)
+  api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
+  vim.bo[bufnr].modifiable = false
+  vim.bo[bufnr].bufhidden = "wipe"
+  return bufnr
+end
+
 --- Open one target in a float.
 ---@param target LspPeek.Target
+---@param from? integer # The buffer the server was asked for (default: the current one).
+---@param kind? string # A key of `METHODS` (default: "definition").
 ---@return LspPeek.Entry|nil
-function M.open(target)
+function M.open(target, from, kind)
   wire()
 
-  local ok, bufnr, fresh = pcall(load_buffer, target)
+  -- Before `to_bufnr`: making a buffer for a name looks at its folder.
+  local named, path = pcall(require("lsp.core.uri").to_fname, target.uri)
+  local host = named and require("lsp.core.foreign").refused(path, from) or nil
+  local ok, bufnr, fresh
+  if host then
+    ok, bufnr, fresh = pcall(notice_buffer, path, host, kind or "definition")
+  else
+    ok, bufnr, fresh = pcall(load_buffer, target)
+  end
   if not ok then
     notify.warn("cannot open " .. target.uri .. ": " .. tostring(bufnr))
     return nil
@@ -448,7 +497,8 @@ function M.open(target)
   local geo = geometry(#stack + 1)
   local o = opts()
 
-  local name = vim.fn.fnamemodify(api.nvim_buf_get_name(bufnr), ":~:.")
+  local name = host and require("lsp.core.foreign").text(path)
+    or vim.fn.fnamemodify(api.nvim_buf_get_name(bufnr), ":~:.")
   ---@type table
   local config = {
     relative = "editor",
@@ -467,23 +517,31 @@ function M.open(target)
   local win = api.nvim_open_win(bufnr, true, config)
 
   local wo = vim.wo[win]
-  wo.number = true
+  wo.number = host == nil
   wo.relativenumber = false
   wo.cursorline = true
   wo.signcolumn = "no"
   wo.foldenable = false
-  wo.wrap = false
+  wo.wrap = host ~= nil
   wo.winhighlight = "Normal:NormalFloat,FloatBorder:FloatBorder"
 
   local line_count = api.nvim_buf_line_count(bufnr)
-  local lnum = math.min(target.lnum, line_count - 1)
-  pcall(api.nvim_win_set_cursor, win, { lnum + 1, byte_col(bufnr, target) })
-  api.nvim_win_call(win, function()
-    vim.cmd("normal! zz")
-  end)
+  if not host then
+    local lnum = math.min(target.lnum, line_count - 1)
+    pcall(api.nvim_win_set_cursor, win, { lnum + 1, byte_col(bufnr, target) })
+    api.nvim_win_call(win, function()
+      vim.cmd("normal! zz")
+    end)
+  end
 
   ---@type LspPeek.Entry
-  local entry = { win = win, buf = bufnr, parent = parent, fresh = fresh }
+  local entry = {
+    win = win,
+    buf = bufnr,
+    parent = parent,
+    fresh = fresh == true,
+    elsewhere = host and target or nil,
+  }
   stack[#stack + 1] = entry
   map_keys(bufnr)
   return entry
@@ -491,9 +549,15 @@ end
 
 ---@internal
 ---@param target LspPeek.Target
+---@param from integer # The buffer the server was asked for.
 ---@return string
-local function describe(target)
-  local path = vim.fn.fnamemodify(require("lsp.core.uri").to_fname(target.uri), ":~:.")
+local function describe(target, from)
+  local path = require("lsp.core.uri").to_fname(target.uri)
+  local foreign = require("lsp.core.foreign")
+  if foreign.refused(path, from) then
+    return ("%s:%d (on another computer)"):format(foreign.text(path), target.lnum + 1)
+  end
+  path = vim.fn.fnamemodify(path, ":~:.")
   return ("%s:%d"):format(path, target.lnum + 1)
 end
 
@@ -526,15 +590,17 @@ function M.peek(kind)
       return
     end
     if #targets == 1 then
-      M.open(targets[1])
+      M.open(targets[1], bufnr, kind)
       return
     end
     vim.ui.select(targets, {
       prompt = ("Peek %s"):format((kind:gsub("_", " "))),
-      format_item = describe,
+      format_item = function(target)
+        return describe(target, bufnr)
+      end,
     }, function(choice)
       if choice then
-        M.open(choice)
+        M.open(choice, bufnr, kind)
       end
     end)
   end)
@@ -580,6 +646,17 @@ function M.take(how)
 
   local pos = api.nvim_win_get_cursor(entry.win)
   local bufnr = entry.buf
+  if entry.elsewhere then
+    -- The key was pressed below the notice that names the computer: this is the jump there.
+    local ok, loaded = pcall(load_buffer, entry.elsewhere)
+    if not ok then
+      notify.warn("cannot open " .. entry.elsewhere.uri .. ": " .. tostring(loaded))
+      return
+    end
+    bufnr = loaded
+    local lnum = math.min(entry.elsewhere.lnum, api.nvim_buf_line_count(bufnr) - 1)
+    pos = { lnum + 1, byte_col(bufnr, entry.elsewhere) }
+  end
 
   api.nvim_set_current_win(root)
   -- The jump is recorded before the buffer changes, in the window it leaves.

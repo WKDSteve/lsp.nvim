@@ -234,7 +234,8 @@ end
 local function open_picker(direction)
   local fzf = fzf_lua()
   if fzf then
-    fzf[direction == "in" and "lsp_incoming_calls" or "lsp_outgoing_calls"]()
+    local name = direction == "in" and "incoming_calls" or "outgoing_calls"
+    fzf["lsp_" .. name](require("lsp.integrations.picker").guarded(name))
     return
   end
   if direction == "in" then

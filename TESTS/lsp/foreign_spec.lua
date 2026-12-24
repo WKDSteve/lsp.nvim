@@ -1,0 +1,479 @@
+--- Covers `lsp.core.foreign` and what uses it: a file on another computer that a language server names is not read
+--- for a preview, a signature popup or a list, and the window says which key goes there.
+---
+--- Every look at such a path is recorded and never made: on Windows it would be a connection. The path is a text, so
+--- the cases are the same on every system.
+
+local FAR = "lsp-far"
+--- A spelling that is a path on another computer on every Neovim. Others are a local path before 0.13, where the slashes
+--- in front are folded into one.
+local URI = "file:///%5C" .. FAR .. "/share/x.lua"
+local SHARE = "/\\" .. FAR .. "/share/x.lua"
+
+local foreign = require("lsp.core.foreign")
+local tracker = dofile(vim.fn.getcwd() .. "/TESTS/support/scratch.lua")
+
+---@param mod table
+---@param name string
+---@param value any
+---@param undo function[]
+local function swap(mod, name, value, undo)
+  local real = rawget(mod, name)
+  undo[#undo + 1] = function()
+    mod[name] = real
+  end
+  mod[name] = value
+end
+
+--- Run `fn`; the calls that would have looked at a path of the other computer. A jump gets an empty buffer.
+---@param fn fun()
+---@return string[]
+local function looks(fn)
+  local out, undo = {}, {}
+  local uv = vim.uv
+  for _, group in ipairs({
+    { uv, { fs_stat = false, fs_lstat = false, fs_realpath = false, fs_open = false } },
+    { uv, { fs_scandir = false, fs_readlink = false, fs_access = false } },
+    { vim.fn, { filereadable = 0, isdirectory = 0, glob = "", resolve = "", getftype = "" } },
+    { vim.fn, { bufadd = 0, bufload = 0, fnamemodify = "" } },
+    { io, { open = false } },
+  }) do
+    for name, answer in pairs(group[2]) do
+      local real = group[1][name]
+      swap(group[1], name, function(path, ...)
+        local far = type(path) == "string" and path:find(FAR, 1, true)
+        -- `:t` and `:e` only cut the text, `:p`, `:~` and `:.` look at the folder
+        if far and not (name == "fnamemodify" and not (...):find(":[p~.8]")) then
+          out[#out + 1] = name .. " " .. path
+          return answer or nil
+        end
+        return real(path, ...)
+      end, undo)
+    end
+  end
+  local read = vim.fn.readfile
+  swap(vim.fn, "readfile", function(path, ...)
+    if path:find(FAR, 1, true) then
+      out[#out + 1] = "readfile " .. path
+      return { "text of the other computer" }
+    end
+    return read(path, ...)
+  end, undo)
+  local uri = require("lsp.core.uri")
+  local to_bufnr = uri.to_bufnr
+  swap(uri, "to_bufnr", function(given)
+    if given:find(FAR, 1, true) then
+      out[#out + 1] = "to_bufnr " .. given
+      local buf = vim.api.nvim_create_buf(true, false)
+      vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "one", "two", "three" })
+      return buf
+    end
+    return to_bufnr(given)
+  end, undo)
+  local ok, err = pcall(fn)
+  for i = #undo, 1, -1 do
+    undo[i]()
+  end
+  if not ok then
+    error(err, 0)
+  end
+  return out
+end
+
+--- Run `fn` with Neovim 0.13's `vim.uri.to_fname`, the one that answers differently.
+---@param fn fun()
+local function on_013(fn)
+  local before = rawget(vim, "uri")
+  if not (vim.uri and vim.uri.to_fname) then
+    vim.uri = {
+      to_fname = function(uri)
+        local host, path = uri:match("^file://([^/]*)(.*)$")
+        return (host ~= "" and "//" .. host or "") .. require("lib.nvim.uri").decode(path)
+      end,
+    }
+  end
+  local ok, err = pcall(fn)
+  vim.uri = before
+  if not ok then
+    error(err, 0)
+  end
+end
+
+describe("lsp.core.foreign", function()
+  it("names the computer in every spelling of a share", function()
+    local b = "\\"
+    for _, path in ipairs({
+      "//Server/share/x",
+      b .. b .. "server" .. b .. "share" .. b .. "x",
+      "/" .. b .. "server/share/x",
+      b .. "/server/share/x",
+      "///server/share/x",
+      "//?/UNC/server/share/x",
+      b .. b .. "?" .. b .. "UNC" .. b .. "server" .. b .. "share" .. b .. "x",
+      b .. b .. "." .. b .. "unc" .. b .. "server" .. b .. "share" .. b .. "x",
+      "/??/UNC/server/share/x",
+      "file://server/share/x",
+      "FILE://server/share/x",
+      "file:////server/share/x",
+      "file://///server/share/x",
+      "file:///%2Fserver/share/x",
+      "file:%2f%2fserver/share/x",
+      "file:///%5C%5Cserver%5Cshare%5Cx",
+      "file:////%3F/UNC/server/share/x",
+      "//server/share/a/../x",
+    }) do
+      assert.are.equal("server", foreign.host(path), path)
+    end
+    assert.are.equal("localhost", foreign.host("//localhost/c$/x"))
+    assert.are.equal("wsl.localhost", foreign.host("//wsl.localhost/Distro/x"))
+  end)
+
+  it("leaves a local path local", function()
+    for _, path in ipairs({
+      "/home/me/x",
+      "/home//me/x",
+      "C:/x",
+      "C:\\x",
+      "x.lua",
+      "src//x.lua",
+      "",
+      "\\\\?\\C:\\x",
+      "//?/C:/x",
+      "//./C:/x",
+      "\\\\?\\Volume{0a1b}\\x",
+      "file:///home/me/x",
+      "file:///C:/x",
+      "file://C:/x",
+      "file:///home//me/x",
+      "jdt://contents/x.class",
+      "https://server/x",
+    }) do
+      assert.is_nil(foreign.host(path), path)
+    end
+  end)
+
+  it("has no name for a path that can lead to any computer", function()
+    for _, path in ipairs({
+      "//?/GLOBALROOT/Device/x",
+      "//./pipe/x",
+      "//./C:/../UNC/server/x",
+      "//?/UNC/near/../server/share/x",
+      "//near/../server/share/x",
+      "//near/share/../../server/x",
+    }) do
+      assert.are.equal("", foreign.host(path), path)
+    end
+  end)
+end)
+
+describe("a file on another computer that a server names", function()
+  local done, undo, clients
+  before_each(function()
+    done, undo = tracker.track(), {}
+    clients = {}
+    swap(vim.lsp, "get_clients", function()
+      return clients
+    end, undo)
+  end)
+  after_each(function()
+    pcall(function()
+      require("lsp.core.peek").close_all()
+    end)
+    require("lsp.tools.lsp_signature.state").close()
+    for i = #undo, 1, -1 do
+      undo[i]()
+    end
+    done()
+  end)
+
+  ---@param buf? integer
+  ---@return string
+  local function text(buf)
+    return table.concat(vim.api.nvim_buf_get_lines(buf or 0, 0, -1, false), "\n")
+  end
+
+  local function target(uri)
+    return { uri = uri or URI, lnum = 1, char = 1, encoding = "utf-8" }
+  end
+
+  it("may be read where the project is on that computer", function()
+    assert.are.equal(FAR, foreign.refused(SHARE))
+    for _, client in ipairs({
+      { root_dir = "\\\\LSP-FAR\\share\\project" },
+      { config = { root_dir = "//lsp-far/other" } },
+      { workspace_folders = { { uri = "file://LSP-Far/share", name = "share" } } },
+      { workspace_folders = { { uri = "file:////lsp-far/share", name = "share" } } },
+    }) do
+      clients = { client }
+      assert.is_nil(foreign.refused(SHARE), vim.inspect(client))
+      assert.are.equal("lsp-far.example", foreign.refused("//lsp-far.example/share/x"))
+      assert.are.equal("", foreign.refused("//lsp-far/../other/share/x"))
+    end
+    clients = {}
+    swap(vim.api, "nvim_buf_get_name", function()
+      return "//lsp-far/share/open.lua"
+    end, undo)
+    assert.is_nil(foreign.refused(SHARE))
+  end)
+
+  it("is not opened for a peek, which names the configured keys", function()
+    local peek = require("lsp.core.peek")
+    local config = require("lsp.config")
+    local before = config.get().peek.keys
+    config.get().peek.keys =
+      { close = "q", edit = "gX", vsplit = false, split = "", tabedit = "gT" }
+    local win = vim.api.nvim_get_current_win()
+    local entry
+    local list = looks(function()
+      entry = peek.open(target())
+    end)
+    assert.are.same({}, list)
+    assert.is_truthy(entry)
+    local shown = text(entry.buf)
+    assert.is_truthy(shown:find(SHARE, 1, true))
+    assert.is_truthy(shown:find("on another computer (lsp-far)", 1, true))
+    assert.is_truthy(shown:find("gX opens it in the window you came from.", 1, true))
+    assert.is_truthy(shown:find("gT opens it in a new tab.", 1, true))
+    assert.is_nil(shown:find("split", 1, true))
+
+    -- the key is the jump there
+    list = looks(function()
+      vim.api.nvim_feedkeys("gX", "xt", false)
+    end)
+    config.get().peek.keys = before
+    assert.are.same({ "to_bufnr " .. URI }, list)
+    assert.are.equal(win, vim.api.nvim_get_current_win())
+    assert.are.equal("one\ntwo\nthree", text())
+    assert.are.same({ 2, 1 }, vim.api.nvim_win_get_cursor(0))
+    assert.are.same({}, peek.entries())
+  end)
+
+  it("names the jump key in a peek without keys of its own", function()
+    local peek = require("lsp.core.peek")
+    local config = require("lsp.config")
+    local before = config.get().peek.keys
+    config.get().peek.keys = {}
+    vim.keymap.set("n", "gY", "<cmd>lua vim.lsp.buf.type_definition()<cr>", { buffer = 0 })
+    local buf = vim.api.nvim_get_current_buf()
+    local ok, entry = pcall(peek.open, target(), buf, "type_definition")
+    config.get().peek.keys = before
+    assert(ok, entry)
+    assert.is_truthy(text(entry.buf):find("gY goes there.", 1, true))
+  end)
+
+  it("stands in the list of a peek as it is named", function()
+    swap(vim.lsp, "buf_request_all", function(_, _, _, handler)
+      handler({
+        [1] = {
+          result = {
+            { uri = URI, range = { start = { line = 1, character = 0 } } },
+            { uri = URI, range = { start = { line = 2, character = 0 } } },
+          },
+        },
+      })
+    end, undo)
+    clients = { {} }
+    local items = {}
+    swap(vim.ui, "select", function(list, opts)
+      for _, item in ipairs(list) do
+        items[#items + 1] = opts.format_item(item)
+      end
+    end, undo)
+    local list = looks(function()
+      require("lsp.core.peek").peek("definition")
+    end)
+    assert.are.same({}, list)
+    assert.are.same({
+      SHARE .. ":2 (on another computer)",
+      SHARE .. ":3 (on another computer)",
+    }, items)
+  end)
+
+  --- The popup of the signature fallback for one answer.
+  ---@param uri string
+  ---@return string text, string[] looks
+  local function popup(uri)
+    local client = {
+      request = function(_, _, _, handler)
+        handler(nil, { { uri = uri, range = { start = { line = 0, character = 0 } } } })
+        return true, 1
+      end,
+    }
+    local shown
+    local list = looks(function()
+      require("lsp.tools.lsp_signature.fallback_providers").try_providers({ client }, {}, {
+        providers = { "textDocument/typeDefinition" },
+        callback = function(buf)
+          shown = text(buf)
+        end,
+      })
+      vim.wait(2000, function()
+        return shown ~= nil
+      end, 5)
+    end)
+    return shown, list
+  end
+
+  it("is not read for a signature popup, which names the jump key", function()
+    vim.keymap.set("n", "gZ", "<cmd>lua vim.lsp.buf.type_definition()<cr>", { buffer = 0 })
+    local shown, list = popup(URI)
+    assert.are.same({}, list)
+    assert.is_truthy(shown:find("on another computer (lsp-far), not read", 1, true))
+    assert.is_truthy(shown:find("gZ in the code goes there.", 1, true))
+  end)
+
+  it("is read there when the project is on that computer", function()
+    clients = { { root_dir = "//lsp-far/share" } }
+    local _, list = popup(URI)
+    assert.are.same({ "open " .. SHARE }, list)
+    list = looks(function()
+      require("lsp.core.peek").open(target())
+    end)
+    assert.are.equal("to_bufnr " .. URI, list[1])
+  end)
+
+  it("is not read for :TypeDefPeek, whose key opens it", function()
+    local cmds = require("lsp.tools.ts_type_lookup.cmds")
+    clients = {
+      {
+        supports_method = function()
+          return true
+        end,
+        request = function(_, _, _, handler)
+          handler(nil, {
+            {
+              name = "T",
+              location = { uri = URI, range = { start = { line = 4, character = 0 } } },
+            },
+          })
+          return true, 1
+        end,
+      },
+    }
+    local opened
+    swap(cmds, "_open_loc_in_split", function(fname, line)
+      opened = { fname, line }
+    end, undo)
+    local list = looks(function()
+      cmds.peek_type_definition_for("T")
+    end)
+    assert.are.same({}, list)
+    assert.is_truthy(text():find("on another computer (lsp-far)", 1, true))
+    assert.is_truthy(text():find("o opens it in a split.", 1, true))
+    vim.api.nvim_feedkeys("o", "xt", false)
+    assert.are.same({ SHARE, 5 }, opened)
+  end)
+
+  it("is left alone by the preview of the fzf-lua pickers", function()
+    local class = {}
+    class.__index = class
+    function class.extend()
+      return setmetatable({}, class)
+    end
+    function class.get_tmp_buffer()
+      return vim.api.nvim_create_buf(false, true)
+    end
+    local real = {}
+    function class.populate_preview_buf(_, line)
+      real[#real + 1] = line
+    end
+    for name, mod in pairs({
+      ["fzf-lua.config"] = {
+        globals = {
+          previewers = {
+            builtin = {
+              syntax = true,
+              _ctor = function()
+                return class
+              end,
+            },
+          },
+          lsp = {
+            symbols = {
+              previewer = function()
+                return "builtin"
+              end,
+            },
+          },
+        },
+      },
+      ["fzf-lua.utils"] = {
+        nbsp = "\194\160",
+        strip_ansi_coloring = function(line)
+          return (line:gsub("\27%[[%d;]*m", ""))
+        end,
+      },
+    }) do
+      swap(package.loaded, name, mod, undo)
+    end
+    local asked
+    local function ask(opts)
+      asked = opts
+    end
+    swap(package.loaded, "fzf-lua", {
+      lsp_workspace_symbols = ask,
+      lsp_incoming_calls = ask,
+      lsp_outgoing_calls = ask,
+      lsp_type_super = ask,
+      lsp_type_sub = ask,
+    }, undo)
+    clients = { {
+      supports_method = function()
+        return true
+      end,
+    } }
+    swap(vim.lsp, "buf_request_sync", function()
+      return { { result = { {} } } }
+    end, undo)
+    local actions = require("lsp.bindings.actions")
+    for _, name in ipairs({ "incoming_calls", "outgoing_calls", "type_super", "type_sub" }) do
+      asked = nil
+      actions[name]()
+      assert.is_truthy(asked and asked.previewer, name)
+    end
+    clients = {}
+    assert.is_true(require("lsp.tools.ts_type_lookup.symbol_picker").pick("T"))
+    assert.are.equal("T", asked.lsp_query)
+    assert.is_true(asked.previewer.syntax)
+
+    local previewer = asked.previewer._ctor()
+    local shown
+    previewer.opts = { actions = { enter = function() end } }
+    previewer.win = {
+      validate_preview = function()
+        return true
+      end,
+      update_preview_title = function() end,
+    }
+    previewer.set_preview_buf = function(_, buf)
+      shown = text(buf)
+    end
+    local line = "i\194\160" .. SHARE .. ":\27[0;32m3\27[0m:1: [Class] T"
+    assert.are.same(
+      {},
+      looks(function()
+        previewer:populate_preview_buf(line)
+      end)
+    )
+    assert.are.same({}, real)
+    assert.is_truthy(shown:find("on another computer (lsp-far)", 1, true))
+    assert.is_truthy(shown:find("enter goes there.", 1, true))
+    previewer:populate_preview_buf("i\194\160/home/me/x.lua:3:1: [Class] //T:1:")
+    assert.are.equal(1, #real)
+  end)
+
+  it("is one with the answers of Neovim 0.13 too", function()
+    on_013(function()
+      local uri = "file://" .. FAR .. "/share/x.lua"
+      assert.are.equal("//" .. FAR .. "/share/x.lua", require("lsp.core.uri").to_fname(uri))
+      local _, list = popup(uri)
+      assert.are.same({}, list)
+      local entry
+      list = looks(function()
+        entry = require("lsp.core.peek").open(target(uri))
+      end)
+      assert.are.same({}, list)
+      assert.is_truthy(text(entry.buf):find("on another computer (lsp-far)", 1, true))
+    end)
+  end)
+end)

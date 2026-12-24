@@ -201,23 +201,29 @@ function M.peek_type_definition_for(symbol)
     if not fname then
       return
     end
-    local ok, content = pcall(fn.readfile, fname)
-    if not ok or not content then
-      notify.warn("Could not read " .. fname)
-      return
-    end
-    local start_line = math.max(1, srow - 2)
-    local end_line = math.min(#content, erow + 2)
+    local foreign = require("lsp.core.foreign")
+    local host = foreign.refused(fname, bufnr)
     local lines = {}
-    for i = start_line, end_line do
-      table.insert(lines, content[i])
+    if host then
+      lines = foreign.notice(fname, host, "o opens it in a split.")
+    else
+      local ok, content = pcall(fn.readfile, fname)
+      if not ok or not content then
+        notify.warn("Could not read " .. fname)
+        return
+      end
+      local start_line = math.max(1, srow - 2)
+      local end_line = math.min(#content, erow + 2)
+      for i = start_line, end_line do
+        table.insert(lines, content[i])
+      end
     end
     local width = math.min(120, math.max(60, math.floor(vim.o.columns * 0.6)))
     local height = math.min(20, #lines)
     local surf = viewer.open({
       lines = lines,
       title = ("[peek] %s:%d — 'o' open in split, 'q' close"):format(
-        fn.fnamemodify(fname, ":."),
+        host and foreign.text(fname) or fn.fnamemodify(fname, ":."),
         srow
       ),
       width = width,
