@@ -98,18 +98,47 @@ function M.to_loc(opts)
   call_setloclist(locopts)
 end
 
+--- Jump and show the message in a window at the cursor.
+---
+--- `float = true` of `vim.diagnostic.jump` is deprecated since 0.12, and Neovim 0.13 warns about it. Its successor
+--- `on_jump` is unknown to 0.11, which ignores it without a word: no window, and nothing on the function tells the two
+--- apart. So the window is opened here, after the jump, the same way in every version. `on_jump` is passed all the same,
+--- empty: it keeps the one from the user's `vim.diagnostic.config({ jump = ... })` from running next to it, as `float`
+--- did.
+---@param count integer # negative: backwards
+---@param severity integer|nil
+---@return nil
+local function jump(count, severity)
+  local target =
+    vim.diagnostic.jump({ count = count, severity = severity, on_jump = function() end })
+  if not target then
+    return
+  end
+  local win = vim.api.nvim_get_current_win()
+  -- scheduled, as Neovim does it: the CursorMoved of the jump would close the window again
+  vim.schedule(function()
+    if vim.api.nvim_win_is_valid(win) then
+      vim.diagnostic.open_float({
+        bufnr = vim.api.nvim_win_get_buf(win),
+        scope = "cursor",
+        focus = false,
+      })
+    end
+  end)
+end
+
 --- Jump to next diagnostic in current buffer.
 ---@param severity integer|nil
 ---@return nil
 function M.next_loc(severity, count)
-  vim.diagnostic.jump({ count = count or 1, severity = severity, float = true })
+  jump(count or 1, severity)
 end
 
 --- Jump to previous diagnostic in current buffer.
 ---@param severity integer|nil
 ---@return nil
 function M.prev_loc(severity, count)
-  vim.diagnostic.jump({ count = -(count or 1), severity = severity, float = true })
+  jump(-(count or 1), severity)
 end
 
 return M

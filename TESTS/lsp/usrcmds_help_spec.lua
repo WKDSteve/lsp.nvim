@@ -127,12 +127,13 @@ describe("the text of :Lsp diag next|prev loc", function()
     package.loaded["lsp.config"] = nil
     require("lsp.config").setup({ diagnostics = { ui = "native" } })
 
-    -- The float `jump` opens is scheduled and outlives the case; the jump itself is the point.
+    -- The window after the jump is scheduled and would outlive the case; the jump itself is the point. It is
+    -- opened for the diagnostic `jump` returns, so the double returns none.
     orig_jump = vim.diagnostic.jump
     -- Test double, restored in after_each.
     ---@diagnostic disable-next-line: duplicate-set-field
     vim.diagnostic.jump = function(opts)
-      return orig_jump(vim.tbl_extend("force", opts, { float = false }))
+      orig_jump(opts)
     end
 
     buf = vim.api.nvim_create_buf(true, false)
