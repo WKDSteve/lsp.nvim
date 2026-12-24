@@ -640,8 +640,15 @@ describe("lsp.core.supervisor", function()
           answer_shutdown, exit_code = true, 1
           client:stop()
         end,
-        ["vim.lsp.enable(name, false), server ignores shutdown"] = function()
+        ["vim.lsp.enable(name, false), server ignores shutdown"] = function(client)
           vim.lsp.enable(NAME, false)
+          -- Neovim 0.11 has no `exit_timeout` in the config and leaves such a server running; the forced stop that
+          -- 0.12 makes after it is made here.
+          if vim.fn.has("nvim-0.12") == 0 then
+            vim.defer_fn(function()
+              client:stop(true)
+            end, 20)
+          end
         end,
       }
       for label, stop in pairs(cases) do
