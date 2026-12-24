@@ -48,7 +48,11 @@ function M.attach(ctx)
       end
     end
     if check.has_eslint(root) then
-      eslint_fix.eslint_fix(bufnr, format)
+      eslint_fix.eslint_fix(bufnr, function(code)
+        if eslint_fix.may_chain(bufnr, code) then
+          format()
+        end
+      end)
     else
       format()
     end

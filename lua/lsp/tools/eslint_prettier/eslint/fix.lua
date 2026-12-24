@@ -37,6 +37,24 @@ local function run_cmd_collect(argv, opts)
   end)
 end
 
+--- May the next tool run on `bufnr`, now that eslint has exited with `code`?
+---
+--- eslint takes seconds, and the buffer lives on meanwhile. Deleted, there is
+--- nothing to name. Edited, prettier would write it out first (it saves a
+--- modified buffer): over what eslint has just fixed on disk, half-typed text
+--- included. The next save runs both again. `code` -1 is "eslint never ran",
+--- which leaves nothing on disk to lose.
+---@internal
+---@param bufnr integer
+---@param code integer
+---@return boolean
+function M.may_chain(bufnr, code)
+  if not api.nvim_buf_is_valid(bufnr) then
+    return false
+  end
+  return code == -1 or not api.nvim_get_option_value("modified", { buf = bufnr })
+end
+
 --- Run `eslint_d --fix` over the buffer's file.
 ---
 --- `on_done` exists because prettier has to wait for this: both tools rewrite

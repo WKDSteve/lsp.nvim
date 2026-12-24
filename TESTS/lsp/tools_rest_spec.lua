@@ -219,6 +219,37 @@ describe("lsp.tools.eslint_prettier", function()
     assert.are.same({}, spawned)
   end)
 
+  -- eslint takes seconds and the user goes on typing. prettier writes a
+  -- modified buffer before it starts: over eslint's fix on disk, with the
+  -- half-typed line in it.
+  it("prettier does not follow eslint into a buffer edited or deleted meanwhile", function()
+    local usercmds = reload_with_stubbed_spawn()
+    usercmds.attach({})
+    vim.bo[buf].filetype = "typescript"
+    require("lsp.tools.eslint_prettier.autocmds").attach({
+      _enabled = true,
+      filetypes = { "typescript" },
+    })
+
+    for _, start in ipairs({ "LintAndFormat", "silent write" }) do
+      spawned, pending = {}, {}
+      vim.cmd(start)
+      assert.are.same({ "ESLINT" }, spawned, start)
+      vim.fn.writefile({ "ESLINT WROTE THIS" }, dir .. "/a.ts")
+      vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "const half =" })
+      pending[1]({ code = 2, stdout = "", stderr = "" })
+      assert.are.same({ "ESLINT WROTE THIS" }, vim.fn.readfile(dir .. "/a.ts"), start)
+      assert.are.same({ "ESLINT" }, spawned, start)
+      vim.cmd("silent edit!")
+    end
+
+    spawned, pending = {}, {}
+    vim.cmd("LintAndFormat")
+    vim.api.nvim_buf_delete(buf, { force = true })
+    pending[1]({ code = 2, stdout = "", stderr = "" })
+    assert.are.same({ "ESLINT" }, spawned)
+  end)
+
   -- `setup({ binaries = ... })` called `set_bins` on the fix/format modules.
   -- Neither has such a field, so the documented way to point the tool at a
   -- binary of your own raised "attempt to call field 'set_bins' (a nil value)"
