@@ -68,7 +68,7 @@ local function entry_from_shim(bin_dir, name)
     -- (nvm-windows, fnm, a zip install) that file exists, but it is the runtime, not the entry.
     if rel and rel ~= "" and not rel:lower():match("%.exe$") then
       rel = rel:gsub("\\", "/"):gsub("^/+", "")
-      local abs = vim.fs.normalize(bin_dir .. "/" .. rel)
+      local abs = vim.fs.normalize(bin_dir .. "/" .. rel, { expand_env = false })
       if (vim.uv or vim.loop).fs_stat(abs) then
         return abs
       end
@@ -106,12 +106,13 @@ function M.cmd(mason_pkg, bin_name)
     -- cloned repository would run on opening a file there. Only a shim outside the cwd counts.
     local global = vim.fn.exepath(bin_name .. ".cmd")
     if global ~= "" then
-      local dir = vim.fs.dirname(vim.fs.normalize(global))
+      local dir = vim.fs.dirname(vim.fs.normalize(global, { expand_env = false }))
       -- Compared resolved: a symlinked or junctioned directory (macOS's /var -> /private/var)
       -- must not slip past the check.
       local realpath = (vim.uv or vim.loop).fs_realpath
-      local real_dir = vim.fs.normalize(realpath(dir) or dir)
-      local real_cwd = vim.fs.normalize(realpath(vim.fn.getcwd()) or vim.fn.getcwd())
+      local real_dir = vim.fs.normalize(realpath(dir) or dir, { expand_env = false })
+      local real_cwd =
+        vim.fs.normalize(realpath(vim.fn.getcwd()) or vim.fn.getcwd(), { expand_env = false })
       if real_dir:lower() ~= real_cwd:lower() then
         entry = entry_from_shim(dir, bin_name)
       end
