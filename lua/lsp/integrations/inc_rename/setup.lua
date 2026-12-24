@@ -4,6 +4,8 @@
 --- Press <leader>rn to start a workspace-aware rename pre-filled with <cword>.
 --- On <CR>, the LSP applies a WorkspaceEdit; a post_hook then writes all touched buffers.
 
+local notify = require("lib.nvim.notify").create("[lsp.integrations.inc_rename]")
+
 -- ============================================================================
 -- Types
 -- ============================================================================
@@ -111,10 +113,20 @@ local function write_uri_buffers(uris)
         and vim.bo[bufnr].buftype == ""
         and vim.bo[bufnr].modified
       then
-        vim.api.nvim_buf_call(bufnr, function()
+        -- One file that cannot be written (read-only, changed on disk) must not
+        -- keep the ones after it from being saved.
+        local ok, err = pcall(vim.api.nvim_buf_call, bufnr, function()
           -- keepalt: do not clobber alternate file; silent keeps cmdline clean
           vim.cmd("silent keepalt write")
         end)
+        if not ok then
+          notify.warn(
+            ("renamed but not saved: %s (%s)"):format(
+              vim.fn.fnamemodify(vim.api.nvim_buf_get_name(bufnr), ":~:."),
+              tostring(err):match("E%d+:.*") or tostring(err)
+            )
+          )
+        end
       end
     end
   end
