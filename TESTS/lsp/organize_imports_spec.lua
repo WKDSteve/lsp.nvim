@@ -243,6 +243,51 @@ describe("lsp.core.util.organize_imports_sync", function()
     assert.are.equal("workspace/executeCommand", executed[1].method)
   end)
 
+  --- A client that answers the organize-imports request with `actions`.
+  ---@param actions table[]
+  ---@param over? table
+  ---@return table client, table[] sent every asynchronous request it was given
+  local function answering(actions, over)
+    local sent = {}
+    local client = vim.tbl_extend("force", {
+      id = 1,
+      name = "ls1",
+      offset_encoding = "utf-16",
+      server_capabilities = {
+        codeActionProvider = { codeActionKinds = { "source.organizeImports" } },
+      },
+      supports_method = function(_self, method)
+        return method ~= "codeAction/resolve"
+      end,
+      request_sync = function()
+        return { result = actions }
+      end,
+      request = function(_self, method, params)
+        sent[#sent + 1] = { method = method, params = params }
+        return true, 1
+      end,
+    }, over or {})
+    vim.lsp.get_clients = function()
+      return { client }
+    end
+    return client, sent
+  end
+
+  -- `(Command | CodeAction)[]` is what the protocol allows. In a bare Command
+  -- `command` is a string, and that string was sent as the whole params object.
+  it("runs a bare Command with its arguments", function()
+    local _, sent = answering({
+      { title = "Organize", command = "_ls1.organize", arguments = { "file:///a.ts" } },
+    })
+    assert.is_true(require("lsp.core.util").organize_imports_sync(0, "source.organizeImports", 100))
+    assert.are.same({
+      {
+        method = "workspace/executeCommand",
+        params = { title = "Organize", command = "_ls1.organize", arguments = { "file:///a.ts" } },
+      },
+    }, sent)
+  end)
+
   it("returns false without requesting when no client is attached", function()
     vim.lsp.get_clients = function()
       return {}
