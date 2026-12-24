@@ -292,6 +292,47 @@ describe("lsp.usercmds", function()
       end
     end)
 
+    -- `vim.lsp.enable` attaches on FileType, which an open buffer does not see
+    -- again. The other files of the project lost hover, completion and
+    -- diagnostics, and nothing said so.
+    it("brings the server back onto the other buffers it was on", function()
+      local name = "spec_many"
+      vim.lsp.config(name, { cmd = stub_server(), root_dir = vim.uv.cwd() })
+      local restart = require("lsp.usercmds.restart")
+      local recovery = require("lsp.usercmds.recovery")
+      for what, run in pairs({
+        named = function()
+          restart.execute({ args = name })
+        end,
+        all = function()
+          restart.execute({ args = "" })
+        end,
+        force = function(bufnr)
+          recovery.force_restart(name, bufnr)
+        end,
+      }) do
+        local bufnr = current_buffer()
+        local other = vim.api.nvim_create_buf(true, false)
+        local old = attach(name, bufnr)
+        vim.lsp.buf_attach_client(other, old)
+
+        run(bufnr)
+        vim.wait(3000, function()
+          local c = vim.lsp.get_clients({ bufnr = other, name = name })[1]
+          return c ~= nil and c.id ~= old
+        end, 10)
+
+        local here = vim.lsp.get_clients({ bufnr = bufnr, name = name })
+        local there = vim.lsp.get_clients({ bufnr = other, name = name })
+        assert.are.equal(1, #here, what)
+        assert.are.equal(1, #there, what .. ": the other buffer has no server")
+        assert.are.equal(here[1].id, there[1].id, what)
+        assert.are_not.equal(old, there[1].id, what)
+        here[1]:stop(true)
+        gone(bufnr, name)
+      end
+    end)
+
     it("counts servers, not clients, when restarting everything", function()
       local bufnr = current_buffer("css")
       attach("spec_css_a", bufnr)
