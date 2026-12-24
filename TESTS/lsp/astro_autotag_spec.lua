@@ -85,6 +85,29 @@ describe("lsp.servers.webdev.astro.autotag", function()
     assert.are.equal("function", type(autotag().setup_manual_autoclose))
   end)
 
+  it("the fallback closes an opening tag, not a self-closing one or an arrow", function()
+    local bufnr = vim.api.nvim_create_buf(true, false)
+    local before = vim.api.nvim_get_current_buf()
+    vim.api.nvim_set_current_buf(bufnr)
+    autotag().setup_manual_autoclose(bufnr)
+    local press
+    for _, m in ipairs(vim.api.nvim_buf_get_keymap(bufnr, "i")) do
+      if m.lhs == ">" then
+        press = m.callback
+      end
+    end
+    local got = {}
+    for _, text in ipairs({ "<div", '<Foo a="b" /', "<Foo on={() =" }) do
+      vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { text .. " " })
+      vim.api.nvim_win_set_cursor(0, { 1, #text })
+      press()
+      got[#got + 1] = vim.trim(vim.api.nvim_get_current_line())
+    end
+    vim.api.nvim_set_current_buf(before)
+    vim.api.nvim_buf_delete(bufnr, { force = true })
+    assert.are.same({ "<div></div>", '<Foo a="b" />', "<Foo on={() =>" }, got)
+  end)
+
   it("no longer exposes the old setup() name", function()
     assert.is_nil(autotag().setup)
   end)

@@ -88,7 +88,9 @@ function M.setup_manual_autoclose(bufnr)
     -- Check if we're closing a tag
     local tag_match = before_cursor:match("<([%w%-]+)[^>]*$")
 
-    if tag_match then
+    -- Not every `>` ends an opening tag: `<Foo a="b" />` closes itself, and in
+    -- `<Foo on={() =>` it is an arrow.
+    if tag_match and not before_cursor:match("[/=]$") then
       -- Self-closing tags
       local self_closing = {
         img = true,
