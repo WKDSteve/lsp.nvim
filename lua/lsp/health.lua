@@ -688,9 +688,31 @@ local function check_soft_dependencies()
       found = "Astro buffers get tag auto-closing from the plugin",
       missing = "Astro buffers fall back to lsp.nvim's built-in manual auto-close",
     },
+    {
+      mod = "docmap",
+      name = "docmap.nvim",
+      repo = "docmap.nvim",
+      found = "it can answer the call hierarchy of Lua buffers",
+      missing = "no call hierarchy for Lua buffers",
+    },
+    {
+      mod = "gopath",
+      name = "gopath.nvim",
+      repo = "gopath.nvim",
+      found = "it resolves env links in Markdown the way gP does",
+      missing = "env links in Markdown use the simpler built-in resolver, without the path rules of gopath.nvim",
+    },
   }
+  local req_ok, req = pcall(require, "lib.nvim.require")
   for _, dep in ipairs(deps) do
-    if has(dep.mod) then
+    -- `repo`: asked without loading the plugin, which may be lazy on a command or key
+    local present
+    if dep.repo and req_ok and req.installed then
+      present = req.installed(dep.mod, { repo = dep.repo })
+    else
+      present = has(dep.mod)
+    end
+    if present then
       health.ok(("%s found: %s"):format(dep.name, dep.found))
     else
       health.info(("%s not installed: %s"):format(dep.name, dep.missing))
