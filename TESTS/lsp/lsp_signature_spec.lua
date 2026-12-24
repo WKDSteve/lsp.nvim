@@ -281,6 +281,39 @@ describe("lsp.tools.lsp_signature", function()
     assert.are.same({ 4, want - 1, (label:find("...rest", 1, true)) - 1 }, cols)
   end)
 
+  -- A slow server answers after a buffer switch. The popup opens at the
+  -- cursor: over a file it says nothing about, focused in normal mode.
+  it("drops an answer for a buffer the user has left", function()
+    for what, client in pairs({
+      signature = { provider = {}, result = result_level_active() },
+      hover = { result = { contents = { kind = "markdown", value = "foo(a, b)" } } },
+    }) do
+      local bufnr = source_buffer("local x = foo(1, 2)")
+      local answer
+      vim.lsp.get_clients = function()
+        return {
+          {
+            id = 1,
+            name = "slow",
+            offset_encoding = "utf-16",
+            server_capabilities = { signatureHelpProvider = client.provider },
+            request = function(_self, _method, _params, handler)
+              answer = answer or handler
+              return true, 1
+            end,
+          },
+        }
+      end
+      require("lsp.tools.lsp_signature.show_hover").clear_cache()
+      request_and_show()(bufnr)
+      assert.is_function(answer, what)
+      source_buffer("another file")
+      answer(nil, client.result)
+      vim.wait(400) -- past the 300 ms after which the fallback would ask, too
+      assert.are.equal(0, #floats(), what)
+    end
+  end)
+
   -- The column in a position parameter is counted in the encoding the client
   -- negotiated, and "utf-8" was hardcoded. Measured on the line below with the
   -- cursor inside the call: character 26 sent, character 23 meant -- three
