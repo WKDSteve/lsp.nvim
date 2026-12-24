@@ -53,6 +53,13 @@ function M.prettier_format(bufnr)
     return
   end
 
+  -- Never through cmd.exe with a name it would read (`lsp.core.safe_cmd`).
+  local args, refused = require("lsp.core.safe_cmd").argv(bin, { "--write", filename })
+  if not args then
+    notify.error("prettier not started: " .. refused)
+    return
+  end
+
   if api.nvim_get_option_value("modified", { buf = bufnr }) then
     api.nvim_buf_call(bufnr, function()
       vim.cmd("write!")
@@ -69,7 +76,6 @@ function M.prettier_format(bufnr)
     root = vim.fn.getcwd()
   end
 
-  local args = { bin, "--write", filename }
   run_cmd_collect(args, {
     cwd = root,
     on_exit = function(code, _, err)
