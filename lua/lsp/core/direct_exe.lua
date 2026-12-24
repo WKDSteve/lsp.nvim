@@ -84,7 +84,7 @@ function M.resolve(name, candidates)
   end
   for _, path in ipairs(candidates) do
     if is_file(path) then
-      return vim.fs.normalize(path)
+      return vim.fs.normalize(path, { expand_env = false })
     end
   end
   return name
