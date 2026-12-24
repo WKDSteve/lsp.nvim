@@ -70,6 +70,29 @@ function M.show_help(bufnr, symbol)
   end
 end
 
+--- The buffer of a file that lua_ls reports on. For a file on another computer it is only looked for among the loaded
+--- ones, by name: making a buffer looks at the file, and one that is not loaded is left out anyway.
+---@param uri string
+---@param client vim.lsp.Client
+---@return integer|nil
+local function buffer_of(uri, client)
+  local file_uri = require("lsp.core.uri")
+  local ok, path = pcall(file_uri.to_fname, uri)
+  if ok and require("lsp.core.foreign").refused(path, (next(client.attached_buffers or {}))) then
+    local function key(name)
+      return (name:gsub("\\", "/"):gsub("^/+", "//"):lower())
+    end
+    for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+      local name = vim.api.nvim_buf_get_name(bufnr)
+      if vim.api.nvim_buf_is_loaded(bufnr) and key(name) == key(path) then
+        return bufnr
+      end
+    end
+    return nil
+  end
+  return file_uri.to_bufnr(uri)
+end
+
 -- Internal: handle diagnostics for lua_ls only
 ---@param _err any
 ---@param result table
@@ -85,7 +108,7 @@ local function on_publish(_err, result, ctx, _config)
     return -- only process lua_ls
   end
 
-  local bufnr = result and result.uri and require("lsp.core.uri").to_bufnr(result.uri) or nil
+  local bufnr = result and result.uri and buffer_of(result.uri, client) or nil
   if not bufnr or not vim.api.nvim_buf_is_loaded(bufnr) then
     return
   end
