@@ -250,6 +250,27 @@ describe("lsp.tools.eslint_prettier", function()
     assert.are.same({ "ESLINT" }, spawned)
   end)
 
+  -- eslint exits 1 when a problem is left that `--fix` cannot solve, and has
+  -- written its other fixes by then. The buffer kept the old text, and the next
+  -- `:w` ran into "the file has changed since reading it".
+  it("shows what eslint fixed when it exits 1 over the rest", function()
+    reload_with_stubbed_spawn()
+    local notify, autoread = vim.notify, vim.o.autoread
+    vim.notify = function() end
+    vim.o.autoread = true
+    require("lsp.tools.eslint_prettier.eslint.fix").eslint_fix(buf)
+    vim.fn.writefile({ "const a = 1; // fixed by eslint" }, dir .. "/a.ts")
+    pending[1]({ code = 1, stdout = "1 problem", stderr = "" })
+    vim.wait(200, function()
+      return false
+    end, 50)
+    vim.notify, vim.o.autoread = notify, autoread
+    assert.are.same(
+      { "const a = 1; // fixed by eslint" },
+      vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+    )
+  end)
+
   -- `setup({ binaries = ... })` called `set_bins` on the fix/format modules.
   -- Neither has such a field, so the documented way to point the tool at a
   -- binary of your own raised "attempt to call field 'set_bins' (a nil value)"
