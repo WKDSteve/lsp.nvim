@@ -7,7 +7,8 @@
 local tracker = dofile(vim.fn.getcwd() .. "/TESTS/support/scratch.lua")
 
 local NAME, ROOT = "LSP_NVIM_OPEN_SPEC", "LSP_NVIM_OPEN_SPEC_ROOT"
-local MARK = "let g:lsp_open_spec = 1"
+-- no `g:`: Windows takes no colon in a name
+local MARK = "let lsp_open_spec = 1"
 local names = { "a b", "$" .. NAME, "+" .. MARK, "50%", "a#b", "a'b" }
 if vim.fn.has("win32") == 0 then
   -- the last one: `:edit` reads "`=" in its argument as the start of an expression, escaped or not
