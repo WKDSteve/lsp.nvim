@@ -1112,5 +1112,223 @@ What is left is `integrations` as a configurable option: the adapters exist and
 are wired, but nothing reads a user-supplied `integrations` table, so there is
 deliberately no default for one. See the end of |lsp.nvim-config|.
 
+==============================================================================
+COMMAND TAGS                                                *lsp-command-tags*
+
+                                                                    *:DiagLoc*
+:DiagLoc
+    Diagnostics of the current buffer into the location list [severity].
+
+                                                                *:DiagNextLoc*
+:DiagNextLoc
+    Jump to the next diagnostic in the current buffer [severity].
+
+                                                                *:DiagPrevLoc*
+:DiagPrevLoc
+    Jump to the previous diagnostic in the current buffer [severity].
+
+                                                                     *:DiagQF*
+:DiagQF
+    Workspace diagnostics into the quickfix list [severity].
+
+                                                                 *:DiagNextQF*
+:DiagNextQF
+    Jump to the next quickfix entry.
+
+                                                                 *:DiagPrevQF*
+:DiagPrevQF
+    Jump to the previous quickfix entry.
+
+                                                                   *:MdFormat*
+:MdFormat
+    Format Markdown (mdformat preferred).
+
+                                                           *:MdFormatPrettier*
+:MdFormatPrettier
+    Format via Prettier.
+
+                                                                  *:MdSetRoot*
+:MdSetRoot
+    Set the project root for Markdown word scanning (empty: cwd).
+
+                                                             *:MdRebuildWords*
+:MdRebuildWords
+    Force a full rebuild of the project-wide word cache.
+
+                                                                *:MdWordStats*
+:MdWordStats
+    Show root, size and state of the word cache.
+
+                                                              *:AstroDevStart*
+:AstroDevStart
+    Start the Astro dev server.
+
+                                                               *:AstroDevStop*
+:AstroDevStop
+    Stop the Astro dev server.
+
+                                                                 *:AstroBuild*
+:AstroBuild
+    Build the Astro project.
+
+                                                           *:AstroBuildCancel*
+:AstroBuildCancel
+    Cancel the running Astro build.
+
+                                                               *:AstroPreview*
+:AstroPreview
+    Preview the Astro build.
+
+                                                          *:AstroNewComponent*
+:AstroNewComponent
+    Create a new Astro component.
+
+                                                               *:AstroNewPage*
+:AstroNewPage
+    Create a new Astro page.
+
+                                                        *:AstroListComponents*
+:AstroListComponents
+    List all Astro components.
+
+                                                             *:AstroFindUsage*
+:AstroFindUsage
+    Find usages of a component.
+
+                                                        *:AstroCheckStructure*
+:AstroCheckStructure
+    Check the Astro project structure.
+
+                                                         *:LuaLsReloadLibrary*
+:LuaLsReloadLibrary
+    Reload the lua_ls workspace library.
+
+                                                        *:LuaLsInspectLibrary*
+:LuaLsInspectLibrary
+    Show the current lua_ls library configuration.
+
+                                                            *:LuaLsSetProfile*
+:LuaLsSetProfile
+    Set the library profile (minimal, normal, full).
+
+                                                                  *:EslintFix*
+:EslintFix
+    Run eslint_d --fix on the current file.
+
+                                                             *:PrettierFormat*
+:PrettierFormat
+    Run prettier --write on the current file.
+
+                                                              *:LintAndFormat*
+:LintAndFormat
+    Run eslint_d --fix, then prettier --write.
+
+                                                     *:ToggleLintFormatOnSave*
+:ToggleLintFormatOnSave
+    Toggle lint and format on save.
+
+                                                                *:TypeDefGoTo*
+:TypeDefGoTo
+    Go to the type definition of a symbol (vsplit).
+
+                                                                *:TypeDefPeek*
+:TypeDefPeek
+    Peek the type definition of a symbol (float).
+
+                                                   *:TypeDefFindInNodeModules*
+:TypeDefFindInNodeModules
+    Search a symbol in node_modules.
+
+                                                     *:TypeDefAttachNoiceKeys*
+:TypeDefAttachNoiceKeys
+    Attach type lookup keymaps to the current Noice buffer.
+
+                                                                *:TypeDefPick*
+:TypeDefPick
+    Workspace symbols for a query (default: word under cursor).
+
+                                                                  *:LspFormat*
+:LspFormat
+    Format the current buffer once.
+
+                                                            *:LspFormatToggle*
+:LspFormatToggle
+    Toggle format on save.
+
+                                                                *:LspFormatOn*
+:LspFormatOn
+    Enable format on save.
+
+                                                               *:LspFormatOff*
+:LspFormatOff
+    Disable format on save.
+
+                                                            *:LspFormatStatus*
+:LspFormatStatus
+    Show whether format on save is enabled.
+
+                                                             *:LspFormatWhich*
+:LspFormatWhich
+    Show the formatter chain of the current buffer.
+
+                                                                     *:LspLog*
+:LspLog
+    Open the LSP log file.
+
+                                                                  *:LspStatus*
+:LspStatus
+    Show the LSP status.
+
+                                                                 *:LspRecover*
+:LspRecover
+    Recover missing LSP servers.
+
+                                                            *:LspForceRestart*
+:LspForceRestart
+    Force restart one server, with cleanup.
+
+                                                               *:LspStartHere*
+:LspStartHere
+    Start LSP servers (auto-detect or by name).
+
+                                                                *:LspStopHere*
+:LspStopHere
+    Stop LSP clients (all or by name).
+
+                                                             *:LspRestartHere*
+:LspRestartHere
+    Restart LSP clients (all or by name).
+
+                                                                    *:LspInfo*
+:LspInfo
+    Show LSP information for the current buffer.
+
+                                                                 *:LspMdHints*
+:LspMdHints
+    Marksman hint diagnostics (default: toggle).
+
+                                                       *:LspMobileDiagnostics*
+:LspMobileDiagnostics
+    Check the mobile development LSP setup.
+
+                                              *:LspWorkspaceDiagnosticsToggle*
+:LspWorkspaceDiagnosticsToggle
+    Toggle workspace diagnostics on LSP attach.
+
+                                                  *:LspWorkspaceDiagnosticsOn*
+:LspWorkspaceDiagnosticsOn
+    Enable workspace diagnostics on LSP attach.
+
+                                                 *:LspWorkspaceDiagnosticsOff*
+:LspWorkspaceDiagnosticsOff
+    Disable workspace diagnostics on LSP attach.
+
+                                              *:LspWorkspaceDiagnosticsStatus*
+:LspWorkspaceDiagnosticsStatus
+    Show whether workspace diagnostics are on.
+
+                                                 *:LspWorkspaceDiagnosticsNow*
+:LspWorkspaceDiagnosticsNow
+    Populate workspace diagnostics now.
 
 vim:tw=78:ts=8:ft=help:norl:
