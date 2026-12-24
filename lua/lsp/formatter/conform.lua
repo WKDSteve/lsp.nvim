@@ -212,8 +212,9 @@ function M.setup()
         command = function()
           return resolve("shellharden")
         end,
-        -- Reads stdin and writes stdout; acts as a safe rewriter/formatter
-        args = { "--transform", "-" },
+        -- Reads stdin and writes stdout; acts as a safe rewriter/formatter.
+        -- Stdin is the empty file name: `-` is "No such option." and exit 3.
+        args = { "--transform", "" },
         stdin = true,
       },
     },
