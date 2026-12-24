@@ -79,13 +79,25 @@ end
 ---@type table<function, boolean>
 local guarded = setmetatable({}, { __mode = "k" })
 
+--- May `path` stand on a line a shell reads (cmd.exe, PowerShell or a Unix shell, whatever 'shell'
+--- is)? Only what none of them reads as more than a part of a name; PowerShell takes the typographic
+--- quotes (U+2018 to U+201F) for quotes too.
+---@param path string
+---@return boolean
+local function plain_for_shell(path)
+  return path:find("^[%w _%.%-:/\\+~\128-\255]*$") ~= nil
+    and path:find("\226\128[\152-\159]") == nil
+end
+
 --- Check what conform is about to start, on Windows (`lsp.core.safe_cmd`): every formatter goes
 --- through `conform.runner.build_cmd`, also conform's own definitions (`stylua`, `jq`, ...).
 ---
 --- Conform resolves a bare command with `exepath()`, which looks into the current folder first, and
 --- a `.cmd` formatter gets the file name (`--stdin-filepath`) read again by `cmd.exe`. So a bare
 --- name is looked up on `$PATH` only, an npm or Mason shim is started as `node <script>`, and what
---- cmd.exe would read starts nothing.
+--- cmd.exe would read starts nothing. A formatter whose `args` are one string (conform's
+--- `shellcheck`, `snakefmt`) runs through 'shell' with the file name in the line, unquoted: only for a
+--- name no shell reads.
 ---@return nil
 local function guard_commands()
   local ok, runner = pcall(require, "conform.runner")
@@ -120,7 +132,29 @@ local function guard_commands()
     if not program then
       return refuse(name, command .. " is not on PATH (the current folder is not searched)")
     end
-    local cmd = build(name, ctx, vim.tbl_extend("force", {}, config, { command = program }))
+    local through_shell = false
+    ---@param args any  # `args` / `range_args` of the formatter
+    ---@return any      # the same, noting when they are one string
+    local function watched(args)
+      if type(args) == "function" then
+        return function(...)
+          local made = args(...)
+          through_shell = through_shell or type(made) == "string"
+          return made
+        end
+      end
+      return args
+    end
+    local used = ctx.range and config.range_args and "range_args" or "args"
+    through_shell = type(config[used]) == "string"
+    local cmd = build(
+      name,
+      ctx,
+      vim.tbl_extend("force", {}, config, { command = program, [used] = watched(config[used]) })
+    )
+    if through_shell and not (plain_for_shell(ctx.filename) and plain_for_shell(program)) then
+      return refuse(name, "it runs through 'shell', which would read the path " .. ctx.filename)
+    end
     local argv, why = safe_cmd.argv(cmd[1], vim.list_slice(cmd, 2))
     if not argv then
       return refuse(name, why or "cmd.exe would read its arguments")

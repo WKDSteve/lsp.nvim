@@ -23,4 +23,7 @@ The formatters conform.nvim runs are held to the same rules, its own definitions
 (`stylua`, `jq`, ...) included: `lsp.formatter.conform.setup()` wraps
 `conform.runner.build_cmd`. A formatter is started only when it is on an
 absolute `PATH` entry or given as a full path (which is how conform names a
-project's `node_modules/.bin`), never from the current folder.
+project's `node_modules/.bin`), never from the current folder. A formatter whose
+`args` are one string (conform's `shellcheck`, `snakefmt`) runs through `'shell'`
+with the file name unquoted in the line: it is started only for a path of
+letters, digits, blanks and `_ . - : / \ + ~`.

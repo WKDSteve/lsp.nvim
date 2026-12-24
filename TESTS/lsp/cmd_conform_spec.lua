@@ -162,6 +162,51 @@ describe("lsp.formatter.conform: what conform starts", function()
     assert_refused((started("tool", "a&b.ts")))
   end)
 
+  -- conform joins string `args` into one line for 'shell' (its shellcheck and snakefmt do that)
+  it("hands no file name a shell would read to a formatter that runs through 'shell'", function()
+    write(bin .. "/tool.exe", { "" })
+    local line = "--check $FILENAME"
+    runner.build_cmd = function(_, ctx, config)
+      local args = ctx.range and config.range_args or config.args
+      if type(args) == "function" then
+        args = args(config, ctx)
+      end
+      if type(args) == "string" then
+        return { "the-shell", "/c", config.command .. " " .. args:gsub("$FILENAME", ctx.filename) }
+      end
+      return { config.command, unpack(args) }
+    end
+    setup()
+    local function build(name, config, range)
+      said = {}
+      config.command = "tool"
+      return runner.build_cmd("tool", { filename = "C:/x/" .. name, range = range }, config)
+    end
+    local function given()
+      return line
+    end
+
+    for _, name in ipairs({
+      "a&b.smk",
+      "a;b.smk",
+      "a$(b).smk",
+      "a`b.smk",
+      "a'b.smk",
+      "a\226\128\152b.smk",
+    }) do
+      assert_refused(build(name, { args = line }))
+      assert_refused(build(name, { args = given }))
+      assert_refused(build(name, { args = {}, range_args = given }, {}))
+    end
+    for _, name in ipairs({ "plain.smk", "my dir/a+b~1.smk", "Gr\195\182\195\159e.smk" }) do
+      assert.are.equal("the-shell", build(name, { args = line })[1], vim.inspect(said))
+      assert.are.equal("the-shell", build(name, { args = given })[1], vim.inspect(said))
+    end
+    -- a list needs no shell: every name
+    local cmd = build("a;b.smk", { args = { "--check" }, range_args = line })
+    assert.are.equal(canon(bin .. "/tool.exe"), canon(cmd[1]))
+  end)
+
   it("starts that batch file for a plain name", function()
     write(bin .. "/tool.cmd", { "@ECHO off", "tool.exe %*" })
     setup()
