@@ -17,3 +17,4 @@ Where the shim cannot be resolved that way (a wrapper of its own, pnpm's
 that `cmd.exe` would read. Otherwise nothing is started and an error names the
 word, for example `prettier not started: cmd.exe would read argument 2 ...`.
 Rename the file or folder, or install the tool so that its shim is npm's own.
+With a lib.nvim that has no `cross.batch_argv` yet, no `.cmd` is started at all.
