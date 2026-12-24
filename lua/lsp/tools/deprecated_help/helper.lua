@@ -65,8 +65,9 @@ end
 -- Fallback: return word under start position if range length is zero.
 ---@param bufnr number
 ---@param range table  LSP range table: { start = { line, character }, ["end"] = { line, character } }
+---@param encoding string|nil Offset encoding of the client that sent the range (default utf-16).
 ---@return string
-function M.get_text_for_range(bufnr, range)
+function M.get_text_for_range(bufnr, range, encoding)
   -- defensive checks
   if not range or not range.start then
     return ""
@@ -79,9 +80,11 @@ function M.get_text_for_range(bufnr, range)
   -- if single-line range
   if s_row == e_row then
     local line = M.get_line(bufnr, s_row)
-    -- protect against out-of-bounds columns
-    s_col = math.max(0, math.min(#line, s_col))
-    e_col = math.max(0, math.min(#line, e_col))
+    -- `character` counts code units of the client's encoding, not bytes; not
+    -- strict, so a column past the end is the end of the line
+    encoding = encoding or "utf-16"
+    s_col = vim.str_byteindex(line, encoding, math.max(0, s_col), false)
+    e_col = vim.str_byteindex(line, encoding, math.max(0, e_col), false)
     local text = line:sub(s_col + 1, e_col) -- Lua strings are 1-indexed
     if text ~= "" then
       return text

@@ -95,7 +95,7 @@ local function on_publish(_err, result, ctx, _config)
   for _, diag in ipairs(result.diagnostics) do
     -- use catch heuristics to ensure only deprecated warnings are processed
     if diagnostic.is_deprecated_warning(diag) then
-      local symbol = catch.extract_symbol(bufnr, diag)
+      local symbol = catch.extract_symbol(bufnr, diag, client.offset_encoding)
       if symbol == "" then
         -- fallback to generic brief symbol from message (first word)
         symbol = (diag.message or ""):match("([%w%._:]+)") or ""
