@@ -24,6 +24,10 @@ local function started(os_name, fn)
       return name == "is_" .. os_name
     end
   end
+  -- On the workstation lib.nvim starts explorer.exe through `uv.spawn`, which is not replaced here:
+  -- the role of the machine must not reach the code under test.
+  local role = vim.env.NVIM_MACHINE_ROLE
+  vim.env.NVIM_MACHINE_ROLE = nil
   local flags =
     { win32 = os_name == "windows", wsl = os_name == "wsl", mac = false, macunix = false }
   vim.fn.has = function(feature)
@@ -46,6 +50,7 @@ local function started(os_name, fn)
   local ok, err = pcall(fn)
   vim.fn.has, vim.fn.executable, vim.fn.jobstart, vim.system =
     real.has, real.executable, real.jobstart, real.system
+  vim.env.NVIM_MACHINE_ROLE = role
   for _, name in ipairs(names) do
     package.loaded["lib.nvim.cross.platform." .. name] = saved[name]
   end
