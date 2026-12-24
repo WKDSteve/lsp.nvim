@@ -1,11 +1,10 @@
 ---@module 'lsp.tools.lsp_signature.open_floating_preview'
 --- The floating window every path in this module shows its lines in.
 ---
---- `orig_line` / `orig_col` used to be advertised here as well. Callers pass
---- them -- `fallback_providers` does -- but nothing has ever read them: the
---- position they carry is already baked into the `title` the same caller
---- builds. Documenting an option that is silently dropped is how the `footer`
---- below came to be dropped for a whole release.
+--- The scratch buffer has no name. It used to be given the path of the file the
+--- lines came from (`orig_fname`), and from then on it *was* that file for
+--- Neovim: `:edit` or a jump to the definition while the popup was open landed
+--- in the one-line `nofile` buffer. The filetype is set by the caller.
 local api = vim.api
 local fn = vim.fn
 local Autocmd = require("lib.nvim.bindings.autocmd")
@@ -16,10 +15,6 @@ local Autocmd = require("lib.nvim.bindings.autocmd")
 ---   - title | footer: string, shown as the border title and centred in the
 ---     window-local statusline. Two names for one value; see below.
 ---   - focus: boolean, whether the window is focusable and entered on open.
----   - orig_fname: string, buffer name for the scratch buffer, so filetype
----     detection has something to work with. Best-effort: the name may
----     already be taken by an earlier preview of the same file, and `E95` is
----     swallowed rather than raised on the hot path.
 ---@param lines string[]
 ---@param opts table|nil
 ---@return integer|nil bufnr, integer|nil winid
@@ -71,15 +66,11 @@ return function(lines, opts)
   if bufnr == 0 then
     return nil
   end
-  -- If orig_fname was provided, set buffer name so filetype detection can trigger
-  if opts.orig_fname and opts.orig_fname ~= "" then
-    pcall(api.nvim_buf_set_name, bufnr, opts.orig_fname)
-  end
 
   api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
   api.nvim_set_option_value("modifiable", false, { buf = bufnr })
   api.nvim_set_option_value("bufhidden", "wipe", { buf = bufnr })
-  -- do not force filetype here; prefer detection via buffer name or upstream mapping
+  -- the caller may set the filetype of the source afterwards
   api.nvim_set_option_value("filetype", "lsp_signature", { buf = bufnr })
 
   -- Enable wrapping & friendly break behaviour so long signature lines wrap inside the float
