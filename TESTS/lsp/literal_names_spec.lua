@@ -140,4 +140,47 @@ describe("a folder called $NAME", function()
     end
     assert.are.same({ literal .. "/proj", literal .. "/repo" }, got)
   end)
+
+  describe("on Windows", function()
+    before_each(function()
+      local has = vim.fn.has
+      stub(vim.fn, "has", function(feature)
+        return feature == "win32" and 1 or has(feature)
+      end)
+      local stdpath = vim.fn.stdpath
+      stub(vim.fn, "stdpath", function(what)
+        return what == "data" and literal or stdpath(what)
+      end)
+    end)
+
+    it("the script of a Node server is the one beside its shim", function()
+      local shim = '"%_prog%"  "%dp0%\\..\\srv\\main.js" %*'
+      both("mason/packages/srv/node_modules/.bin/srv.cmd", shim)
+      both("mason/packages/srv/node_modules/srv/main.js")
+      local cmd = assert(require("lsp.core.mason_node").cmd("srv"))
+      assert.are.equal(literal .. "/mason/packages/srv/node_modules/srv/main.js", cmd[#cmd])
+
+      -- installed with `npm install -g`
+      both("npm/glob.cmd", '"%_prog%"  "%dp0%\\node_modules\\glob\\main.js" %*')
+      both("npm/node_modules/glob/main.js")
+      local exepath = vim.fn.exepath
+      stub(vim.fn, "exepath", function(name)
+        return name == "glob.cmd" and literal .. "/npm/glob.cmd" or exepath(name)
+      end)
+      cmd = assert(require("lsp.core.mason_node").cmd("glob"))
+      assert.are.equal(literal .. "/npm/node_modules/glob/main.js", cmd[#cmd])
+
+      -- the check against the working directory compares the two real folders
+      vim.uv.chdir(foreign .. "/npm")
+      assert.is_table(require("lsp.core.mason_node").cmd("glob"))
+      vim.uv.chdir(literal .. "/npm")
+      assert.is_nil(require("lsp.core.mason_node").cmd("glob"))
+    end)
+
+    it("a server executable is the one that was found", function()
+      both("mason/packages/x/x.exe")
+      local exe = literal .. "/mason/packages/x/x.exe"
+      assert.are.equal(exe, require("lsp.core.direct_exe").resolve("x", { exe }))
+    end)
+  end)
 end)
