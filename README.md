@@ -74,6 +74,7 @@ says what each one answers.
 - [Autocommands](docs/autocmds.md) — all 45 of them across 30 groups, not just the four that back keymaps.
 - [Architecture](docs/architecture.md) — the three layers, and which way the arrows point.
 - [Health check](docs/health.md) — how to read `:checkhealth lsp`.
+- [Glossary](docs/GLOSSARY.md) — the words this plugin uses, with references.
 - [Contributing](docs/CONTRIBUTING.md) — ground rules, project layout, and how to add a server or an integration.
 - [Feedback](https://github.com/WKDSteve/lsp.nvim/issues) — bugs, feature requests and usage questions; broader discussion in [Discussions](https://github.com/WKDSteve/lsp.nvim/discussions).
 

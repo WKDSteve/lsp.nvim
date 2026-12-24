@@ -22,6 +22,7 @@ The [repository README](../README.md) is the short version; this is the index.
 | [configuration.md](configuration.md) | Why are the options shaped this way, and which layer wins? |
 | [BINDINGS.md](BINDINGS.md) | Every keymap, `:Lsp` route, legacy alias and autocommand in one place. |
 | [health.md](health.md) | How do I read `:checkhealth lsp`? |
+| [GLOSSARY.md](GLOSSARY.md) | What do the words used here mean? |
 
 The field-by-field option list is not here: it is `:h lsp.nvim-config`, generated
 from the same annotations the code carries, with `lua/lsp/config/DEFAULTS.lua`
