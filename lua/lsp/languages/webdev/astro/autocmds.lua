@@ -22,6 +22,12 @@ function M.setup()
 
   -- Auto-format on save
   Autocmd.create("BufWritePre", function(ev)
+    -- With format-on-save switched on, `lsp.formatter` formats every buffer,
+    -- this one included. Formatting here too ran each formatter twice a save.
+    local shared = require("lsp.formatter").get()
+    if shared and shared.is_enabled() then
+      return
+    end
     local ok, conform = pcall(require, "conform")
     if ok then
       conform.format({ bufnr = ev.buf, timeout_ms = 2000 })
