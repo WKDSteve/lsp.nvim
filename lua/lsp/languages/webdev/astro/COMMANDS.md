@@ -71,7 +71,7 @@ own `setup()` spec.
 | Astro LSP       | Code actions, formatting                 |
 | astro CLI       | Dev server, build, preview (on Windows the `astro` on an absolute `PATH` entry, never one from the current folder, started without a shell) |
 | pkill           | Process termination (Linux/macOS)        |
-| a platform opener | Browser preview, through `lib.nvim.cross.open_default` (no shell on any platform), so `<leader>ap` is not Linux/macOS-only |
+| a platform opener | Browser preview, through `lsp.core.system_open`: `lib.nvim.cross.open_default` on Windows and WSL (no shell), `vim.ui.open` elsewhere, so `<leader>ap` is not Linux/macOS-only |
 
 ---
 
