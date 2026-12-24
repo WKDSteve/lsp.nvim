@@ -199,6 +199,26 @@ describe("lsp.tools.eslint_prettier", function()
     assert.are.same({ "ESLINT", "PRETTIER" }, spawned)
   end)
 
+  -- `:w copy.ts` writes another file and leaves the buffer modified, and
+  -- `BufWritePost` fires for the buffer all the same. The formatters write a
+  -- modified buffer before they start, so the original was overwritten with
+  -- the changes the user had just put somewhere else.
+  it("the save hook leaves the buffer's own file alone on `:w copy.ts`", function()
+    reload_with_stubbed_spawn()
+    vim.bo[buf].filetype = "typescript"
+    require("lsp.tools.eslint_prettier.autocmds").attach({
+      _enabled = true,
+      filetypes = { "typescript" },
+    })
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "const b = 2" })
+
+    vim.cmd("silent write " .. vim.fn.fnameescape(dir .. "/copy.ts"))
+
+    assert.are.same({ "const b = 2" }, vim.fn.readfile(dir .. "/copy.ts"))
+    assert.are.same({ "const a = 1" }, vim.fn.readfile(dir .. "/a.ts"))
+    assert.are.same({}, spawned)
+  end)
+
   -- `setup({ binaries = ... })` called `set_bins` on the fix/format modules.
   -- Neither has such a field, so the documented way to point the tool at a
   -- binary of your own raised "attempt to call field 'set_bins' (a nil value)"
