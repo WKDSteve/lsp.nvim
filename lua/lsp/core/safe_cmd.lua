@@ -26,7 +26,8 @@ local function is_batch_on_windows(program)
   return name:find("%.cmd$") ~= nil or name:find("%.bat$") ~= nil
 end
 
----@type table<string, { path_env: string, found: string|false }>
+--- Hits only: a tool installed while Neovim runs (`:MasonInstall`) must be found.
+---@type table<string, { path_env: string, found: string }>
 local looked_up = {}
 
 --- Whether `path` says where it is without the current folder. An empty or relative entry of
@@ -60,8 +61,8 @@ function M.find(name)
   local windows = vim.fn.has("win32") == 1
   local path_env = vim.env.PATH or ""
   local hit = looked_up[name]
-  if hit and hit.path_env == path_env and (not hit.found or is_program(hit.found, windows)) then
-    return hit.found or nil
+  if hit and hit.path_env == path_env and is_program(hit.found, windows) then
+    return hit.found
   end
 
   local native = package.config:sub(1, 1) == "\\"
@@ -78,7 +79,7 @@ function M.find(name)
     files = { name .. ".com", name .. ".exe", name .. ".bat", name .. ".cmd" }
   end
 
-  local found = false
+  local found ---@type string|nil
   for _, dir in ipairs(dirs) do
     for _, file in ipairs(files) do
       local candidate = dir .. "/" .. file
@@ -91,8 +92,8 @@ function M.find(name)
       break
     end
   end
-  looked_up[name] = { path_env = path_env, found = found }
-  return found or nil
+  looked_up[name] = found and { path_env = path_env, found = found } or nil
+  return found
 end
 
 --- May `argv` be handed to a process as it is? Always for a program that is no batch file.
