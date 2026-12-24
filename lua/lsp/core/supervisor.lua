@@ -429,6 +429,11 @@ end
 ---@param buffers table<integer, true>
 ---@return nil
 local function relaunch(name, buffers)
+  -- Switched off while the delay was running.
+  if not cfg.enable then
+    return
+  end
+
   local alive = surviving_buffers(buffers)
   if #alive == 0 then
     -- Every buffer that wanted this server is gone. Nothing to restore, and

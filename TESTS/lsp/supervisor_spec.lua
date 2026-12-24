@@ -612,6 +612,18 @@ describe("lsp.core.supervisor", function()
       assert.are.equal(on(bufs[1]).id, on(bufs[2]).id)
     end)
 
+    -- The delay grows to 30 s, and `:Lsp autorestart off` is what one types on
+    -- seeing "restarting in 8000ms".
+    it("does not happen once auto-restart was switched off in the delay", function()
+      local sup, bufs = two_buffers({ initial_delay_ms = 100, max_delay_ms = 100 })
+      crash(bufs[1])
+      vim.wait(20)
+      assert.are.equal(1, sup.attempts(NAME), "precondition: the crash was seen")
+      sup.set(false)
+      vim.wait(300)
+      assert.is_nil(on(bufs[1]))
+    end)
+
     -- The counter is cleared by a relaunched client that survives
     -- `reset_after_ms`. Any client of that name on the buffer counted, so a
     -- server crashing a little faster than that was forgiven each time by its
