@@ -138,8 +138,10 @@ function M.menu_items(win, target)
     out,
     contextmenu.entry(true, is_file and "Open in split" or "Open folder", function()
       in_window(win, function()
-        local cmd = is_file and vim.cmd.vsplit or vim.cmd.edit
-        cmd(vim.fn.fnameescape(target.path))
+        require("lib.nvim.buffer.open_literal")(
+          target.path,
+          { cmd = is_file and "vsplit" or "edit" }
+        )
       end)
     end),
     contextmenu.entry(true, "Show in system explorer", function()
