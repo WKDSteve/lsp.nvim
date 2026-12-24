@@ -197,7 +197,7 @@ function M.setup()
         command = function()
           return resolve("prettier")
         end,
-        prepend_args = { "--stdin-filepath", "$FILENAME" },
+        -- No `--stdin-filepath` here: conform's own prettier args carry it.
       },
 
       shfmt = {
