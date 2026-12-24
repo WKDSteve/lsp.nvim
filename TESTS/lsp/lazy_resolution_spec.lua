@@ -76,6 +76,14 @@ describe("lazy executable resolution", function()
       end
     end)
 
+    -- `-` is no file name to shellharden but an unknown option: it exits with 3
+    -- and conform reports a failed formatter on every save of a shell script.
+    it("asks shellharden for stdin the way shellharden spells it", function()
+      local shellharden = setup_capture().formatters.shellharden
+      assert.are.same({ "--transform", "" }, shellharden.args)
+      assert.is_true(shellharden.stdin)
+    end)
+
     it("does not repeat the $PATH walk on a second resolve", function()
       local opts = setup_capture()
       opts.formatters.shellharden.command({}, {})
