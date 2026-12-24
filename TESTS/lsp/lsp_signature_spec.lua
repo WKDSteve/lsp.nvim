@@ -241,6 +241,46 @@ describe("lsp.tools.lsp_signature", function()
     )
   end)
 
+  -- A parameter label may be a string, and it is searched for literally. It was
+  -- escaped as a Lua pattern first, so every label with `.`, `-`, `?`, `[` or
+  -- `(` in it (`b?: string`, `...args`, `xs: T[]`) was never found.
+  it("emphasises a parameter whose label has punctuation in it", function()
+    local label = "foo(a: string, b?: T[], ...rest)"
+    local result = {
+      signatures = {
+        {
+          label = label,
+          parameters = { { label = "a: string" }, { label = "b?: T[]" }, { label = "...rest" } },
+        },
+      },
+      activeSignature = 0,
+      activeParameter = 1,
+    }
+    local want = assert(label:find("b?: T[]", 1, true))
+
+    local _, hl = require("lsp.tools.lsp_signature.format_signature_help")(result)
+    assert.are.same({ line = 1, col_start = want, col_end = want + 6 }, hl)
+
+    local bufnr = source_buffer("local x = foo(1, 2)")
+    vim.lsp.get_clients = function()
+      return { signature_client(result) }
+    end
+    local shown = false
+    request_and_show()(bufnr, function()
+      shown = true
+    end)
+    settle(function()
+      return shown
+    end)
+    local ns = require("lsp.tools.lsp_signature.highlights.parameters").setup()
+    local buf = require("lsp.tools.lsp_signature.state").current.buf
+    local cols = {}
+    for _, mark in ipairs(api.nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })) do
+      cols[#cols + 1] = mark[3]
+    end
+    assert.are.same({ 4, want - 1, (label:find("...rest", 1, true)) - 1 }, cols)
+  end)
+
   -- The column in a position parameter is counted in the encoding the client
   -- negotiated, and "utf-8" was hardcoded. Measured on the line below with the
   -- cursor inside the call: character 26 sent, character 23 meant -- three

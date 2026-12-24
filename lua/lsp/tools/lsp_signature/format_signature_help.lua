@@ -106,7 +106,7 @@ return function(result)
       if type(param.label) == "table" and #param.label == 2 then
         hl = { line = 1, col_start = param.label[1] + 1, col_end = param.label[2] }
       elseif type(param.label) == "string" then
-        local s, e = string.find(label, vim.pesc(param.label), 1, true)
+        local s, e = string.find(label, param.label, 1, true)
         if s and e then
           hl = { line = 1, col_start = s, col_end = e }
         end
