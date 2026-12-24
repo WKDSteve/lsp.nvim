@@ -314,6 +314,33 @@ describe("lsp.health", function()
   -- registry, so every case resets both plugin names it touches before and
   -- after, rather than trusting that nothing else in this file registers
   -- under "LSP".
+  describe("docmap.nvim and gopath.nvim", function()
+    it("are information when missing and ok when installed", function()
+      local req = require("lib.nvim.require")
+      local real, there = req.installed, false
+      req.installed = function()
+        return there
+      end
+
+      local health = setup({})
+      health.check()
+      local docmap_missing = find("docmap.nvim not installed")
+      local gopath_missing = find("gopath.nvim not installed")
+
+      there = true
+      health = setup({})
+      health.check()
+      local docmap_found = find("docmap.nvim found")
+      local gopath_found = find("gopath.nvim found")
+      req.installed = real
+
+      assert.are.equal("info", docmap_missing and docmap_missing.level)
+      assert.are.equal("info", gopath_missing and gopath_missing.level)
+      assert.are.equal("ok", docmap_found and docmap_found.level)
+      assert.are.equal("ok", gopath_found and gopath_found.level)
+    end)
+  end)
+
   describe("keymap collisions", function()
     local keymap = require("lib.nvim.bindings.keymap")
 
