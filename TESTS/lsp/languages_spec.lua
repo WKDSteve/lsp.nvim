@@ -725,6 +725,43 @@ describe("lsp.languages.webdev.astro", function()
     )
   end)
 
+  -- The Astro handler and the shared format-on-save both ran on the same `:w`.
+  it("formats once per save, whether or not format-on-save is on", function()
+    local formatter = require("lsp.formatter")
+    local saved_api = formatter.get()
+    local calls = 0
+    package.loaded["conform"] = {
+      format = function()
+        calls = calls + 1
+      end,
+    }
+    local dir = scratch_project()
+    require("lsp.languages.webdev.astro").enable()
+    local api = formatter.build({ format_on_save = true })
+    formatter.set(api)
+
+    local ok, err = pcall(function()
+      vim.cmd.edit(vim.fn.fnameescape(dir .. "/page.astro"))
+      vim.api.nvim_buf_set_lines(0, 0, -1, false, { "<p>one</p>" })
+      vim.cmd("silent write")
+      assert.are.equal(1, calls, "format-on-save on")
+
+      -- Off, or never built: Astro still formats by itself.
+      calls = 0
+      api.disable()
+      vim.cmd("silent write!")
+      assert.are.equal(1, calls, "format-on-save off")
+
+      calls = 0
+      formatter.set(nil)
+      vim.cmd("silent write!")
+      assert.are.equal(1, calls, "no shared formatter")
+    end)
+    api.disable()
+    formatter.set(saved_api)
+    assert(ok, err)
+  end)
+
   -- Same dead end, reached through the visual-mode extraction path instead
   -- of `:AstroNewComponent`.
   it("lets an extraction retry succeed after writefile fails once", function()
