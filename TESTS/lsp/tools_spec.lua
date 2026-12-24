@@ -399,4 +399,67 @@ describe("lsp.tools.lsp_signature.fallback_providers", function()
     end
     assert.are.equal(1, floats, "one popup on screen")
   end)
+
+  --- Show the fallback popup for `file` and hand its buffer back.
+  ---@param file string
+  ---@param lnum0 integer
+  ---@return integer bufnr
+  local function popup_for(file, lnum0)
+    local shown
+    reload().try_providers(
+      {
+        {
+          id = 1,
+          name = "typedef",
+          offset_encoding = "utf-16",
+          request = function(_self, _method, _params, handler)
+            local at = { line = lnum0, character = 0 }
+            handler(
+              nil,
+              { { uri = vim.uri_from_fname(file), range = { start = at, ["end"] = at } } }
+            )
+            return true, 1
+          end,
+        },
+      },
+      PARAMS,
+      {
+        mode = "i",
+        callback = function(buf)
+          shown = buf
+        end,
+      }
+    )
+    assert.is_true(vim.wait(2000, function()
+      return shown ~= nil
+    end, 10))
+    return shown
+  end
+
+  ---@return string file `<tmp>/real.ts` with three lines
+  local function real_file()
+    local dir = vim.fs.normalize(vim.fn.tempname())
+    vim.fn.mkdir(dir, "p")
+    vim.fn.writefile({ "one", "two", "three" }, dir .. "/real.ts")
+    return dir .. "/real.ts"
+  end
+
+  -- In insert mode the popup is not entered, so the current buffer is the
+  -- user's own: `:doautocmd FileType typescript` ran every ftplugin and
+  -- FileType autocommand for typescript in, say, a Lua buffer.
+  it("fires FileType for the popup, not for the buffer the user is in", function()
+    local user_buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_set_current_buf(user_buf)
+    local fired = {}
+    local id = vim.api.nvim_create_autocmd("FileType", {
+      pattern = "typescript",
+      callback = function(ev)
+        fired[#fired + 1] = ev.buf
+      end,
+    })
+    local popup = popup_for(real_file(), 1)
+    vim.api.nvim_del_autocmd(id)
+    require("lsp.tools.lsp_signature.state").close()
+    assert.are.same({ popup }, fired)
+  end)
 end)
