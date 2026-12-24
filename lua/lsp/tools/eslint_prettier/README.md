@@ -21,6 +21,6 @@ With a lib.nvim that has no `cross.batch_argv` yet, no `.cmd` is started at all.
 
 The formatters conform.nvim runs are held to the same rules, its own definitions
 (`stylua`, `jq`, ...) included: `lsp.formatter.conform.setup()` wraps
-`conform.runner.build_cmd`. A formatter that is not on an absolute `PATH` entry
-or given as a full path (also a project's `node_modules/.bin`, as conform finds
-it) is not started.
+`conform.runner.build_cmd`. A formatter is started only when it is on an
+absolute `PATH` entry or given as a full path (which is how conform names a
+project's `node_modules/.bin`), never from the current folder.

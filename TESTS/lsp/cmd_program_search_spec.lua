@@ -52,6 +52,7 @@ describe("lsp: no program from the current folder", function()
   end
 
   local function forget()
+    package.loaded["lsp.core.safe_cmd"] = nil
     for _, mod in ipairs(MODULES) do
       package.loaded[mod] = nil
     end
@@ -172,6 +173,13 @@ describe("lsp: no program from the current folder", function()
       canon(first .. "/tool.exe"),
       canon(require("lsp.core.safe_cmd").find("tool") or "")
     )
+  end)
+
+  it("finds a tool installed after a first miss", function()
+    local safe_cmd = require("lsp.core.safe_cmd")
+    assert.is_nil(safe_cmd.find("prettier"))
+    install(bin)
+    assert.are.equal(canon(bin .. "/prettier.cmd"), canon(safe_cmd.find("prettier") or ""))
   end)
 
   it("starts no astro, pkill or build from the current folder", function()
