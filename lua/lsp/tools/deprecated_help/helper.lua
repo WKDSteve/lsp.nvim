@@ -91,13 +91,12 @@ function M.get_text_for_range(bufnr, range, encoding)
     end
   end
 
-  -- fallback: get 'word' under start position (common and forgiving)
-  local ok_word, word = pcall(vim.fn.expand, "<cword>")
-  if ok_word and type(word) == "string" and word ~= "" then
-    return word
-  end
-
-  return ""
+  -- fallback: the word at the start position. Not `<cword>`, which is the one
+  -- under the user's cursor, in whatever window that is.
+  local line = M.get_line(bufnr, s_row)
+  local at = vim.str_byteindex(line, encoding or "utf-16", math.max(0, s_col), false)
+  local before = line:sub(1, at):match("[%w_]*$")
+  return before .. line:sub(at + 1):match("^[%w_]*")
 end
 
 -- Create a buffer-local normal mode mapping only once per (bufnr, lhs).

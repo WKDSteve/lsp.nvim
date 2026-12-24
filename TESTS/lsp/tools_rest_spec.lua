@@ -634,6 +634,22 @@ describe("lsp.tools.deprecated_help", function()
     end
   end)
 
+  -- For an empty range or one over several lines the word at its start is
+  -- taken. It was `<cword>`: the word under the user's cursor, anywhere.
+  it("falls back to the word at the range, not the one under the cursor", function()
+    vim.cmd("new")
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "elsewhere" })
+    local b = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_buf_set_lines(b, 0, -1, false, { "ü = getfenv(1)", "" })
+    local helper = require("lsp.tools.deprecated_help.helper")
+    local start = { line = 0, character = 5 }
+    assert.are.equal("getfenv", helper.get_text_for_range(b, { start = start, ["end"] = start }))
+    assert.are.equal(
+      "getfenv",
+      helper.get_text_for_range(b, { start = start, ["end"] = { line = 1, character = 0 } })
+    )
+  end)
+
   -- `buf_symbol_cache` was a plain per-bufnr table cleared by no event: a
   -- buffer's entry (and whatever `set_buf_keymap_once` had already keyed to
   -- it) stayed alive for the rest of the session even after the buffer was
