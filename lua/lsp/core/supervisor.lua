@@ -466,9 +466,20 @@ local function relaunch(name, buffers)
   -- Survival, not success, clears the counter: a server that comes up and
   -- dies again two seconds later has not recovered, and forgiving it on
   -- attach would let it restart forever.
+  --
+  -- *This* client's survival: one that crashes just inside the window has a
+  -- successor on the buffer by the time the window is over.
+  ---@type table<integer, true>
+  local started = {}
+  for _, client in ipairs(lsp.get_clients({ bufnr = bufnr, name = name })) do
+    started[client.id] = true
+  end
   vim.defer_fn(function()
-    if running_on(name, bufnr) then
-      M.reset(name)
+    for _, client in ipairs(lsp.get_clients({ bufnr = bufnr, name = name })) do
+      if started[client.id] then
+        M.reset(name)
+        return
+      end
     end
   end, cfg.reset_after_ms)
 end
