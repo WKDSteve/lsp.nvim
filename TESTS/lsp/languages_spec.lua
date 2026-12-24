@@ -570,6 +570,29 @@ describe("lsp.languages.webdev.astro", function()
     end)
   end)
 
+  -- `vim.ui.open` returns nil and a message when there is no opener (a server,
+  -- a container); it does not raise, and the key did nothing without a word.
+  it("says so when the preview cannot be opened", function()
+    require("lsp.languages.webdev.astro").enable()
+    local open, notify = vim.ui.open, vim.notify
+    local said = {}
+    vim.ui.open = function()
+      return nil, "vim.ui.open: no handler found"
+    end
+    vim.notify = function(msg)
+      said[#said + 1] = tostring(msg)
+    end
+    local ok, err = pcall(with_window_buffer, { "<p>one</p>" }, function(bufnr)
+      make_astro(bufnr, { "<p>one</p>" })
+      said = {}
+      feed(lhs_by_desc(bufnr, "n", "Preview in browser"))
+    end)
+    vim.ui.open, vim.notify = open, notify
+    assert.is_true(ok, tostring(err))
+    assert.are.equal(1, #said)
+    assert.truthy(said[1]:find("no handler found", 1, true), said[1])
+  end)
+
   -- Extracting under a name that already has a component used to truncate
   -- that file with the extracted snippet and still replace the selection
   -- with `<Name />`, so the buffer ended up referencing a component whose

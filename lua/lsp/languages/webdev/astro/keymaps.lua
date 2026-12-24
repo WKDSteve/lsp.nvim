@@ -213,9 +213,10 @@ function M.attach()
     -- and spawns it detached via vim.system(), so the UI thread is never
     -- blocked. The previous vim.fn.system({"xdg-open", url}) both blocked until
     -- the opener returned and only worked on Linux.
-    local ok_open, err = pcall(vim.ui.open, url)
-    if not ok_open then
-      notify.warn("Could not open " .. url .. ": " .. tostring(err))
+    -- "No opener here" is a return value (nil, message), not an error.
+    local ok_open, cmd, err = pcall(vim.ui.open, url)
+    if not ok_open or not cmd then
+      notify.warn("Could not open " .. url .. ": " .. tostring(ok_open and err or cmd))
     end
   end, { buffer = bufnr, desc = "Preview in browser" })
 
