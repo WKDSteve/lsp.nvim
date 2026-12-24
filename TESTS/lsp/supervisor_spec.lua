@@ -612,6 +612,63 @@ describe("lsp.core.supervisor", function()
       assert.are.equal(on(bufs[1]).id, on(bufs[2]).id)
     end)
 
+    -- Only the plugin's own stops were declared. A stop from anywhere else that
+    -- ended in SIGTERM or in a non-zero exit was taken for a crash, and the
+    -- server the user had just switched off came back.
+    it("does not happen after a stop that came from outside the plugin", function()
+      local answer_shutdown, exit_code
+      local function cmd(dispatchers)
+        local srv = S.cmd({ name = NAME })({
+          on_exit = function(code, signal)
+            dispatchers.on_exit(signal == 0 and exit_code or code, signal)
+          end,
+        })
+        local request = srv.request
+        srv.request = function(method, ...)
+          if method == "shutdown" and not answer_shutdown then
+            return true, 0
+          end
+          return request(method, ...)
+        end
+        return srv
+      end
+      local cases = {
+        ["client:stop(true)"] = function(client)
+          client:stop(true)
+        end,
+        ["client:stop(), server exits with 1"] = function(client)
+          answer_shutdown, exit_code = true, 1
+          client:stop()
+        end,
+        ["vim.lsp.enable(name, false), server ignores shutdown"] = function()
+          vim.lsp.enable(NAME, false)
+        end,
+      }
+      for label, stop in pairs(cases) do
+        answer_shutdown, exit_code = false, 0
+        local sup = reload()
+        sup.setup({ enable = true, initial_delay_ms = 10, max_delay_ms = 10 })
+        vim.lsp.config(NAME, { cmd = cmd, root_dir = vim.fn.getcwd(), exit_timeout = 20 })
+        local bufnr = vim.api.nvim_create_buf(true, false)
+        assert.is_true(sup.start(NAME, bufnr), label)
+        local client = assert(on(bufnr), label)
+        vim.wait(1000, function()
+          return client.initialized
+        end, 5)
+        stop(client)
+        assert.is_true(
+          vim.wait(1000, function()
+            return vim.lsp.get_client_by_id(client.id) == nil
+          end, 5),
+          label
+        )
+        vim.wait(60)
+        assert.are.equal(0, sup.attempts(NAME), label)
+        assert.is_nil(on(bufnr), label)
+      end
+      vim.lsp.config(NAME, { exit_timeout = false })
+    end)
+
     -- The delay grows to 30 s, and `:Lsp autorestart off` is what one types on
     -- seeing "restarting in 8000ms".
     it("does not happen once auto-restart was switched off in the delay", function()
