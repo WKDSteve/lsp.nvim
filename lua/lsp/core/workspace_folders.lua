@@ -38,6 +38,7 @@
 ---@see lsp.bindings.actions
 
 local uv = vim.uv or vim.loop
+local real_dir = require("lsp.core.real_dir")
 
 local M = {}
 
@@ -65,7 +66,7 @@ local function norm(path)
   if type(path) ~= "string" or path == "" then
     return nil
   end
-  local out = vim.fs.normalize(path)
+  local out = vim.fs.normalize(path, { expand_env = false })
   -- Keep a bare root (`/`, `C:/`) intact; only strip a separator that has a
   -- path in front of it.
   out = out:gsub("(.)/+$", "%1")
@@ -234,14 +235,9 @@ local function scan_children(dir, markers, containers, push)
     is_container[name] = true
   end
 
-  local ok, iter = pcall(vim.fs.dir, dir)
-  if not ok or iter == nil then
-    return
-  end
-
   ---@type string[]
   local nested = {}
-  for name, kind in iter do
+  for name, kind in real_dir.entries(dir) do
     if kind == "directory" and name:sub(1, 1) ~= "." then
       local child = dir .. "/" .. name
       if has_marker(child, markers) then
@@ -254,14 +250,11 @@ local function scan_children(dir, markers, containers, push)
   end
 
   for _, container in ipairs(nested) do
-    local ok_inner, inner = pcall(vim.fs.dir, container)
-    if ok_inner and inner ~= nil then
-      for name, kind in inner do
-        if kind == "directory" and name:sub(1, 1) ~= "." then
-          local child = container .. "/" .. name
-          if has_marker(child, markers) then
-            push(child)
-          end
+    for name, kind in real_dir.entries(container) do
+      if kind == "directory" and name:sub(1, 1) ~= "." then
+        local child = container .. "/" .. name
+        if has_marker(child, markers) then
+          push(child)
         end
       end
     end

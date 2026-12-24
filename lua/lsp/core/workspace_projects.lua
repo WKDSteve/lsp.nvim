@@ -308,8 +308,7 @@ function M.resolve(arg)
   local candidate ---@type string|nil
   if arg == "." then
     local cwd = vim.uv.cwd() or vim.fn.getcwd()
-    local finder = require("lib.nvim.fs.find_root")({ markers = { ".git" } })
-    candidate = finder.find(cwd) or cwd
+    candidate = require("lsp.core.real_dir").holder(cwd, { ".git" }) or cwd
   else
     local expanded = norm(arg, true)
     local repos = repos_dir()
@@ -338,11 +337,7 @@ function M.repo_names()
     return {}
   end
   local names = {}
-  local ok, iter = pcall(vim.fs.dir, base)
-  if not ok then
-    return {}
-  end
-  for name, kind in iter do
+  for name, kind in require("lsp.core.real_dir").entries(base) do
     if name:sub(1, 1) ~= "." then
       if
         kind == "directory" or (kind == "link" and vim.fn.isdirectory(base .. "/" .. name) == 1)

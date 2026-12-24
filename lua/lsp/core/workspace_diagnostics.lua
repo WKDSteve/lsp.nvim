@@ -282,8 +282,9 @@ local function workspace_root(client, bufnr)
     from = (client and client.root_dir) or vim.uv.cwd() or "."
   end
 
-  local finder = require("lib.nvim.fs.find_root")({ markers = { ".git" } })
-  return finder.find(from) or (client and client.root_dir) or nil
+  local dir = vim.fn.isdirectory(from) == 1 and from or vim.fs.dirname(from)
+  local root = require("lsp.core.real_dir").holder(dir, { ".git" })
+  return root or (client and client.root_dir) or nil
 end
 
 ---@param key string
