@@ -11,6 +11,12 @@ return {
   title = "lsp.nvim: gx on an env link hands the target to vim.ui.open",
   task = "lsp.nvim/live-check-lspsaga-replacements",
   engine = "rpc",
+  requires = {
+    {
+      lua = [[vim.fn.has("nvim-0.12") == 1]],
+      reason = "gx asks no language server for the link on Neovim 0.11 (textDocument/documentLink came with 0.12)",
+    },
+  },
   sizes = { { rows = 24, cols = 80 } },
   steps = {
     {
