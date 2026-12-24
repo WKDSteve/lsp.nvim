@@ -92,8 +92,7 @@ function M.eslint_fix(bufnr, on_done)
   end
 
   -- Resolve the project root and run from there.
-  local find_root = require("lsp.tools.eslint_prettier.core.find_root")
-  local root = find_root(bufnr)
+  local root = require("lsp.tools.eslint_prettier.core.config_root").eslint(bufnr)
   if not root then
     notify.warn("Could not determine project root, using current directory.")
     root = vim.fn.getcwd()

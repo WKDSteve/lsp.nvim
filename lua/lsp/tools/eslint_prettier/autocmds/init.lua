@@ -1,7 +1,7 @@
 ---@module 'lsp.tools.eslint_prettier.autocmds'
 --- Attach autocmds (BufWritePost) for lint+format with toggle support.
 local api = vim.api
-local core = require("lsp.tools.eslint_prettier.core.find_root")
+local config_root = require("lsp.tools.eslint_prettier.core.config_root")
 local check = require("lsp.tools.eslint_prettier.core.check_config")
 local eslint_fix = require("lsp.tools.eslint_prettier.eslint.fix")
 local prettier_fmt = require("lsp.tools.eslint_prettier.prettier.format")
@@ -51,18 +51,17 @@ function M.attach(ctx)
       return
     end
 
-    local root = core(ev.buf)
     -- run only if the respective config exists, and prettier only once eslint
     -- has exited: both rewrite the same path, so started together the slower
     -- one's write is what survives and the other's is lost. Measured on a
     -- stubbed pair -- prettier done at ~0.1 s, eslint at ~2 s -- the file held
     -- eslint's output alone.
     local function format()
-      if check.has_prettier(root) then
+      if check.has_prettier(config_root.prettier(ev.buf)) then
         prettier_fmt.prettier_format(ev.buf)
       end
     end
-    if check.has_eslint(root) then
+    if check.has_eslint(config_root.eslint(ev.buf)) then
       eslint_fix.eslint_fix(ev.buf, function(code)
         if eslint_fix.may_chain(ev.buf, code) then
           format()

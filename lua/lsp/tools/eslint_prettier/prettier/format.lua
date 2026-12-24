@@ -63,8 +63,7 @@ function M.prettier_format(bufnr)
   -- cwd unset would fall back to the global editor cwd instead of the
   -- buffer's own project, which is wrong whenever they differ (e.g. a
   -- monorepo, or Neovim started outside the project root).
-  local find_root = require("lsp.tools.eslint_prettier.core.find_root")
-  local root = find_root(bufnr)
+  local root = require("lsp.tools.eslint_prettier.core.config_root").prettier(bufnr)
   if not root then
     notify.warn("Could not determine project root, using current directory.")
     root = vim.fn.getcwd()
