@@ -8,6 +8,7 @@ local api = vim.api
 local Autocmd = require("lib.nvim.bindings.autocmd")
 local map = require("lib.nvim.bindings.keymap")
 local notify = require("lib.nvim.notify").create("[lsp.languages.app.dart]")
+local real_dir = require("lsp.core.real_dir")
 
 --- The terminal buffer `<leader>fr` opened, or nil once it has none.
 ---@type integer|nil
@@ -35,7 +36,12 @@ local function project_root(bufnr)
   if name == "" then
     return vim.fn.getcwd()
   end
-  return vim.fs.root(bufnr, { "pubspec.yaml", ".git" }) or vim.fs.dirname(name)
+  -- Not `vim.fs.root`: it expands a folder that is really called `$NAME`. Like there, a buffer
+  -- that is no file is answered from the cwd, and a pubspec further up wins over a nearer `.git`.
+  local from = vim.bo[bufnr].buftype == "" and vim.fs.dirname(name) or vim.fn.getcwd()
+  return real_dir.holder(from, { "pubspec.yaml" })
+    or real_dir.holder(from, { ".git" })
+    or vim.fs.dirname(name)
 end
 
 ---@internal
