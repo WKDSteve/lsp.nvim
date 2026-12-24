@@ -59,8 +59,20 @@ return function(bufnr, callback)
 
   local mode = vim.fn.mode()
 
+  --- An answer for a buffer the user has left is dropped: the popup opens at
+  --- the cursor, which is in another file by then, and in normal mode takes
+  --- the focus.
+  local asked_from = api.nvim_get_current_buf()
+  ---@return boolean
+  local function left_buffer()
+    return api.nvim_get_current_buf() ~= asked_from
+  end
+
   -- helper to show hover across clients using the modular helper
   local function show_hover_across_clients()
+    if left_buffer() then
+      return false
+    end
     -- The shared `params` is the one the cache keys on; `params_for` is what
     -- each client is actually asked with.
     local params = position_params(clients[1])
@@ -76,6 +88,9 @@ return function(bufnr, callback)
     vim.defer_fn(function()
       if state.current.win and api.nvim_win_is_valid(state.current.win) then
         -- a hover or signature preview was opened; nothing to do
+        return
+      end
+      if left_buffer() then
         return
       end
       -- nothing opened yet -> try fallback providers (typeDefinition, implementation, references)
@@ -108,6 +123,10 @@ return function(bufnr, callback)
         end
 
         schedule(function()
+          if left_buffer() then
+            return
+          end
+
           -- build footer from current client buffer path (shortened by util.helper if you like)
           local footer
           -- choose display path for the signature origin (prefer client root or file path)

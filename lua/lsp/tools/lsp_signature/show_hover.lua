@@ -159,7 +159,8 @@ function M.show_hover(client_or_clients, params, opts)
     clients = { client_or_clients }
   end
 
-  local bufnr = opts.bufnr or api.nvim_get_current_buf()
+  local asked_from = api.nvim_get_current_buf()
+  local bufnr = opts.bufnr or asked_from
   local key = cache_key(bufnr, params, clients)
   if key then
     local hit = cache:get(key)
@@ -210,7 +211,10 @@ function M.show_hover(client_or_clients, params, opts)
 
       settled = true
       schedule(function()
-        present(lines, opts)
+        -- Not over another buffer the user has gone to meanwhile.
+        if api.nvim_get_current_buf() == asked_from then
+          present(lines, opts)
+        end
         if key then
           cache:put(key, lines)
         end
