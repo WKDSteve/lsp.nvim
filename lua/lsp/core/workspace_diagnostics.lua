@@ -293,8 +293,12 @@ end
 local function flush_waiters(key, files)
   local queued = waiters[key] or {}
   waiters[key] = nil
+  -- One caller that raises must not take the answer from those behind it.
   for _, fn in ipairs(queued) do
-    fn(files)
+    local ok, err = pcall(fn, files)
+    if not ok then
+      notify.error("file list callback failed: " .. tostring(err))
+    end
   end
 end
 
