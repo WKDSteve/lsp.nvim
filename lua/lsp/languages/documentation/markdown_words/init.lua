@@ -197,14 +197,45 @@ end
 -- Word extraction
 -- ============================================================================
 
+--- Blank out what is no letter outside ASCII, so that the bytes left above 127
+--- belong to words: the scripts of two bytes (Latin, Greek, Cyrillic, Hebrew,
+--- Arabic) and Latin/Greek Extended (U+1E00-1FFF). Punctuation such as an en
+--- dash or a quotation mark separates words, and so does CJK, which has no
+--- spaces to cut it by.
+---@param text string
+---@return string
+local function blank_non_letters(text)
+  if not text:find("[\128-\255]") then
+    return text
+  end
+  text = text:gsub("[\224-\244][\128-\191]+", function(seq)
+    return not seq:find("^\225[\184-\191]") and " " or nil
+  end)
+  -- U+0080-00BF (no-break space, guillemets), multiplication and division sign
+  text = text:gsub("\194[\128-\191]", " "):gsub("\195[\151\183]", " ")
+  return text
+end
+
+--- Characters in `word`, or nil when it is not UTF-8 (a Latin-1 file): an engine
+--- must not be handed half a character.
+---@param word string
+---@return integer|nil
+local function char_count(word)
+  if not word:find("[\128-\255]") then
+    return #word
+  end
+  local ascii = word:gsub("\225[\184-\191][\128-\191]", "x"):gsub("[\195-\223][\128-\191]", "x")
+  return not ascii:find("[\128-\255]") and #ascii or nil
+end
+
 --- Extract unique words from `text` into `word_set`.
 ---@param text     string
 ---@param word_set table<string,true>
 ---@return nil
 local function extract_words(text, word_set)
-  for raw in text:gmatch("[%w][%w%'%-]*[%w]?") do
-    local len = #raw
-    if len >= cfg.min_word_len and len <= cfg.max_word_len then
+  for raw in blank_non_letters(text):gmatch("[%w\128-\255][%w\128-\255%'%-]*") do
+    local len = char_count(raw)
+    if len and len >= cfg.min_word_len and len <= cfg.max_word_len then
       word_set[raw] = true
     end
   end
@@ -494,7 +525,7 @@ function M.setup(opts)
       namespace = SOURCE_NAME,
       items = get_items,
       filetypes = { "markdown", "mdx", "markdown.mdx" },
-      keyword_pattern = [[\%(-\?\d\+\%(\.\d\+\)\?\|\h\w*\%(-\w*\)*\)]],
+      keyword_pattern = [[\%(-\?\d\+\%(\.\d\+\)\?\|\K\k*\%(-\k*\)*\)]],
       -- Re-stamp the ranks on the next request, without touching the word set.
       on_pick = function()
         state.ranks_stale = true
