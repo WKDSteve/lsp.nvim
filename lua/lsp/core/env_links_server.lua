@@ -449,6 +449,23 @@ function M.active()
 end
 
 ---@internal
+--- Pull the diagnostics of every buffer of this server the way Neovim does it, for a Neovim that does
+--- not answer the refresh request (0.11 has no handler for it: the warning of a link stayed although its
+--- target was there). Only there: next to the bookkeeping of 0.12 a request of ours leaves stale
+--- diagnostics.
+---@param client vim.lsp.Client
+---@return nil
+local function pull(client)
+  for bufnr in pairs(client.attached_buffers or {}) do
+    if api.nvim_buf_is_loaded(bufnr) then
+      client:request("textDocument/diagnostic", {
+        textDocument = vim.lsp.util.make_text_document_params(bufnr),
+      }, nil, bufnr)
+    end
+  end
+end
+
+---@internal
 --- Ask Neovim to pull the diagnostics again (`workspace/diagnostic/refresh`):
 --- a link's target can appear or go away without the document changing.
 ---@return nil
@@ -460,8 +477,18 @@ local function refresh_diagnostics()
   vim.defer_fn(function()
     refresh_pending = false
     local dispatchers = live_dispatchers
-    if dispatchers and dispatchers.server_request then
-      pcall(dispatchers.server_request, "workspace/diagnostic/refresh", nil)
+    if not dispatchers then
+      return
+    end
+    local method = "workspace/diagnostic/refresh"
+    if vim.lsp.handlers[method] then
+      if dispatchers.server_request then
+        pcall(dispatchers.server_request, method, nil)
+      end
+      return
+    end
+    for _, client in ipairs(vim.lsp.get_clients({ name = M.NAME })) do
+      pcall(pull, client)
     end
   end, REFRESH_DELAY_MS)
 end
