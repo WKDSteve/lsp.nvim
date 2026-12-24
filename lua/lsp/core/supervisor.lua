@@ -13,6 +13,9 @@
 --- deliberate `:Lsp restart` looks exactly like a server killed by the OOM
 --- killer. So intent is *declared*: every deliberate stop in this plugin calls
 --- `expect_stop(id)` first, and an exit with a mark against it is not a crash.
+--- Stops from elsewhere (`vim.lsp.enable(name, false)`, `:lsp stop`, another
+--- plugin) declare theirs to Neovim: `Client:stop()` leaves a mark on the
+--- client, which `on_exit` reads.
 --- The alternative -- guessing from the exit code -- would either fight the
 --- user (restarting what they just stopped) or miss the case the module exists
 --- for.
@@ -597,6 +600,13 @@ end
 ---@param client_id integer
 ---@return nil
 local function on_exit(code, signal, client_id)
+  -- Read here, not on the main loop: by then Neovim may have dropped the
+  -- client. `is_stopped()` is no help, it is true for a crashed one as well.
+  local client = lsp.get_client_by_id(client_id)
+  ---@diagnostic disable-next-line: invisible
+  if client and client._is_stopping then
+    expected[client_id] = true
+  end
   vim.schedule(function()
     handle_exit(code, signal, client_id)
   end)
