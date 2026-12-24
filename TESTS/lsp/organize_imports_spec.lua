@@ -307,6 +307,32 @@ describe("lsp.core.util.organize_imports_sync", function()
     assert.are.same({ "wanted", "sub-kind", "no kind" }, applied)
   end)
 
+  -- Neovim tells the server it can resolve the edit of an action, and a server
+  -- that computes it late (jdtls) sends `data` only. Nothing was applied then:
+  -- organize-on-save did nothing at all, without a message.
+  it("asks for the edit of an action that came without one", function()
+    local applied, asked = {}, {}
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.lsp.util.apply_workspace_edit = function(edit)
+      applied[#applied + 1] = edit.id
+    end
+    answering({}, {
+      supports_method = function()
+        return true
+      end,
+      request_sync = function(_self, method, params)
+        asked[#asked + 1] = method
+        if method == "codeAction/resolve" then
+          return { result = { title = params.title, edit = { id = params.data } } }
+        end
+        return { result = { { title = "Organize", kind = "source.organizeImports", data = 7 } } }
+      end,
+    })
+    assert.is_true(require("lsp.core.util").organize_imports_sync(0, "source.organizeImports", 100))
+    assert.are.same({ "textDocument/codeAction", "codeAction/resolve" }, asked)
+    assert.are.same({ 7 }, applied)
+  end)
+
   it("returns false without requesting when no client is attached", function()
     vim.lsp.get_clients = function()
       return {}

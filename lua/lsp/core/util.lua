@@ -187,6 +187,22 @@ function M.organize_imports_sync(bufnr, kind, timeout_ms)
         return wanted_action(action, kind)
       end, actions)
       for _, action in ipairs(actions) do
+        -- Neovim announces `resolveSupport`, so a server may leave the edit out
+        -- (jdtls does) and compute it when asked.
+        if
+          not action.edit
+          and not action.command
+          and client:supports_method("codeAction/resolve")
+        then
+          local left = math.floor((deadline - uv.hrtime()) / 1e6)
+          local rok, resolved = pcall(function()
+            return left > 0 and client:request_sync("codeAction/resolve", action, left, bufnr)
+          end)
+          if rok and type(resolved) == "table" and type(resolved.result) == "table" then
+            action = resolved.result
+          end
+        end
+
         if action.edit then
           -- This client's encoding, not the first eligible one's. Edits from a
           -- `utf-8` server were being applied as `utf-16` whenever a `utf-16`
