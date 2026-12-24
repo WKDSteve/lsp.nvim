@@ -123,6 +123,8 @@ return function(lines, opts)
       end
       shown = "…" .. short
     end
+    -- A `%` in the path is text, not a statusline item.
+    shown = shown:gsub("%%", "%%%%")
     api.nvim_set_option_value("statusline", "%=" .. shown .. "%=", { win = winid })
     api.nvim_set_option_value("winbar", "", { win = winid })
   end
