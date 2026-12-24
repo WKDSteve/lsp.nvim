@@ -612,6 +612,28 @@ describe("lsp.tools.deprecated_help", function()
     pcall(vim.api.nvim_buf_delete, buf, { force = true })
   end)
 
+  -- A range counts in the client's encoding (UTF-16 for lua_ls), and it was
+  -- used as a byte column: one umlaut before the call and `:help` was asked
+  -- for `m.tbl_add_reverse_looku`.
+  it("reads the symbol behind an umlaut", function()
+    local b = vim.api.nvim_create_buf(false, true)
+    local line = 'x["äö"] = vim.tbl_islist(t)'
+    vim.api.nvim_buf_set_lines(b, 0, -1, false, { line })
+    local from = assert(line:find("vim.tbl_islist", 1, true)) - 1
+    local catch = require("lsp.tools.deprecated_help.lsp.lua_ls.catch")
+    for _, encoding in ipairs({ "utf-16", "utf-8" }) do
+      local first = vim.str_utfindex(line, encoding, from)
+      local symbol = catch.extract_symbol(b, {
+        message = "Deprecated.",
+        range = {
+          start = { line = 0, character = first },
+          ["end"] = { line = 0, character = first + #"vim.tbl_islist" },
+        },
+      }, encoding)
+      assert.are.equal("vim.tbl_islist", symbol, encoding)
+    end
+  end)
+
   -- `buf_symbol_cache` was a plain per-bufnr table cleared by no event: a
   -- buffer's entry (and whatever `set_buf_keymap_once` had already keyed to
   -- it) stayed alive for the rest of the session even after the buffer was

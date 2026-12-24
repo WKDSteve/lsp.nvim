@@ -45,10 +45,11 @@ end
 -- Secondary: try a small regex inside the message for "Use X instead" patterns.
 ---@param bufnr number
 ---@param diag table
+---@param encoding string|nil Offset encoding of the client that sent `diag`.
 ---@return string
-function M.extract_symbol(bufnr, diag)
+function M.extract_symbol(bufnr, diag, encoding)
   -- first: try to get text under the diagnostic range
-  local result = helper.get_text_for_range(bufnr, diag.range)
+  local result = helper.get_text_for_range(bufnr, diag.range, encoding)
   if result ~= "" then
     return remove_prefix_from_string(result)
   end
