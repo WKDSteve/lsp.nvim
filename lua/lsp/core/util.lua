@@ -183,7 +183,12 @@ function M.organize_imports_sync(bufnr, kind, timeout_ms)
         -- To the client that offered the command, not to every eligible one:
         -- a command is the issuing server's own, and the others have no reason
         -- to know it.
+        -- The answer may hold bare `Command`s next to `CodeAction`s, and there
+        -- `command` is the name itself: the item is what has to be sent.
         local cmd = action.command
+        if type(cmd) == "string" then
+          cmd = { title = action.title, command = cmd, arguments = action.arguments }
+        end
         if
           cmd
           and client.supports_method
