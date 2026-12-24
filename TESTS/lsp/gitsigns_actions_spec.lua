@@ -7,6 +7,7 @@
 --- cannot answer. gitsigns is stubbed: the case is about what the server does
 --- with the hunks gitsigns reports, not about gitsigns.
 
+local file_uri = require("lib.nvim.uri")
 local gs_actions = require("lsp.core.gitsigns_actions")
 local scratch = dofile(vim.fn.getcwd() .. "/TESTS/support/scratch.lua")
 
@@ -130,7 +131,7 @@ describe("lsp.core.gitsigns_actions", function()
     ---@return table
     local function params(first, last)
       return {
-        textDocument = { uri = vim.uri_from_bufnr(bufnr) },
+        textDocument = { uri = file_uri.from_buf(bufnr) },
         range = {
           start = { line = first, character = 0 },
           ["end"] = { line = last, character = 0 },
@@ -249,7 +250,7 @@ describe("lsp.core.gitsigns_actions", function()
       hunks = { { added = { start = 3, count = 1 } } }
       local client = start()
       local response = client:request_sync("textDocument/codeAction", {
-        textDocument = { uri = vim.uri_from_bufnr(bufnr) },
+        textDocument = { uri = file_uri.from_buf(bufnr) },
         range = {
           start = { line = 2, character = 0 },
           ["end"] = { line = 2, character = 0 },
@@ -272,7 +273,7 @@ describe("lsp.core.gitsigns_actions", function()
       local client = start()
       for _ = 1, 3 do
         local response = client:request_sync("textDocument/codeAction", {
-          textDocument = { uri = vim.uri_from_bufnr(bufnr) },
+          textDocument = { uri = file_uri.from_buf(bufnr) },
           range = {
             start = { line = 2, character = 0 },
             ["end"] = { line = 2, character = 0 },
@@ -287,7 +288,7 @@ describe("lsp.core.gitsigns_actions", function()
     it("answers an unknown request with an error, not silence", function()
       local client = start()
       local response = client:request_sync("textDocument/hover", {
-        textDocument = { uri = vim.uri_from_bufnr(bufnr) },
+        textDocument = { uri = file_uri.from_buf(bufnr) },
         position = { line = 0, character = 0 },
       }, 2000, bufnr)
       assert.is_not_nil(response)

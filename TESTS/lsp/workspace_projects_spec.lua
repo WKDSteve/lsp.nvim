@@ -10,6 +10,7 @@
 --- nothing. The handler cases below therefore assert on what Neovim's own
 --- handler would have *rendered*, not on which function was called.
 
+local file_uri = require("lib.nvim.uri")
 local uv = vim.uv or vim.loop
 
 ---@param path string
@@ -59,7 +60,7 @@ local function opened_by(sink, name)
   local out = {}
   for _, entry in ipairs(sink) do
     if entry.client == name and entry.method == "textDocument/didOpen" then
-      out[vim.fs.normalize(vim.uri_to_fname(entry.params.textDocument.uri))] = true
+      out[vim.fs.normalize(file_uri.to_fname(entry.params.textDocument.uri))] = true
     end
   end
   return out
@@ -75,7 +76,7 @@ local function open_count(sink, name, path)
     if
       entry.client == name
       and entry.method == "textDocument/didOpen"
-      and vim.fs.normalize(vim.uri_to_fname(entry.params.textDocument.uri)) == path
+      and vim.fs.normalize(file_uri.to_fname(entry.params.textDocument.uri)) == path
     then
       n = n + 1
     end
@@ -398,7 +399,7 @@ describe("lsp.core.workspace_projects", function()
           message = "d" .. i,
         }
       end
-      return { uri = vim.uri_from_fname(file), diagnostics = diagnostics }
+      return { uri = file_uri.from_fname(file), diagnostics = diagnostics }
     end
 
     local real_get_client_by_id, real_handler
@@ -475,7 +476,7 @@ describe("lsp.core.workspace_projects", function()
 
     -- A server and Neovim spell one file differently -- measured on Windows,
     -- `file:///E:/x` from a server against `file:///e:/x` from
-    -- `vim.uri_from_bufnr`. A percent-encoded letter is a spelling that differs
+    -- Neovim. A percent-encoded letter is a spelling that differs
     -- on every platform.
     ---@param file string
     ---@return table result
@@ -484,8 +485,8 @@ describe("lsp.core.workspace_projects", function()
       result.uri = result.uri:gsub("/([^/])([^/]*)$", function(first, rest)
         return ("/%%%02X%s"):format(first:byte(), rest)
       end)
-      assert.are_not.equal(vim.uri_from_fname(file), result.uri)
-      assert.are.equal(vim.fs.normalize(file), vim.fs.normalize(vim.uri_to_fname(result.uri)))
+      assert.are_not.equal(file_uri.from_fname(file), result.uri)
+      assert.are.equal(vim.fs.normalize(file), vim.fs.normalize(file_uri.to_fname(result.uri)))
       return result
     end
 
@@ -541,7 +542,7 @@ describe("lsp.core.workspace_projects", function()
 
       table.sort(replayed)
       assert.are.same(
-        { vim.uri_from_fname(vault .. "/a.md"), vim.uri_from_fname(vault .. "/b.md") },
+        { file_uri.from_fname(vault .. "/a.md"), file_uri.from_fname(vault .. "/b.md") },
         replayed
       )
       assert.are.equal(0, projects.held_count())
@@ -700,7 +701,7 @@ describe("lsp.core.workspace_projects", function()
     ---@return nil
     local function publish(file)
       vim.lsp.handlers[KEY](nil, {
-        uri = vim.uri_from_fname(file),
+        uri = file_uri.from_fname(file),
         diagnostics = {
           {
             range = { start = { line = 0, character = 0 }, ["end"] = { line = 0, character = 1 } },

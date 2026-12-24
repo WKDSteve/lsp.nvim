@@ -1,6 +1,7 @@
 --- File names are text wherever lsp.nvim shows or opens a file: `%`, key notation, wildcards and line breaks in them
 --- have no meaning.
 
+local file_uri = require("lib.nvim.uri")
 local tracker = dofile(vim.fn.getcwd() .. "/TESTS/support/scratch.lua")
 local windows = vim.fn.has("win32") == 1
 
@@ -87,7 +88,7 @@ describe("file names in lsp.nvim", function()
               {
                 name = "T",
                 location = {
-                  uri = vim.uri_from_fname(path),
+                  uri = file_uri.from_fname(path),
                   range = { start = pos, ["end"] = pos },
                 },
               },

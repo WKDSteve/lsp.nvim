@@ -468,7 +468,7 @@ local function send_did_open(client, bufnr, files, force)
           if ok then
             notify_client(client, "textDocument/didOpen", {
               textDocument = {
-                uri = vim.uri_from_fname(path),
+                uri = require("lsp.core.uri").from_fname(path),
                 version = 0,
                 text = table.concat(lines, "\n"),
                 languageId = ft,

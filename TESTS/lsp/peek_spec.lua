@@ -12,6 +12,7 @@
 --- what is worth pinning is the merge of the answers and the choice between
 --- opening at once and asking which.
 
+local file_uri = require("lib.nvim.uri")
 local peek = require("lsp.core.peek")
 local beacon = require("lsp.core.peek.beacon")
 
@@ -32,7 +33,7 @@ end
 ---@return LspPeek.Target
 local function target(path, line, char)
   return {
-    uri = vim.uri_from_fname(path),
+    uri = file_uri.from_fname(path),
     lnum = line or 0,
     char = char or 0,
     encoding = "utf-8",
@@ -260,7 +261,7 @@ describe("lsp.core.peek", function()
       vim.bo[buf].modified = false
     end)
 
-    -- `vim.uri_to_bufnr` is `bufadd`, which leaves a buffer out of the buffer
+    -- `lsp.core.uri.to_bufnr` is `bufadd`, which leaves a buffer out of the buffer
     -- list. A peek that could not give the buffer back has to list it: loaded,
     -- modified and unlisted is a buffer `:qa` refuses to leave behind and `:ls`
     -- and the tabline never mention.
@@ -505,7 +506,7 @@ describe("lsp.core.peek", function()
 
     local function loc(path, line)
       return {
-        uri = vim.uri_from_fname(path),
+        uri = file_uri.from_fname(path),
         range = {
           start = { line = line, character = 0 },
           ["end"] = { line = line, character = 3 },

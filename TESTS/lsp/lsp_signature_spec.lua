@@ -9,6 +9,7 @@
 --- The clients are stubs. A real server would answer, eventually, and
 --- eventually is exactly what these cases are about.
 
+local file_uri = require("lib.nvim.uri")
 local tracker = dofile(vim.fn.getcwd() .. "/TESTS/support/scratch.lua")
 
 describe("lsp.tools.lsp_signature", function()
@@ -373,7 +374,7 @@ describe("lsp.tools.lsp_signature", function()
     ---@return table
     local function params_for(bufnr)
       return {
-        textDocument = { uri = vim.uri_from_bufnr(bufnr) },
+        textDocument = { uri = file_uri.from_buf(bufnr) },
         position = { line = 0, character = 4 },
       }
     end
@@ -579,7 +580,7 @@ describe("lsp.tools.lsp_signature.format_hover", function()
 
     local shown
     local sent = mod.show_hover({ client }, {
-      textDocument = { uri = vim.uri_from_bufnr(bufnr) },
+      textDocument = { uri = file_uri.from_buf(bufnr) },
       position = { line = 0, character = 0 },
     }, {
       mode = "i",

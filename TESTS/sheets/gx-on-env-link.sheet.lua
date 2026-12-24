@@ -56,7 +56,7 @@ return {
       expect = [[(function()
         local want, resolved = _G.sheet_root .. "/target.md", false
         for _, item in ipairs(_G.opened) do
-          local path = item:find("^file:") and vim.uri_to_fname(item) or item
+          local path = item:find("^file:") and require("lib.nvim.uri").to_fname(item) or item
           if not path:find("$", 1, true) and vim.fs.normalize(path) == want then
             resolved = true
           end
@@ -68,7 +68,7 @@ return {
     {
       expect = [[(function()
         for _, item in ipairs(_G.opened) do
-          local path = item:find("^file:") and vim.uri_to_fname(item) or item
+          local path = item:find("^file:") and require("lib.nvim.uri").to_fname(item) or item
           if vim.fs.normalize(path) ~= _G.sheet_root .. "/target.md" then
             return false
           end

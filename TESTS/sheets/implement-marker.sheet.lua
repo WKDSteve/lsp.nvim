@@ -25,8 +25,8 @@ return {
       vim.cmd.edit(vim.fn.fnameescape(file))
       vim.bo.filetype = "stubft"
       local S = dofile(vim.fn.getcwd() .. "/TESTS/support/stub_server.lua")
-      local uri = vim.uri_from_fname(file)
-      local function lines() return vim.api.nvim_buf_get_lines(vim.uri_to_bufnr(uri), 0, -1, false) end
+      local uri = require("lib.nvim.uri").from_fname(file)
+      local function lines() return vim.api.nvim_buf_get_lines(require("lib.nvim.uri").to_buf(uri), 0, -1, false) end
       S.start({
         name = "stubimpl", bufnr = 0, root = root,
         capabilities = { documentSymbolProvider = true, implementationProvider = true },

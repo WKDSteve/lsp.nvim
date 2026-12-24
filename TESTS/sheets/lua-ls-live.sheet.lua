@@ -105,7 +105,7 @@ return {
         .. [[
         local out = {}
         for _, f in ipairs(c and c.workspace_folders or {}) do
-          out[vim.fs.normalize(vim.uri_to_fname(f.uri))] = true
+          out[vim.fs.normalize(require("lib.nvim.uri").to_fname(f.uri))] = true
         end
         return out
       end
@@ -188,7 +188,7 @@ return {
         .. CLIENT
         .. " if not c then return false end"
         .. " for _, f in ipairs(c.workspace_folders or {}) do"
-        .. " if vim.fs.normalize(vim.uri_to_fname(f.uri)) == _G.root .. '/packages/beta' then return true end end"
+        .. " if vim.fs.normalize(require('lib.nvim.uri').to_fname(f.uri)) == _G.root .. '/packages/beta' then return true end end"
         .. " return false end)()",
       timeout = 10000,
       note = "QW8: packages/beta is a workspace folder of lua_ls",

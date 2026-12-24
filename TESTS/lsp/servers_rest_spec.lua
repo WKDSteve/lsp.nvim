@@ -13,6 +13,7 @@
 --- * a name (`filetypes`, `root_markers`) that reads plausibly and matches
 ---   nothing.
 
+local file_uri = require("lib.nvim.uri")
 local tracker = dofile(vim.fn.getcwd() .. "/TESTS/support/scratch.lua")
 
 describe("lsp.servers (the modules without their own spec)", function()
@@ -554,7 +555,7 @@ describe("lsp.servers (the modules without their own spec)", function()
         -- No explicit handler, so the config's handler is what runs
         -- (`Client:_resolve_handler`).
         client:request("textDocument/codeAction", {
-          textDocument = { uri = vim.uri_from_bufnr(bufnr) },
+          textDocument = { uri = file_uri.from_buf(bufnr) },
           range = { start = { line = 0, character = 0 }, ["end"] = { line = 0, character = 0 } },
           context = { diagnostics = {} },
         }, nil, bufnr)

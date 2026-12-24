@@ -67,7 +67,7 @@ function M.split(target)
   local t = target:gsub("^<(.*)>$", "%1")
   local path, fragment = t:match("^([^#]*)#(.*)$")
   path = path or t
-  local ok, decoded = pcall(vim.uri_decode, path)
+  local ok, decoded = pcall(require("lib.nvim.uri").decode, path)
   return ok and decoded or path, fragment
 end
 
@@ -865,7 +865,7 @@ function M.heading_lookup(index, fragment)
   if type(fragment) ~= "string" or fragment == "" then
     return nil
   end
-  local ok, decoded = pcall(vim.uri_decode, fragment)
+  local ok, decoded = pcall(require("lib.nvim.uri").decode, fragment)
   if not ok then
     decoded = fragment
   end

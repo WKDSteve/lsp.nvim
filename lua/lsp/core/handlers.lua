@@ -49,7 +49,7 @@ M.DEFAULT_DEBOUNCE_MS = 150
 --- Open windows, keyed `client_id .. "\0" .. uri`.
 ---
 --- The URI is the key rather than a buffer number on purpose: resolving one
---- with `vim.uri_to_bufnr` *creates* the buffer if it does not exist, and a
+--- with `lsp.core.uri.to_bufnr` *creates* the buffer if it does not exist, and a
 --- diagnostics push for a file nobody has open must not make one appear.
 ---@type table<string, LspNvim.PublishWindow>
 local windows = {}
