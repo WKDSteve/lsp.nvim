@@ -515,3 +515,61 @@ describe("lsp.integrations.lensline", function()
     assert.is_false(received.limits.exclude_gitignored)
   end)
 end)
+
+describe("lsp.integrations.inc_rename", function()
+  local tracker = dofile(vim.fn.getcwd() .. "/TESTS/support/scratch.lua")
+  local done_tracking, saved, inccommand
+  before_each(function()
+    done_tracking = tracker.track()
+    saved, inccommand = package.loaded["inc_rename"], vim.o.inccommand
+  end)
+  after_each(function()
+    package.loaded["inc_rename"] = saved
+    vim.o.inccommand = inccommand
+    done_tracking()
+  end)
+
+  -- A rename over several files is saved by the post hook. The first `:write`
+  -- that failed raised out of it: the files after it stayed modified in hidden
+  -- buffers, and the project on disk was renamed by half.
+  it("saves the other files when one cannot be written", function()
+    local hook
+    package.loaded["inc_rename"] = {
+      setup = function(opts)
+        hook = opts.post_hook
+      end,
+    }
+    package.loaded["lsp.integrations.inc_rename.setup"] = nil
+    assert.is_true(require("lsp.integrations.inc_rename.setup").configure())
+
+    local dir = vim.fs.normalize(vim.fn.tempname())
+    vim.fn.mkdir(dir, "p")
+    local edits, bufs = {}, {}
+    for i, name in ipairs({ "a.lua", "b.lua", "c.lua" }) do
+      local path = dir .. "/" .. name
+      vim.fn.writefile({ "old" }, path)
+      bufs[i] = vim.fn.bufadd(path)
+      vim.fn.bufload(bufs[i])
+      vim.api.nvim_buf_set_lines(bufs[i], 0, -1, false, { "new" })
+      edits[i] = { textDocument = { uri = vim.uri_from_bufnr(bufs[i]) }, edits = { {} } }
+    end
+    vim.bo[bufs[1]].readonly = true
+
+    local said, original = {}, vim.notify
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.notify = function(msg)
+      said[#said + 1] = tostring(msg)
+    end
+    hook({ documentChanges = edits })
+    vim.wait(500, function()
+      return not vim.bo[bufs[3]].modified and #said > 0
+    end, 5)
+    vim.notify = original
+
+    assert.are.same({ "old" }, vim.fn.readfile(dir .. "/a.lua"))
+    assert.are.same({ "new" }, vim.fn.readfile(dir .. "/b.lua"))
+    assert.are.same({ "new" }, vim.fn.readfile(dir .. "/c.lua"))
+    assert.are.equal(1, #said)
+    assert.truthy(said[1]:find("a.lua", 1, true), said[1])
+  end)
+end)
