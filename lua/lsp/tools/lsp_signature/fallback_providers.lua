@@ -228,17 +228,11 @@ local function try_client_providers(client, params, providers, opts)
           -- one opened over it can never be closed again by the toggle.
           state.close()
 
-          -- pass orig file/pos so preview can set buffer name / attempt filetype & highlighting
           local buf, win = open_floating_preview(lines, {
             title = title,
             focus = (mode == "n"),
-            orig_fname = first_fname,
-            orig_line = first_lnum,
-            orig_col = first_col,
           })
           if buf and first_fname then
-            -- attempt to set bufname so filetype detection can run (helps syntax highlight)
-            pcall(api.nvim_buf_set_name, buf, first_fname)
             -- simple extension->filetype hints for common languages (improves highlight chance)
             local ext = first_fname:match("%.([^.]+)$")
             if ext then

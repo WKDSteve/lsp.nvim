@@ -462,4 +462,17 @@ describe("lsp.tools.lsp_signature.fallback_providers", function()
     require("lsp.tools.lsp_signature.state").close()
     assert.are.same({ popup }, fired)
   end)
+
+  -- The scratch buffer carried the path of the file it previews, so that name
+  -- was taken: opening the file while the popup was up showed the popup's one
+  -- line in a `nofile` buffer instead of the file.
+  it("the previewed file can still be opened while the popup is up", function()
+    local file = real_file()
+    popup_for(file, 1)
+    vim.cmd.edit(vim.fn.fnameescape(file))
+    local lines, bt = vim.api.nvim_buf_get_lines(0, 0, -1, false), vim.bo.buftype
+    require("lsp.tools.lsp_signature.state").close()
+    assert.are.same({ "one", "two", "three" }, lines)
+    assert.are.equal("", bt)
+  end)
 end)
