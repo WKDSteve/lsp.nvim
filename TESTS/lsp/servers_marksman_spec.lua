@@ -163,3 +163,61 @@ describe("lsp.servers.marksman.diagnostics_handler: ambiguous relative links", f
     assert.are.equal(1, kept("Ambiguous link to document 'Replies/00_PSO.md'", uri))
   end)
 end)
+
+-- `suppress_toc_checks` looked for the three letters anywhere, so a broken link
+-- to "Protocol" or "Stock" was never reported and marksman's action to create
+-- that note was not offered.
+describe("lsp.servers.marksman: the TOC heuristic", function()
+  ---@param words string[]
+  ---@param make fun(word: string): table
+  ---@param run fun(list: table[]): table[]
+  ---@param field string
+  local function kept(words, make, run, field)
+    local out = {}
+    for _, item in ipairs(run(vim.tbl_map(make, words))) do
+      out[#out + 1] = item[field]
+    end
+    return out
+  end
+
+  it("hides what is about a TOC, and nothing that merely contains the letters", function()
+    local handler = require("lsp.servers.marksman.diagnostics_handler")
+    local got = kept({
+      "Ambiguous link to document 'Protocol'",
+      "Ambiguous link to document 'Stock'",
+      "TOC is out of date",
+      "Update toc.",
+      "The Table of Contents is missing",
+    }, function(msg)
+      return { message = msg, severity = 2 }
+    end, function(list)
+      return handler.filter_diagnostics(list, false)
+    end, "message")
+    assert.are.same({
+      "Ambiguous link to document 'Protocol'",
+      "Ambiguous link to document 'Stock'",
+    }, got)
+  end)
+
+  it("does the same for code actions", function()
+    local real = vim.lsp.get_client_by_id
+    vim.lsp.get_client_by_id = function()
+      return { id = 1, name = "marksman" }
+    end
+    local handler = require("lsp.servers.marksman.code_action_handler")()
+    local ok, got = pcall(
+      kept,
+      { "Create `protocol.md`", "Create a Table of Contents", "Update TOC" },
+      function(title)
+        return { title = title }
+      end,
+      function(list)
+        return handler(nil, list, { client_id = 1 }, {})
+      end,
+      "title"
+    )
+    vim.lsp.get_client_by_id = real
+    assert.is_true(ok, tostring(got))
+    assert.are.same({ "Create `protocol.md`" }, got)
+  end)
+end)

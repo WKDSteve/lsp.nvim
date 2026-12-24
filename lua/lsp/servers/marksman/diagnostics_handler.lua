@@ -272,10 +272,11 @@ local function suppressed_by_rules(msg, diag_code)
     end
   end
 
-  -- 4) TOC heuristic (case-insensitive match of 'toc' or 'table of contents')
+  -- 4) TOC heuristic (case-insensitive match of the word 'toc' -- not of
+  --    "protocol" or "stock" -- or of 'table of contents')
   if not suppressed and cfg.suppress_toc_checks then
     local low = msg:lower()
-    if low:find("toc", 1, true) or low:find("table of contents", 1, true) then
+    if low:find("%f[%w]toc%f[%W]") or low:find("table of contents", 1, true) then
       suppressed = true
     end
   end
