@@ -65,6 +65,13 @@ function M.execute(args)
     -- dup#2` before, `dup#2` plus the new client after). One restart has to
     -- leave one client behind, not two.
     local stopped = 0
+    -- Stopping a client takes it from every buffer it is on, not just this one.
+    local others = supervisor.other_buffers(
+      vim.tbl_filter(function(c)
+        return c.name == args.args
+      end, clients),
+      bufnr
+    )
     for _, c in ipairs(clients) do
       if c.name == args.args then
         stopped = stopped + 1
@@ -86,6 +93,7 @@ function M.execute(args)
         return
       end
       if start_lsp(args.args, bufnr) then
+        supervisor.start_on(args.args, others)
         notify.info(string.format("Restarted LSP: %s", args.args))
       else
         notify.error(string.format("Failed to restart LSP: %s", args.args))
@@ -99,12 +107,20 @@ function M.execute(args)
     -- report "Restarted 3/3 LSP server(s)" for three clients that became one
     -- (measured), which is a count of what went down, not of what came back.
     local server_names = {}
-    local seen = {}
+    ---@type table<string, vim.lsp.Client[]>
+    local by_name = {}
     for _, c in ipairs(clients) do
-      if not seen[c.name] then
+      if not by_name[c.name] then
         server_names[#server_names + 1] = c.name
-        seen[c.name] = true
+        by_name[c.name] = {}
       end
+      table.insert(by_name[c.name], c)
+    end
+    -- Read before the stop: a client on its way out has no buffers left.
+    ---@type table<string, integer[]>
+    local others = {}
+    for name, group in pairs(by_name) do
+      others[name] = supervisor.other_buffers(group, bufnr)
     end
 
     local ids = {}
@@ -129,6 +145,7 @@ function M.execute(args)
       local started = 0
       for _, name in ipairs(server_names) do
         if start_lsp(name, bufnr) then
+          supervisor.start_on(name, others[name])
           started = started + 1
         end
       end

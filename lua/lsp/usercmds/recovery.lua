@@ -154,6 +154,8 @@ function M.force_restart(name, bufnr)
 
   -- Find and stop all instances
   local stopped_ids = {}
+  -- Stopping a client takes it from every buffer it is on, not just this one.
+  local others = supervisor.other_buffers(lsp.get_clients({ bufnr = bufnr, name = name }), bufnr)
   for _, c in ipairs(lsp.get_clients({ bufnr = bufnr })) do
     if c.name == name then
       stopped_ids[#stopped_ids + 1] = c.id
@@ -187,7 +189,9 @@ function M.force_restart(name, bufnr)
       return
     end
     supervisor.reset(name) -- Reset retry counter
-    M.retry_start(name, bufnr, 3)
+    if M.retry_start(name, bufnr, 3) then
+      supervisor.start_on(name, others)
+    end
   end, 500)
 
   return true

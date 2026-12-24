@@ -375,6 +375,42 @@ function M.start(name, bufnr)
   return ok and client_id ~= nil
 end
 
+--- The buffers the given clients are attached to, `first` left out: what a
+--- restart from `first` has to bring the server back onto besides it.
+---@param clients vim.lsp.Client[]
+---@param first integer
+---@return integer[]
+function M.other_buffers(clients, first)
+  if first == 0 then
+    first = api.nvim_get_current_buf()
+  end
+  ---@type table<integer, true>
+  local seen = {}
+  for _, client in ipairs(clients) do
+    for bufnr in pairs(client.attached_buffers or {}) do
+      if bufnr ~= first then
+        seen[bufnr] = true
+      end
+    end
+  end
+  local out = vim.tbl_keys(seen)
+  table.sort(out)
+  return out
+end
+
+--- Attach `name` to every one of `buffers` that is still loaded. Nothing else
+--- does for an open buffer: `vim.lsp.enable` waits for its next FileType.
+---@param name string
+---@param buffers integer[]
+---@return nil
+function M.start_on(name, buffers)
+  for _, bufnr in ipairs(buffers) do
+    if api.nvim_buf_is_valid(bufnr) and api.nvim_buf_is_loaded(bufnr) then
+      M.start(name, bufnr)
+    end
+  end
+end
+
 -- ------------------------------------------------------------------ restarts
 
 ---@internal
