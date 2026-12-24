@@ -18,3 +18,9 @@ that `cmd.exe` would read. Otherwise nothing is started and an error names the
 word, for example `prettier not started: cmd.exe would read argument 2 ...`.
 Rename the file or folder, or install the tool so that its shim is npm's own.
 With a lib.nvim that has no `cross.batch_argv` yet, no `.cmd` is started at all.
+
+The formatters conform.nvim runs are held to the same rules, its own definitions
+(`stylua`, `jq`, ...) included: `lsp.formatter.conform.setup()` wraps
+`conform.runner.build_cmd`. A formatter that is not on an absolute `PATH` entry
+or given as a full path (also a project's `node_modules/.bin`, as conform finds
+it) is not started.
