@@ -318,6 +318,14 @@ describe("lsp.tools.eslint_prettier", function()
     local notify = vim.notify
     vim.notify = function() end
 
+    -- macOS: tempname() is below /tmp, a link to /private/tmp, and a buffer may
+    -- carry the resolved name. Both sides are compared resolved.
+    ---@param folder string|nil
+    ---@return string|nil
+    local function real(folder)
+      return folder and vim.fs.normalize(uv.fs_realpath(folder) or folder)
+    end
+
     ---@param files table<string, string>
     ---@param start string
     ---@param pkg string|nil
@@ -352,13 +360,16 @@ describe("lsp.tools.eslint_prettier", function()
         local root, ran = run(top, start)
         assert.are.same(want, ran, start)
         for _, tool in ipairs(want) do
-          assert.are.equal(root, cwds[tool], start .. ": " .. tool)
+          assert.are.equal(real(root), real(cwds[tool]), start .. ": " .. tool)
         end
       end
 
       -- Each tool has its own answer: the package's eslint config is nearer.
       local root = run(top, "LintAndFormat", '{ "eslintConfig": {} }')
-      assert.are.same({ ESLINT = root .. "/pkg", PRETTIER = root }, cwds)
+      assert.are.same(
+        { ESLINT = real(root .. "/pkg"), PRETTIER = real(root) },
+        vim.tbl_map(real, cwds)
+      )
 
       -- No repository around it: a config further up is somebody else's.
       local _, ran = run({ [".prettierrc"] = "{}" }, "PrettierFormat")
