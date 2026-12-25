@@ -46,16 +46,23 @@ local function place()
   }
 end
 
+--- Is the user still where the lookup was asked for?
+---@param from LspTsTypeLookup.Place
+---@return boolean
+local function still_here(from)
+  local now = place()
+  return now.win == from.win and now.buf == from.buf and (now.mode == from.mode or now.mode == "n")
+end
+
 --- Did the user go on to something else? Says where the result is if so: a
---- split or a float must not pull the focus away from it.
+--- float must not pull the focus away from it.
 ---@param from LspTsTypeLookup.Place
 ---@param symbol string
 ---@param path string
 ---@param lnum number
 ---@return boolean
 local function moved_on(from, symbol, path, lnum)
-  local now = place()
-  if now.win == from.win and now.buf == from.buf and (now.mode == from.mode or now.mode == "n") then
+  if still_here(from) then
     return false
   end
   notify.info(("'%s' found, not opened since you moved on: %s:%d"):format(symbol, path, lnum))
@@ -180,6 +187,51 @@ local function open_in_vsplit(fname, line)
   end
 end
 
+--- Open a file at a line in a vertical split that leaves the focus where it is:
+--- beside the window of `from` if that still shows its buffer, else at the edge of
+--- the current tab page.
+---@param fname string
+---@param line number
+---@param from LspTsTypeLookup.Place
+---@return boolean ok
+local function open_beside(fname, line, from)
+  local side = vim.o.splitright and "right" or "left"
+  local ok = pcall(function()
+    local buf = fn.bufadd(fname)
+    fn.bufload(buf)
+    vim.bo[buf].buflisted = true
+    local win
+    if api.nvim_win_is_valid(from.win) and api.nvim_win_get_buf(from.win) == from.buf then
+      -- raises when the window is too narrow to be split
+      local fits, new = pcall(api.nvim_open_win, buf, false, { split = side, win = from.win })
+      win = fits and new or nil
+    end
+    win = win or api.nvim_open_win(buf, false, { split = side, win = -1 })
+    pcall(api.nvim_win_set_cursor, win, { math.max(1, line), 0 })
+  end)
+  return ok
+end
+
+--- Show what a lookup found in a vertical split. It takes the focus only from who
+--- is still where the lookup was asked for.
+---@param from LspTsTypeLookup.Place
+---@param symbol string
+---@param path string
+---@param lnum number
+local function show_result(from, symbol, path, lnum)
+  if still_here(from) then
+    open_in_vsplit(path, lnum)
+    return
+  end
+  if open_beside(path, lnum, from) then
+    notify.info(
+      ("'%s' found, opened without the focus since you moved on: %s:%d"):format(symbol, path, lnum)
+    )
+  else
+    notify.warn(("'%s' found, could not be opened: %s:%d"):format(symbol, path, lnum))
+  end
+end
+
 --- Public: try to go to a type definition for `symbol` using workspace/symbol then open found location
 ---@param symbol string
 function M.go_to_type_definition_for(symbol)
@@ -204,9 +256,7 @@ function M.go_to_type_definition_for(symbol)
       if loc then
         local fname, srow = loc_to_path_range(loc)
         if fname then
-          if not moved_on(from, symbol, fname, srow) then
-            open_in_vsplit(fname, srow)
-          end
+          show_result(from, symbol, fname, srow)
           return
         end
       end
@@ -352,9 +402,7 @@ local function show_match(symbol, res, from)
     return
   end
 
-  if not moved_on(from, symbol, path, lnum) then
-    open_in_vsplit(path, lnum)
-  end
+  show_result(from, symbol, path, lnum)
 end
 
 --- Fallback: ripgrep in node_modules; opens first match in vsplit.

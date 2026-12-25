@@ -567,8 +567,8 @@ end
 --- opens directly, several are offered through `vim.ui.select`.
 ---
 --- The peek belongs to the window it was asked in, which is where "take it" puts
---- the file. An answer that comes while the cursor is in another window opens
---- nothing there; the list stays open while another window is entered, and its
+--- the file. An answer that comes while the cursor is in another window, or while
+--- the user has begun to type, opens nothing there; the list stays open while another window is entered, and its
 --- choice goes back to the one it was asked in.
 ---@param kind "definition"|"type_definition"|"implementation"|"declaration"
 ---@return nil
@@ -581,6 +581,7 @@ function M.peek(kind)
 
   local bufnr = api.nvim_get_current_buf()
   local win = api.nvim_get_current_win()
+  local asked_mode = api.nvim_get_mode().mode:sub(1, 1)
   if #vim.lsp.get_clients({ bufnr = bufnr, method = method }) == 0 then
     notify.warn(("no attached server supports %s"):format(method))
     return
@@ -607,7 +608,8 @@ function M.peek(kind)
     if not still_there() then
       return
     end
-    if api.nvim_get_current_win() ~= win then
+    local mode = api.nvim_get_mode().mode:sub(1, 1)
+    if api.nvim_get_current_win() ~= win or (mode ~= "n" and mode ~= asked_mode) then
       notify.info(("%s found, not shown since you moved on"):format(name))
       return
     end
