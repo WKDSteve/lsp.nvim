@@ -810,7 +810,7 @@ describe("lsp.core.workspace_projects", function()
       assert.is_nil((projects.state_of(vault .. "/a.md")))
     end)
 
-    it("is resolved when it is set, never for a file", function()
+    it("is resolved when it is set, and the folder of its files once", function()
       if no_links() then
         return
       end
@@ -830,11 +830,45 @@ describe("lsp.core.workspace_projects", function()
       projects.release_buffer({ id = 7 }, bufnr)
       projects.release(link, true)
       projects.purge(link, true)
-      assert.are.equal(0, looked, "none for its files")
+      assert.are.equal(1, looked, "once for the folder, never for a file")
+    end)
+
+    -- Windows leaves the link a file was opened through in the name of its buffer, and a server gets it from there.
+    it("is that of a file named through a link nobody gave", function()
+      if no_links() then
+        return
+      end
+      projects.seed({ [vault] = false })
+      assert.is_false((projects.state_of(link .. "/a.md")))
+      assert.is_true(projects.contains(vault, link .. "/a.md"))
+      assert.is_false(projects.contains(plugin, link .. "/a.md"))
+      assert.is_true(push(link .. "/a.md"), "nobody has it open")
+      local bufnr = open_buf(vault .. "/a.md")
+      projects.release_buffer({ id = 7 }, bufnr)
+      assert.are.same({ link .. "/a.md" }, replayed)
+      assert.is_false(push(link .. "/a.md"), "it is open now")
+      -- the workspace of a client is a folder: the link itself
+      assert.is_false((projects.effective(projects.folder(link), true)))
+      assert.is_true(projects.contains(vault, projects.folder(link)))
+    end)
+
+    it("is not that of a link to one of its files", function()
+      if no_links() then
+        return
+      end
+      vim.fn.writefile({ "x" }, vault .. "/target.md")
+      if not uv.fs_symlink(vault .. "/target.md", plugin .. "/ln.md") then
+        print("n/a  this system lets the account make no link to a file")
+        return
+      end
+      projects.seed({ [vault] = false })
+      assert.is_nil((projects.state_of(plugin .. "/ln.md")))
     end)
 
     it("on another computer is not looked at", function()
       projects.seed({ ["//lsp-spec.invalid/share/vault"] = false })
+      projects.state_of("//lsp-spec.invalid/share/other/a.md")
+      projects.folder("//lsp-spec.invalid/share/other")
       assert.are.equal(0, looked)
     end)
   end)

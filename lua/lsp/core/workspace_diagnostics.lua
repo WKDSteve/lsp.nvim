@@ -518,7 +518,8 @@ function M.schedule_populate(client, bufnr)
     -- Decided per root, and before the walk: a project switched OFF must not
     -- cost a walk (or its max_files warning). Read here rather than at attach
     -- because the switches may have been flipped during the delay.
-    if not require("lsp.core.workspace_projects").effective(root, state) then
+    local projects = require("lsp.core.workspace_projects")
+    if not projects.effective(projects.folder(root), state) then
       return
     end
 
@@ -616,7 +617,7 @@ function M.populate_project(project)
           root = workspace_root(client, bufnr) or false
           roots[memo_key] = root
         end
-        if root and projects.contains(project, root) then
+        if root and projects.contains(project, projects.folder(root)) then
           local key = tostring(client.id) .. "\0" .. root
           if not seen[key] then
             seen[key] = true

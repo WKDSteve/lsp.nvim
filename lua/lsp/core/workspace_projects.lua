@@ -79,6 +79,12 @@ local overrides = {}
 --- The projects named through a link: spelling -> resolved folder, both folded.
 ---@type table<string, string>
 local links = {}
+--- What the folders of files lead to, looked up once each: Windows leaves the
+--- link a file was opened through in its name, whether or not a project is named
+--- by that link. Asked only while there are overrides, and forgotten when a
+--- project is named.
+---@type table<string, string>
+local folders = {}
 ---@type boolean
 local seeded = false
 
@@ -147,9 +153,8 @@ local function within(path, dir)
 end
 
 ---@internal
---- Resolve the project `p` and remember where it leads. The one place that looks
---- at the disk, and only for a name a person or a config file gave. A project on
---- another computer is not looked at.
+--- Resolve the project `p`, a name a person or a config file gave, and remember
+--- where it leads. A project on another computer is not looked at.
 ---@param p string # Normalized, not folded.
 ---@return string key # `p` folded.
 ---@return string real # The resolved folder, folded; `key` when there is no link.
@@ -160,11 +165,14 @@ local function learn(p)
     real = fold(norm(require("lib.nvim.fs.normkey")(p)))
   end
   links[key] = real ~= key and real or nil
+  folders = {}
   return key, real
 end
 
 ---@internal
---- `folded` with the link of a known project in it resolved. No disk access.
+--- The file `folded` as it lies on disk: the link of a known project resolved,
+--- then every other link in its folder. The disk is asked once per folder, for a
+--- file on this computer only, and never for the file itself.
 ---@param folded string
 ---@return string
 local function place(folded)
@@ -174,17 +182,28 @@ local function place(folded)
       best = link
     end
   end
-  if best == nil then
-    return folded
+  if best ~= nil then
+    local rest = folded:sub(#best + 1)
+    folded = rest == "" and links[best] or (links[best]:gsub("/$", "") .. rest)
   end
-  local rest = folded:sub(#best + 1)
-  return rest == "" and links[best] or (links[best]:gsub("/$", "") .. rest)
+  return fold(require("lib.nvim.fs.entry_key")(folded, folders))
+end
+
+--- The folder `path` with every link resolved, itself included. For a folder
+--- that is asked about like a file (`effective`, `contains`), where the last
+--- part stays as it is. On another computer it is not looked at.
+---@param path string
+---@return string
+function M.folder(path)
+  local p = norm(path)
+  return p:sub(1, 2) == "//" and p or norm(require("lib.nvim.fs.normkey")(p))
 end
 
 --- Whether `path` is `dir` or lies below it, ignoring separator style and, on
 --- Windows, case. A project that is a link counts under both spellings, once it
---- went through `resolve`, `set` or `seed`; the disk is not asked here. Neither is expanded: `dir` is a project as `resolve` or
---- `list` returned it, `path` is a file.
+--- went through `resolve`, `set` or `seed`, and so does a file that is named
+--- through a link. Neither is expanded: `dir` is a project as `resolve` or `list`
+--- returned it, `path` is a file (a folder: see `M.folder`).
 ---@param dir string
 ---@param path string
 ---@return boolean
@@ -203,7 +222,8 @@ end
 --- `lib.nvim.fs.normkey` was checked first and is not used, for two reasons.
 --- By default it resolves through `uv.fs_realpath`: a syscall per call, and this
 --- runs once per pushed diagnostic. Only the projects are resolved, once each
---- (`learn`); a junction in a file's path that no project names stays as it is.
+--- (`learn`), and in `place` the folders of files, once each; here a junction in
+--- a file's path stays as it is.
 --- With `realpath = false` it does no work of the
 --- kind this needs: it does not fold the case of the path (Windows compares it
 --- case-insensitively) and does not resolve `..`.
@@ -341,7 +361,7 @@ local function state_of_folded(folded)
 end
 
 --- The override that governs the file or folder `path`: the most specific
---- project folder that contains it.
+--- project folder that contains it. A folder: see `M.folder`.
 ---@param path string
 ---@return boolean|nil enabled # nil when no override covers it.
 ---@return string|nil project # The governing project folder.
