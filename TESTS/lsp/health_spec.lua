@@ -425,6 +425,33 @@ describe("lsp.health", function()
     end)
   end)
 
+  describe("gitsigns.nvim and hover.nvim", function()
+    it("are information when missing and ok when installed", function()
+      local req = require("lib.nvim.require")
+      local real, there = req.installed, false
+      req.installed = function()
+        return there
+      end
+
+      local ok_missing, err_missing = pcall(setup({}).check)
+      local gitsigns_missing = find("gitsigns.nvim not installed")
+      local hover_missing = find("hover.nvim not installed")
+
+      there = true
+      local ok_found, err_found = pcall(setup({}).check)
+      local gitsigns_found = find("gitsigns.nvim found")
+      local hover_found = find("hover.nvim found")
+      req.installed = real
+
+      assert(ok_missing, err_missing)
+      assert(ok_found, err_found)
+      assert.are.equal("info", gitsigns_missing and gitsigns_missing.level)
+      assert.are.equal("info", hover_missing and hover_missing.level)
+      assert.are.equal("ok", gitsigns_found and gitsigns_found.level)
+      assert.are.equal("ok", hover_found and hover_found.level)
+    end)
+  end)
+
   describe("keymap collisions", function()
     local keymap = require("lib.nvim.bindings.keymap")
 
