@@ -722,6 +722,20 @@ local function check_soft_dependencies()
       found = "the Astro file and usage searches use it",
       missing = "the Astro file searches use ui.kit's chooser, the usage search is not available",
     },
+    {
+      mod = "gitsigns",
+      name = "gitsigns.nvim",
+      repo = "gitsigns.nvim",
+      found = "code_actions.gitsigns adds its hunk actions to the code-action list",
+      missing = "code_actions.gitsigns = true has no effect, no hunk actions in the code-action list",
+    },
+    {
+      mod = "hover",
+      name = "hover.nvim",
+      repo = "hover.nvim",
+      found = "the signature float accepts its border names",
+      missing = "a hover.nvim border name for the signature float becomes rounded",
+    },
   }
   local req_ok, req = pcall(require, "lib.nvim.require")
   for _, dep in ipairs(deps) do
