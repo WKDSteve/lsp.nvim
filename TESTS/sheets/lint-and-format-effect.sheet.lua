@@ -36,7 +36,9 @@ return {
         end,
       }
       local name = "lib.nvim.cross.uv.spawn_capture"
-      assert(package.loaded["lsp.tools.eslint_prettier.eslint.fix"] == nil, "it has spawn_capture already")
+      for _, user in ipairs({ "eslint.fix", "prettier.format" }) do
+        assert(package.loaded["lsp.tools.eslint_prettier." .. user] == nil, user .. " has spawn_capture already")
+      end
       local real = require(name)
       _G.CALLS = {}
       package.loaded[name] = function(argv, opts, on_done)

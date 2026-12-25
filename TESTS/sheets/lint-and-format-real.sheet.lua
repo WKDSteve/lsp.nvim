@@ -7,6 +7,8 @@
 -- eslint_d leaves a server running, whose working directory is the temp folder (Windows cannot remove it then): the
 -- last step stops it, and after a red step ESLINT_D_PPID ends it with this child editor. From 15.1 on a server belongs
 -- to one folder; an older one is shared, and stopping it would stop the user's, so eslint_d has to be 15.1 or newer.
+-- It also belongs to one environment (15.1 hashes all of it): the sheet starts and stops it through `spawn_capture`, as
+-- the command does. `vim.system` adds $NVIM, which would be another server.
 -- The server is started before the command: eslint_d gives up after 2 s, which a cold start can exceed.
 -- Without the two programs the sheet ends n/a with the reason. No `feature`: no runner has them, and a skipped feature
 -- sheet is red under CI.
@@ -62,12 +64,16 @@ return {
       _G.said = function(text) return vim.fn.execute("messages"):find(text, 1, true) ~= nil end
       require("lsp").setup({ servers = { "lua_ls" } })
       vim.cmd.cd(vim.fn.fnameescape(root))
-      -- `eslint_d start|stop` for this project, started as the command starts it
+      -- `eslint_d start|status|stop` for this project, in the environment the command gives it
       _G.eslint_d = function(command)
         local bin = require("lsp.tools.eslint_prettier.eslint").get_eslint_bin()
         local argv = assert(require("lsp.core.safe_cmd").argv(bin, { command }))
-        local out = vim.system(argv, { cwd = root, text = true }):wait(8000)
-        return out.code == 0, vim.trim((out.stdout or "") .. (out.stderr or ""))
+        local out
+        local opts = { cwd = root, timeout_ms = 7000 }
+        require("lib.nvim.cross.uv.spawn_capture")(argv, opts, function(result) out = result end)
+        vim.wait(8000, function() return out ~= nil end, 20)
+        if not out then return false, "no answer" end
+        return out.ok, vim.trim(out.stdout .. out.stderr)
       end]],
       note = "a project with an eslint and a prettier config; a user with lua_ls only (no ts_ls of the machine starts)",
     },
@@ -102,10 +108,15 @@ return {
       note = "and both changes are in the buffer, which is not modified",
     },
     {
-      lua = [[local ok, said = _G.eslint_d("stop")
-      if not ok then error("eslint_d stop: " .. said, 0) end]],
-      timeout = 10000,
-      note = "stop the server of this project, so that its folder can be removed",
+      -- `stop` answers 0 without a server too, so its state is asked before and after
+      lua = [[local _, before = _G.eslint_d("status")
+      if not before:find("Running (", 1, true) then error("no server to stop: " .. before, 0) end
+      local ok, said = _G.eslint_d("stop")
+      if not ok then error("eslint_d stop: " .. said, 0) end
+      local _, after = _G.eslint_d("status")
+      if not after:find("Not running", 1, true) then error("after the stop: " .. after, 0) end]],
+      timeout = 25000,
+      note = "the server is there and stops, so that the folder of the project can be removed",
     },
   },
   manual = {
