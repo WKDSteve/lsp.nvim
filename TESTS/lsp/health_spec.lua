@@ -326,26 +326,39 @@ describe("lsp.health", function()
     end)
   end)
 
-  it("says whether nvim-web-devicons is there, as information when it is not", function()
+  it("says whether nvim-web-devicons is there, without loading it", function()
     local module = "nvim-web-devicons"
     local loaded, preload = package.loaded[module], package.preload[module]
-
+    local req = require("lib.nvim.require")
+    local real, there, loads = req.installed, false, 0
+    local asked = {}
+    req.installed = function(mod, opts)
+      if mod == module then
+        asked[#asked + 1] = opts and opts.repo
+      end
+      return there
+    end
     package.loaded[module] = nil
     package.preload[module] = function()
-      error("module not found", 0)
+      loads = loads + 1
+      return {}
     end
+
     local ok_missing, err_missing = pcall(setup({}).check)
     local missing = find("nvim-web-devicons not installed")
 
-    package.loaded[module] = {}
+    there = true
     local ok_found, err_found = pcall(setup({}).check)
     local found = find("nvim-web-devicons found")
 
+    req.installed = real
     package.loaded[module], package.preload[module] = loaded, preload
     assert(ok_missing, err_missing)
     assert(ok_found, err_found)
     assert.are.equal("info", missing and missing.level)
     assert.are.equal("ok", found and found.level)
+    assert.are.same({ module, module }, asked)
+    assert.are.equal(0, loads)
   end)
 
   describe("telescope.nvim", function()
@@ -393,18 +406,18 @@ describe("lsp.health", function()
         return there
       end
 
-      local health = setup({})
-      health.check()
+      local ok_missing, err_missing = pcall(setup({}).check)
       local docmap_missing = find("docmap.nvim not installed")
       local gopath_missing = find("gopath.nvim not installed")
 
       there = true
-      health = setup({})
-      health.check()
+      local ok_found, err_found = pcall(setup({}).check)
       local docmap_found = find("docmap.nvim found")
       local gopath_found = find("gopath.nvim found")
       req.installed = real
 
+      assert(ok_missing, err_missing)
+      assert(ok_found, err_found)
       assert.are.equal("info", docmap_missing and docmap_missing.level)
       assert.are.equal("info", gopath_missing and gopath_missing.level)
       assert.are.equal("ok", docmap_found and docmap_found.level)
