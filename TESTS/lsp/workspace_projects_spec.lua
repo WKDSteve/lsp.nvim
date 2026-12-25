@@ -669,6 +669,176 @@ describe("lsp.core.workspace_projects", function()
     end)
   end)
 
+  -- Neovim resolves the folder of a buffer's name, and the workspace root comes from it; the project keeps the name of
+  -- the link it was given by.
+  describe("a project behind a link", function()
+    local KEY = "textDocument/publishDiagnostics"
+    local link, linked, why, realpath, real_handler, real_get_client_by_id
+    local looked, replayed
+
+    before_each(function()
+      link = tmp .. "/link"
+      linked, why = uv.fs_symlink(vault, link, { dir = true, junction = true })
+      looked, replayed, realpath = 0, {}, uv.fs_realpath
+      ---@diagnostic disable-next-line: duplicate-set-field
+      uv.fs_realpath = function(...)
+        looked = looked + 1
+        return realpath(...)
+      end
+      real_handler, real_get_client_by_id = vim.lsp.handlers[KEY], vim.lsp.get_client_by_id
+      vim.lsp.handlers[KEY] = function(_, result)
+        replayed[#replayed + 1] = file_uri.to_fname(result.uri)
+      end
+      ---@diagnostic disable-next-line: duplicate-set-field
+      vim.lsp.get_client_by_id = function(id)
+        return { id = id }
+      end
+    end)
+
+    after_each(function()
+      uv.fs_realpath = realpath
+      vim.lsp.handlers[KEY], vim.lsp.get_client_by_id = real_handler, real_get_client_by_id
+      if linked then
+        uv.fs_unlink(link)
+      end
+    end)
+
+    ---@return boolean
+    local function no_links()
+      if not linked then
+        print("n/a  this system lets the account make no link to a folder: " .. tostring(why))
+      end
+      return not linked
+    end
+
+    ---@param file string
+    ---@return boolean held
+    local function push(file)
+      local range = { start = { line = 0, character = 0 }, ["end"] = { line = 0, character = 1 } }
+      return projects.hold_push(nil, {
+        uri = file_uri.from_fname(file),
+        diagnostics = { { range = range, message = "m" } },
+      }, { client_id = 7, method = KEY }, nil)
+    end
+
+    it("is switched by the config, for the files as Neovim names them", function()
+      if no_links() then
+        return
+      end
+      projects.seed({ [link] = false })
+      assert.is_false((projects.state_of(vault .. "/a.md")))
+      assert.is_false((projects.state_of(link .. "/a.md")))
+      assert.is_false((projects.effective(vault, true)))
+      assert.is_nil((projects.state_of(vault .. "-old/a.md")))
+      assert.is_true(push(vault .. "/a.md"))
+      assert.are.same({ { path = link, enabled = false } }, projects.list())
+    end)
+
+    it("has one switch, whichever way it is named", function()
+      if no_links() then
+        return
+      end
+      projects.set(link, false)
+      projects.set(vault, true)
+      assert.is_true((projects.state_of(vault .. "/a.md")))
+      assert.is_true((projects.state_of(link .. "/a.md")))
+      assert.are.equal(1, #projects.list())
+      assert.is_true(projects.clear(link, true))
+      assert.is_nil((projects.state_of(vault .. "/a.md")))
+      assert.are.same({}, projects.list())
+
+      -- in the config the folder's own name counts, in whatever order the map is read
+      projects = reload()
+      projects.seed({ [vault] = true, [link] = false })
+      assert.is_true((projects.state_of(vault .. "/a.md")))
+    end)
+
+    it("lets what was held go when it is switched back on, and clears it when off", function()
+      if no_links() then
+        return
+      end
+      projects.set(link, false)
+      assert.is_true(push(vault .. "/a.md"))
+      projects.set(link, true)
+      assert.are.same({ vault .. "/a.md" }, replayed)
+      assert.are.equal(0, projects.held_count())
+
+      local ns = vim.api.nvim_create_namespace("workspace_projects_spec_link")
+      local closed = vim.fn.bufadd(vault .. "/b.md")
+      vim.diagnostic.set(ns, closed, { { lnum = 0, col = 0, message = "x" } })
+      projects.set(link, false)
+      assert.are.equal(0, #vim.diagnostic.get(closed))
+    end)
+
+    it("knows an open file under either name", function()
+      if no_links() then
+        return
+      end
+      projects.set(link, false)
+      assert.is_true(push(link .. "/a.md"), "nobody has it open")
+      local bufnr = open_buf(vault .. "/a.md")
+      projects.release_buffer({ id = 7 }, bufnr)
+      assert.are.same({ link .. "/a.md" }, replayed)
+      assert.is_false(push(link .. "/a.md"), "it is open now")
+    end)
+
+    it("is found when it is typed, and contains the workspace of a client", function()
+      if no_links() then
+        return
+      end
+      local path = assert(projects.resolve(link))
+      assert.are.equal(link, path)
+      assert.is_true(projects.contains(path, vault .. "/a.md"))
+      assert.is_true(projects.contains(vault, link .. "/a.md"))
+      assert.is_false(projects.contains(path, plugin .. "/x.lua"))
+      projects.set(vault, false)
+      assert.is_false(
+        (projects.effective(path, true)),
+        "the status of the project by its other name"
+      )
+    end)
+
+    it("follows a link that leads elsewhere once it is set again", function()
+      if no_links() then
+        return
+      end
+      projects.set(link, false)
+      uv.fs_unlink(link)
+      assert(uv.fs_symlink(plugin, link, { dir = true, junction = true }))
+      projects.set(link, false)
+      assert.is_false((projects.state_of(plugin .. "/x.lua")))
+      assert.is_nil((projects.state_of(vault .. "/a.md")))
+    end)
+
+    it("is resolved when it is set, never for a file", function()
+      if no_links() then
+        return
+      end
+      projects.seed({ [link] = false })
+      assert.are.equal(1, looked, "once for the project")
+      local bufnr = open_buf(vault .. "/b.md")
+      looked = 0
+      for i = 1, 50 do
+        local file = ("%s/%d.md"):format(vault, i)
+        projects.contains(link, file)
+        projects.state_of(file)
+        projects.effective(file, true)
+        projects.key(file)
+        assert.is_true(push(file))
+      end
+      push(vault .. "/b.md")
+      projects.release_buffer({ id = 7 }, bufnr)
+      projects.release(link, true)
+      projects.purge(link, true)
+      assert.are.equal(0, looked, "none for its files")
+    end)
+
+    it("on another computer is not looked at", function()
+      projects.seed({ ["//lsp-spec.invalid/share/vault"] = false })
+      assert.are.equal(0, looked)
+    end)
+  end)
+
   describe("lsp.core.handlers integration", function()
     local KEY = "textDocument/publishDiagnostics"
     local received, real_handler, real_get_client_by_id

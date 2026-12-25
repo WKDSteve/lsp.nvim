@@ -37,6 +37,16 @@
 --- is given, so a file that happens to live under a folder literally named
 --- `$HOME` would otherwise be matched against the wrong project.
 ---
+--- ## A project behind a link
+---
+--- A project may be named through a symlink or junction, while Neovim resolves
+--- the folder of a buffer's name (and with it the workspace root). So a project
+--- is resolved once, when it is set, seeded or typed (`learn`), and both
+--- spellings are kept. Everything that takes a *file* -- `contains`,
+--- `state_of`, `hold_push`, `release_buffer` -- only compares strings: it runs
+--- per pushed diagnostic and must not touch the disk. The price: a link that is
+--- pointed elsewhere counts once the project is set again.
+---
 ---@see lsp.core.workspace_diagnostics
 ---@see lsp.core.handlers
 
@@ -52,7 +62,7 @@ local IS_WIN = vim.fn.has("win32") == 1
 M.REPLAY_CHUNK = 100
 
 ---@class LspNvim.WorkspaceProjects.Override
----@field path string # Normalized project folder, original casing.
+---@field path string # Normalized project folder as it was named, original casing.
 ---@field enabled boolean
 
 ---@class LspNvim.WorkspaceProjects.Held
@@ -60,10 +70,15 @@ M.REPLAY_CHUNK = 100
 ---@field result table
 ---@field ctx table
 ---@field conf table|nil
+---@field file string # The file as the server spelled it, normalized and folded.
 
---- Overrides keyed by the case-folded path (see `fold`).
+--- Overrides keyed by the case-folded path (see `fold`). A project behind a
+--- link is in here under both spellings, with one and the same override.
 ---@type table<string, LspNvim.WorkspaceProjects.Override>
 local overrides = {}
+--- The projects named through a link: spelling -> resolved folder, both folded.
+---@type table<string, string>
+local links = {}
 ---@type boolean
 local seeded = false
 
@@ -72,8 +87,8 @@ local seeded = false
 --- the entries of clients that are gone (a restarted server gets a new id and
 --- would otherwise leave its old ones behind for the session).
 ---
---- The file key is the normalized, case-folded path (`M.key`), not the URI the
---- server sent: a server and Neovim spell one file differently -- measured on
+--- The file key is the normalized, case-folded path (`M.key`) with a known link
+--- resolved (`place`), not the URI the server sent: a server and Neovim spell one file differently -- measured on
 --- Windows, `file:///E:/x` from a server against `file:///e:/x` from
 --- Neovim -- and `release_buffer` has a buffer, not a URI, to
 --- look the push up by.
@@ -131,14 +146,51 @@ local function within(path, dir)
   return path:sub(1, #prefix) == prefix
 end
 
+---@internal
+--- Resolve the project `p` and remember where it leads. The one place that looks
+--- at the disk, and only for a name a person or a config file gave. A project on
+--- another computer is not looked at.
+---@param p string # Normalized, not folded.
+---@return string key # `p` folded.
+---@return string real # The resolved folder, folded; `key` when there is no link.
+local function learn(p)
+  local key = fold(p)
+  local real = key
+  if p:sub(1, 2) ~= "//" then
+    real = fold(norm(require("lib.nvim.fs.normkey")(p)))
+  end
+  links[key] = real ~= key and real or nil
+  return key, real
+end
+
+---@internal
+--- `folded` with the link of a known project in it resolved. No disk access.
+---@param folded string
+---@return string
+local function place(folded)
+  local best ---@type string|nil
+  for link in pairs(links) do
+    if within(folded, link) and (best == nil or #link > #best) then
+      best = link
+    end
+  end
+  if best == nil then
+    return folded
+  end
+  local rest = folded:sub(#best + 1)
+  return rest == "" and links[best] or (links[best]:gsub("/$", "") .. rest)
+end
+
 --- Whether `path` is `dir` or lies below it, ignoring separator style and, on
---- Windows, case. Neither is expanded: `dir` is a project as `resolve` or
+--- Windows, case. A project that is a link counts under both spellings, once it
+--- went through `resolve`, `set` or `seed`; the disk is not asked here. Neither is expanded: `dir` is a project as `resolve` or
 --- `list` returned it, `path` is a file.
 ---@param dir string
 ---@param path string
 ---@return boolean
 function M.contains(dir, path)
-  return within(fold(norm(path)), fold(norm(dir)))
+  local file, project = fold(norm(path)), fold(norm(dir))
+  return within(file, project) or within(place(file), links[project] or project)
 end
 
 --- A key two spellings of one file agree on: separators unified, `.`/`..`
@@ -150,10 +202,9 @@ end
 ---
 --- `lib.nvim.fs.normkey` was checked first and is not used, for two reasons.
 --- By default it resolves through `uv.fs_realpath`: a syscall per call, and this
---- runs once per pushed diagnostic; and it resolves symlinks and junctions in
---- the file's path while the override keys are never resolved, so the two sides
---- would disagree wherever a junction is involved (a `REPOS_DIR` of junctions is
---- how this config is tested). With `realpath = false` it does no work of the
+--- runs once per pushed diagnostic. Only the projects are resolved, once each
+--- (`learn`); a junction in a file's path that no project names stays as it is.
+--- With `realpath = false` it does no work of the
 --- kind this needs: it does not fold the case of the path (Windows compares it
 --- case-insensitively) and does not resolve `..`.
 ---@param path string
@@ -190,6 +241,35 @@ end
 -- State
 -- --------------------------------------------------------------------------
 
+---@internal
+---@param o LspNvim.WorkspaceProjects.Override
+---@return nil
+local function forget(o)
+  for key, other in pairs(overrides) do
+    if other == o then
+      overrides[key] = nil
+    end
+  end
+end
+
+---@internal
+--- Store the override of `p` under both spellings. One project has one override,
+--- whichever way it is named; the last one counts.
+---@param p string # Normalized, absolute.
+---@param enabled boolean
+---@param key string # Both from `learn`.
+---@param real string
+---@return nil
+local function store(p, enabled, key, real)
+  local before = overrides[key]
+  if before ~= nil and overrides[real] ~= before then
+    forget(before) -- the link leads to another folder than it did
+  end
+  local o = overrides[real] or {}
+  o.path, o.enabled = p, enabled
+  overrides[key], overrides[real] = o, o
+end
+
 --- Seed the overrides from config. Once, like `workspace_diagnostics.seed`: a
 --- runtime change must not be clobbered by a later re-entry into setup.
 ---
@@ -206,18 +286,45 @@ function M.seed(map)
     return ignored
   end
   seeded = true
+  local entries = {} ---@type { path: string, enabled: boolean, key: string, real: string }[]
   for path, enabled in pairs(type(map) == "table" and map or {}) do
     if type(path) == "string" and path ~= "" and type(enabled) == "boolean" then
       local p = norm(path, true)
       if is_absolute(p) then
-        overrides[fold(p)] = { path = p, enabled = enabled }
+        local key, real = learn(p)
+        entries[#entries + 1] = { path = p, enabled = enabled, key = key, real = real }
       else
         ignored[#ignored + 1] = path
       end
     end
   end
+  -- A folder that is named twice, once through a link: its own name counts.
+  table.sort(entries, function(a, b)
+    local a_linked, b_linked = a.key ~= a.real, b.key ~= b.real
+    if a_linked ~= b_linked then
+      return a_linked
+    end
+    return a.path < b.path
+  end)
+  for _, entry in ipairs(entries) do
+    store(entry.path, entry.enabled, entry.key, entry.real)
+  end
   table.sort(ignored)
   return ignored
+end
+
+---@internal
+--- The most specific override that covers `folded` as it is spelled.
+---@param folded string
+---@return LspNvim.WorkspaceProjects.Override|nil
+local function governing(folded)
+  local best ---@type string|nil
+  for key in pairs(overrides) do
+    if within(folded, key) and (best == nil or #key > #best) then
+      best = key
+    end
+  end
+  return best and overrides[best] or nil
 end
 
 ---@internal
@@ -226,16 +333,11 @@ end
 ---@return boolean|nil enabled
 ---@return string|nil project
 local function state_of_folded(folded)
-  local best ---@type string|nil
-  for key in pairs(overrides) do
-    if within(folded, key) and (best == nil or #key > #best) then
-      best = key
-    end
-  end
-  if best == nil then
+  local o = governing(folded) or governing(place(folded))
+  if o == nil then
     return nil, nil
   end
-  return overrides[best].enabled, overrides[best].path
+  return o.enabled, o.path
 end
 
 --- The override that governs the file or folder `path`: the most specific
@@ -279,9 +381,12 @@ end
 --- All overrides, sorted by path.
 ---@return LspNvim.WorkspaceProjects.Override[]
 function M.list()
-  local out = {}
+  local out, seen = {}, {}
   for _, o in pairs(overrides) do
-    out[#out + 1] = { path = o.path, enabled = o.enabled }
+    if not seen[o] then
+      seen[o] = true
+      out[#out + 1] = { path = o.path, enabled = o.enabled }
+    end
   end
   table.sort(out, function(a, b)
     return a.path < b.path
@@ -324,7 +429,9 @@ function M.resolve(arg)
   if vim.fn.isdirectory(candidate) ~= 1 then
     return nil, ("not a directory: %s"):format(candidate)
   end
-  return norm(vim.fn.fnamemodify(candidate, ":p")), nil
+  local path = norm(vim.fn.fnamemodify(candidate, ":p"))
+  learn(path)
+  return path, nil
 end
 
 --- The folders `resolve` would accept by bare name: the directories directly
@@ -355,7 +462,7 @@ end
 ---@return nil
 function M.set(project, value)
   local p = norm(project, true)
-  overrides[fold(p)] = { path = p, enabled = value and true or false }
+  store(p, value and true or false, learn(p))
   -- Every file under `p` is governed by this override or a more specific one,
   -- so the global switch cannot matter for what is released or purged here.
   if value then
@@ -375,10 +482,11 @@ end
 function M.clear(project, global)
   local p = norm(project, true)
   local key = fold(p)
-  if overrides[key] == nil then
+  local o = overrides[key] or overrides[links[key] or key]
+  if o == nil then
     return false
   end
-  overrides[key] = nil
+  forget(o)
   M.release(p, global)
   M.purge(p, global)
   return true
@@ -389,7 +497,7 @@ end
 -- --------------------------------------------------------------------------
 
 ---@internal
---- Whether a loaded buffer holds the file `folded` (normalized and folded).
+--- Whether a loaded buffer holds the file `folded` (from `place`).
 --- Compared by name rather than resolved through `lsp.core.uri.to_bufnr`, which
 --- would *create* the buffer.
 ---@param folded string
@@ -398,7 +506,7 @@ local function buffer_loaded(folded)
   for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
     if vim.api.nvim_buf_is_loaded(bufnr) then
       local name = vim.api.nvim_buf_get_name(bufnr)
-      if name ~= "" and fold(norm(name)) == folded then
+      if name ~= "" and place(fold(norm(name))) == folded then
         return true
       end
     end
@@ -441,14 +549,15 @@ function M.hold_push(err, result, ctx, conf)
   if state_of_folded(folded) ~= false then
     return false
   end
-  if buffer_loaded(folded) then
+  local key = place(folded)
+  if buffer_loaded(key) then
     return false
   end
 
-  local by_client = held[folded]
+  local by_client = held[key]
   if by_client == nil then
     by_client = {}
-    held[folded] = by_client
+    held[key] = by_client
   end
   -- A server that was restarted has a new id; its old push for this file can
   -- never be replayed (`replay` needs the client) and would sit here forever.
@@ -457,7 +566,7 @@ function M.hold_push(err, result, ctx, conf)
       by_client[id] = nil
     end
   end
-  by_client[ctx.client_id] = { err = err, result = result, ctx = ctx, conf = conf }
+  by_client[ctx.client_id] = { err = err, result = result, ctx = ctx, conf = conf, file = folded }
   return true
 end
 
@@ -500,20 +609,21 @@ end
 function M.release(project, global)
   ---@type LspNvim.WorkspaceProjects.Held[]
   local batch = {}
-  local dir = fold(norm(project))
-  for folded, by_client in pairs(held) do
-    if within(folded, dir) then
-      local governing = state_of_folded(folded)
-      if governing == nil then
-        governing = global
-      end
-      if governing then
-        for id, p in pairs(by_client) do
+  for key, by_client in pairs(held) do
+    for id, p in pairs(by_client) do
+      if M.contains(project, p.file) then
+        local allowed = state_of_folded(p.file)
+        if allowed == nil then
+          allowed = global
+        end
+        if allowed then
           batch[#batch + 1] = p
           by_client[id] = nil
         end
-        held[folded] = nil
       end
+    end
+    if next(by_client) == nil then
+      held[key] = nil
     end
   end
   replay_chunked(batch, 1)
@@ -535,12 +645,16 @@ function M.release_buffer(client, bufnr)
     return
   end
   local folded = fold(norm(name))
-  local by_client = held[folded]
+  local key = place(folded)
+  if held[key] == nil then
+    key = folded -- held before the link was known
+  end
+  local by_client = held[key]
   local p = by_client and by_client[client.id]
   if p then
     by_client[client.id] = nil
     if next(by_client) == nil then
-      held[folded] = nil
+      held[key] = nil
     end
     replay(p)
   end

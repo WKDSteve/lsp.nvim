@@ -642,6 +642,11 @@ attach = {
 - The most specific folder wins, and a file is governed by the folder that
   contains it (the folder itself included). `/x/vault` does not cover
   `/x/vault-old`.
+- A folder may be named through a symlink or junction. It is resolved once, when
+  the entry is read or the project is switched, and a file counts under both
+  names; a link that is pointed elsewhere counts once the project is set again.
+  A folder that is named twice has one switch: at startup its own name counts,
+  later the last command.
 - `false` does two things: the workspace is not populated -- the walk never
   starts, so the `max_files` warning cannot fire for it -- and a
   `publishDiagnostics` push for a file that is not open is held back. The second
@@ -662,7 +667,8 @@ attach = {
 - A project file (`.nvim-lsp.json`) may set the option too, **for its own
   folders only**: a key is `.` (the file's directory), a path relative to it, or
   an absolute path inside it. Anything else -- `../x`, `~`, `$VAR`, a path
-  elsewhere on the machine -- is dropped with a warning. A checkout you cloned
+  elsewhere on the machine, a link in the checkout that leads out of it -- is
+  dropped with a warning. A checkout you cloned
   is somebody else's file; it may say which of its own folders are too big for
   the scan, and must not switch workspace diagnostics off or on for any other
   project. Relative keys are turned into absolute paths before the merge, so
