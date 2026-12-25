@@ -11,12 +11,40 @@ local uv = vim.uv or vim.loop
 
 local M = {}
 
+--- Where a new file was asked for. The prompt for its name stays open while
+--- another window is entered, one with a directory of its own too.
+---@class LspAstro.Asked
+---@field win integer
+---@field buf integer
+---@field root string # The current directory of that window.
+
 ---@internal
---- `:edit` without expansion. `fnameescape` is not enough: on Windows a `$NAME`
---- in the path is expanded however it is escaped.
----@param path string
-local function edit(path)
-  vim.cmd({ cmd = "edit", args = { path }, magic = { file = false, bar = false } })
+---@return LspAstro.Asked
+local function asked_here()
+  return {
+    win = vim.api.nvim_get_current_win(),
+    buf = vim.api.nvim_get_current_buf(),
+    root = vim.fn.getcwd(),
+  }
+end
+
+---@internal
+--- `:edit` without expansion, in the window the file was asked for in.
+--- `fnameescape` is not enough: on Windows a `$NAME` in the path is expanded
+--- however it is escaped.
+---@param asked LspAstro.Asked
+---@param path string relative to `asked.root`
+local function edit(asked, path)
+  local ok, err = pcall(vim.api.nvim_win_call, asked.win, function()
+    vim.cmd({
+      cmd = "edit",
+      args = { asked.root .. "/" .. path },
+      magic = { file = false, bar = false },
+    })
+  end)
+  if not ok then
+    notify.warn(("Could not open %s: %s"):format(path, err))
+  end
 end
 
 --- Write `template` to `path`, creating the directories above it, and open it.
@@ -39,17 +67,29 @@ end
 --- name already refers to. `EEXIST` means someone else got there first (or
 --- the component/page already existed) -- the existing file is opened,
 --- untouched, rather than overwritten.
----@param path string
+---
+--- Nothing is created once the window it was asked for in is closed or shows
+--- another buffer: there is no place left to open it in.
+---@param asked LspAstro.Asked
+---@param path string relative to `asked.root`
 ---@param template string[]
 ---@return nil
-local function scaffold(path, template)
-  vim.fn.mkdir(vim.fn.fnamemodify(path, ":h"), "p")
+local function scaffold(asked, path, template)
+  if
+    not vim.api.nvim_win_is_valid(asked.win) or vim.api.nvim_win_get_buf(asked.win) ~= asked.buf
+  then
+    notify.warn("The window was closed or shows another file by now, not created: " .. path)
+    return
+  end
 
-  local fd, open_err = uv.fs_open(path, "wx", 420) -- O_CREAT|O_EXCL, mode 0644
+  local target = asked.root .. "/" .. path
+  vim.fn.mkdir(vim.fn.fnamemodify(target, ":h"), "p")
+
+  local fd, open_err = uv.fs_open(target, "wx", 420) -- O_CREAT|O_EXCL, mode 0644
   if not fd then
     if type(open_err) == "string" and open_err:match("^EEXIST") then
       notify.warn(path .. " already exists -- opening it instead of overwriting it")
-      edit(path)
+      edit(asked, path)
     else
       notify.warn("Could not create " .. path .. ": " .. tostring(open_err))
     end
@@ -57,18 +97,18 @@ local function scaffold(path, template)
   end
   uv.fs_close(fd)
 
-  if not pcall(vim.fn.writefile, template, path) then
-    -- `path` was already claimed above by the O_CREAT|O_EXCL open: left on
+  if not pcall(vim.fn.writefile, template, target) then
+    -- `target` was already claimed above by the O_CREAT|O_EXCL open: left on
     -- disk, that empty file makes every future call see EEXIST and treat
     -- this name as "already exists", so a transient write failure (read-only
     -- directory, full disk) would block every retry forever, even once the
     -- underlying problem is fixed. Release the claim so a retry can succeed.
-    uv.fs_unlink(path)
+    uv.fs_unlink(target)
     notify.warn("Could not write " .. path)
     return
   end
 
-  edit(path)
+  edit(asked, path)
 end
 
 ---@return nil
@@ -105,6 +145,7 @@ function M.setup()
 
   -- Create new component
   usercmd.create("AstroNewComponent", function(opts)
+    local asked = asked_here()
     local function create(name)
       if name == "" then
         return
@@ -123,7 +164,7 @@ function M.setup()
         "</div>",
       }
 
-      scaffold(path, template)
+      scaffold(asked, path, template)
     end
 
     if opts.args ~= "" then
@@ -138,6 +179,7 @@ function M.setup()
 
   -- Create new page
   usercmd.create("AstroNewPage", function(opts)
+    local asked = asked_here()
     local function create(name)
       if name == "" then
         return
@@ -160,7 +202,7 @@ function M.setup()
         "</Layout>",
       }
 
-      scaffold(path, template)
+      scaffold(asked, path, template)
     end
 
     if opts.args ~= "" then
