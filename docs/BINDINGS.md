@@ -243,13 +243,15 @@ the same functions as the routes above. Switch them off with
 | `:DiagNextQF` / `:DiagPrevQF` | `:Lsp diag next qf` / `:Lsp diag prev qf` |
 | `:DiagNextLoc` / `:DiagPrevLoc` | `:Lsp diag next loc` / `:Lsp diag prev loc` (the route follows `diagnostics.ui`, so it opens Trouble when that is the UI; the alias always jumps natively and takes a `[severity]`) |
 
-Two commands are **not** aliases and stay registered either way:
+Three commands are **not** aliases and stay registered either way:
 
 - `:LspDoctor` — a diagnostic tool with its own renderer and six reports, not an
   LSP control command. It is reachable as `:Lsp doctor` as well.
 - `:LspMdHints` — marksman-specific. Server commands do not belong in a global
   verb, which is also why `:TypeDef*`, `:EslintFix`, `:AstroDevStart`,
   `:MdFormat` and `:LuaLsReloadLibrary` are untouched: they are filetype-bound.
+- `:LspMobileDiagnostics` — a report on the mobile development toolchain. It has
+  no `:Lsp` route.
 
 `lsp.formatter.set()` publishes the instance the bootstrap built, so the
 formatter actions can find it again through `lsp.formatter.get()` without
