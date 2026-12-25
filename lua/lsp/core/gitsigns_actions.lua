@@ -20,6 +20,13 @@
 --- the command after the selection is gone), *Preview* -- which takes no range --
 --- on the first hunk the selection touches.
 ---
+--- **The place it was asked in.** The list can stay open while another window is
+--- entered, and gitsigns acts on the *current* buffer and cursor. So the window,
+--- the buffer, its `changedtick` and the cursor travel in the arguments as well,
+--- and the action goes back there. Once the window is closed or shows another
+--- buffer, or the text has changed -- the hunk may be another one then -- nothing
+--- is done and a warning says so.
+---
 --- **Why the kind is `refactor.gitsigns`.** The code-action indicator
 --- (`lsp.core.lightbulb`) lights on `quickfix` and `source` and treats an action
 --- with no kind as a match. A hunk action is neither a fix nor a source
@@ -44,6 +51,7 @@
 ---@see lsp.core.lightbulb
 
 local autocmd = require("lib.nvim.bindings.autocmd")
+local notify = require("lib.nvim.notify").create("[lsp.core.gitsigns_actions]")
 local util = require("lsp.core.util")
 
 local api = vim.api
@@ -60,12 +68,21 @@ M.GROUP = "lsp_nvim_gitsigns_actions"
 --- What an action is run for. Both fields are nil for a request at the cursor,
 --- which is what gitsigns' own actions default to acting on.
 ---@class LspGitsigns.RunContext
+---@field callback? fun(err: any) # Handed to gitsigns' own async actions, which call it once they are through.
 ---@field range? integer[] # `{ first, last }`, 1-based: the selection the action was offered for.
 ---@field bufnr? integer # The buffer it was offered for.
+
+--- Where an action was asked for.
+---@class LspGitsigns.Place
+---@field win integer
+---@field bufnr integer
+---@field tick integer # The buffer's `changedtick`.
+---@field cursor integer[] # `{ line, column }` as `nvim_win_get_cursor` gives it.
 
 ---@class LspGitsigns.Action
 ---@field id string
 ---@field title string
+---@field async? boolean # gitsigns goes on with it after the call has returned.
 ---@field run fun(gs: table, ctx: LspGitsigns.RunContext)
 
 ---@type boolean
@@ -168,17 +185,19 @@ M.ACTIONS = {
   {
     id = "stage_hunk",
     title = "Stage hunk",
+    async = true,
     -- A range stages the lines in it (gitsigns' `:'<,'>Gitsigns stage_hunk`);
     -- none stages the hunk under the cursor.
     run = function(gs, ctx)
-      gs.stage_hunk(ctx.range)
+      gs.stage_hunk(ctx.range, nil, ctx.callback)
     end,
   },
   {
     id = "reset_hunk",
     title = "Reset hunk",
+    async = true,
     run = function(gs, ctx)
-      gs.reset_hunk(ctx.range)
+      gs.reset_hunk(ctx.range, nil, ctx.callback)
     end,
   },
   {
@@ -209,13 +228,53 @@ local function is_selection(range)
   return range.start.line ~= range["end"].line or range.start.character ~= range["end"].character
 end
 
+--- The place a request comes from: the current window when it shows the buffer.
+---@internal
+---@param bufnr integer
+---@param range table
+---@return LspGitsigns.Place
+local function asked_in(bufnr, range)
+  local win = api.nvim_get_current_win()
+  if api.nvim_win_get_buf(win) ~= bufnr then
+    win = vim.fn.bufwinid(bufnr)
+  end
+  return {
+    win = win,
+    bufnr = bufnr,
+    tick = api.nvim_buf_get_changedtick(bufnr),
+    cursor = win ~= -1 and api.nvim_win_get_cursor(win) or { range.start.line + 1, 0 },
+  }
+end
+
+--- Go back to the place an action was asked in, or say why nothing is done.
+---@internal
+---@param place LspGitsigns.Place
+---@param title string
+---@return boolean ok
+local function go_back(place, title)
+  local why
+  if not (api.nvim_win_is_valid(place.win) and api.nvim_win_get_buf(place.win) == place.bufnr) then
+    why = "the window was closed or shows another file by now"
+  elseif api.nvim_buf_get_changedtick(place.bufnr) ~= place.tick then
+    why = "the text has changed since"
+  end
+  if why then
+    notify.warn(("%s: nothing done, %s"):format(title, why))
+    return false
+  end
+  api.nvim_set_current_win(place.win)
+  api.nvim_win_set_cursor(place.win, place.cursor)
+  return true
+end
+
 --- The `CodeAction`s for a `textDocument/codeAction` request.
 ---
---- For a selection the commands carry it (`{ first, last }`, 1-based): the
---- picker runs them after it has closed, when the selection is gone and the
---- cursor is wherever the selection ended. A request at the cursor carries
---- nothing, because gitsigns then acts on the hunk under the cursor -- a range
---- of one line would stage that line rather than the hunk.
+--- The commands carry the place they were asked in, and for a selection its
+--- lines (`first` and `last`, 1-based): the picker runs them after it has
+--- closed, when the selection is gone and the cursor is wherever the selection
+--- ended. A request at the cursor carries no lines, because gitsigns then acts
+--- on the hunk under the cursor -- a range of one line would stage that line
+--- rather than the hunk.
 ---@param params table
 ---@return table[]
 function M.code_actions(params)
@@ -225,10 +284,10 @@ function M.code_actions(params)
     return {}
   end
 
-  ---@type table[]|nil
-  local arguments = nil
+  ---@type { place: LspGitsigns.Place, first?: integer, last?: integer }
+  local offered = { place = asked_in(bufnr, range) }
   if is_selection(range) then
-    arguments = { { first = range.start.line + 1, last = range["end"].line + 1 } }
+    offered.first, offered.last = range.start.line + 1, range["end"].line + 1
   end
 
   ---@type table[]
@@ -240,11 +299,46 @@ function M.code_actions(params)
       command = {
         title = action.title,
         command = "lsp_nvim.gitsigns." .. action.id,
-        arguments = arguments,
+        arguments = { offered },
       },
     }
   end
   return out
+end
+
+--- How long an async action of gitsigns is waited for, in milliseconds.
+---@type integer
+local ASYNC_WAIT = 1000
+
+--- Run an action where it was asked for.
+---
+--- gitsigns looks at the current window's cursor again after it has yielded, so
+--- its async actions are waited for: left alone, a window entered in between
+--- would decide which hunk is staged or thrown away.
+---@internal
+---@param action LspGitsigns.Action
+---@param gs table
+---@param ctx LspGitsigns.RunContext
+---@param place LspGitsigns.Place|nil
+---@return nil
+local function run_action(action, gs, ctx, place)
+  if place and not go_back(place, action.title) then
+    return
+  end
+  if not (place and action.async) then
+    return action.run(gs, ctx)
+  end
+  local done = false
+  ctx.callback = function(err)
+    done = true
+    if err then
+      notify.error(("%s: %s"):format(action.title, tostring(err)))
+    end
+  end
+  action.run(gs, ctx)
+  vim.wait(ASYNC_WAIT, function()
+    return done
+  end, 5)
 end
 
 ---@internal
@@ -270,10 +364,11 @@ local function commands()
         then
           run_ctx.range = { offered.first, offered.last }
         end
+        local place = type(offered) == "table" and offered.place or nil
         -- Scheduled: the picker that ran the action is still closing, and
         -- gitsigns acts on the *current* buffer and cursor.
         vim.schedule(function()
-          action.run(gs, run_ctx)
+          run_action(action, gs, run_ctx, place)
         end)
       end
     end

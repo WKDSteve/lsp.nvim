@@ -179,7 +179,9 @@ describe("lsp.core.gitsigns_actions", function()
     it("carries no range for a request at the cursor", function()
       hunks = { { added = { start = 3, count = 2 } } }
       for _, action in ipairs(gs_actions.code_actions(params(2, 2))) do
-        assert.is_nil(action.command.arguments, action.title)
+        local offered = action.command.arguments[1]
+        assert.is_nil(offered.first, action.title)
+        assert.is_nil(offered.last, action.title)
       end
     end)
 
@@ -190,7 +192,8 @@ describe("lsp.core.gitsigns_actions", function()
       local out = gs_actions.code_actions(params(1, 4))
       assert.are.equal(3, #out)
       for _, action in ipairs(out) do
-        assert.are.same({ { first = 2, last = 5 } }, action.command.arguments, action.title)
+        local offered = action.command.arguments[1]
+        assert.are.same({ 2, 5 }, { offered.first, offered.last }, action.title)
       end
     end)
 
@@ -199,7 +202,8 @@ describe("lsp.core.gitsigns_actions", function()
       local p = params(2, 2)
       p.range["end"].character = 1
       for _, action in ipairs(gs_actions.code_actions(p)) do
-        assert.are.same({ { first = 3, last = 3 } }, action.command.arguments, action.title)
+        local offered = action.command.arguments[1]
+        assert.are.same({ 3, 3 }, { offered.first, offered.last }, action.title)
       end
     end)
   end)
@@ -726,5 +730,143 @@ describe("lsp.core.gitsigns_actions", function()
       assert.are.equal(1, seen.preview_line)
       vim.api.nvim_buf_delete(other, { force = true })
     end)
+  end)
+
+  -- The list can stay open while another window is entered, and gitsigns acts on
+  -- the current buffer and cursor: "Reset hunk" threw the changes of the file
+  -- away that was entered, not those of the file it was asked in.
+  describe("answered from another window", function()
+    ---@type integer, integer, string[]
+    local asked_win, other_win, said
+    ---@type { id: string, buf: integer, line: integer }[]
+    local acted
+    ---@type boolean, function
+    local started, notify
+
+    before_each(function()
+      acted, said, started = {}, {}, false
+      hunks = { { added = { start = 3, count = 1 } } }
+      notify = vim.notify
+      ---@diagnostic disable-next-line: duplicate-set-field
+      vim.notify = function(msg)
+        said[#said + 1] = msg
+      end
+      --- As gitsigns does it: the buffer at once, the cursor after a yield.
+      ---@param id string
+      local function async(id)
+        return function(_, _, callback)
+          local buf = vim.api.nvim_get_current_buf()
+          started = true
+          vim.defer_fn(function()
+            local line = vim.api.nvim_win_get_cursor(0)[1]
+            acted[#acted + 1] = { id = id, buf = buf, line = line }
+            if callback then
+              callback()
+            end
+          end, 40)
+        end
+      end
+      local gs = package.loaded["gitsigns"]
+      gs.stage_hunk = async("stage_hunk")
+      gs.reset_hunk = async("reset_hunk")
+      gs.preview_hunk = function()
+        started = true
+        acted[#acted + 1] = {
+          id = "preview_hunk",
+          buf = vim.api.nvim_get_current_buf(),
+          line = vim.api.nvim_win_get_cursor(0)[1],
+        }
+      end
+
+      asked_win = vim.api.nvim_get_current_win()
+      vim.api.nvim_win_set_cursor(asked_win, { 3, 0 })
+      vim.cmd("new")
+      other_win = vim.api.nvim_get_current_win()
+      vim.api.nvim_buf_set_lines(0, 0, -1, false, { "1", "2", "3", "4", "5", "6" })
+      vim.api.nvim_win_set_cursor(other_win, { 6, 0 })
+      vim.api.nvim_set_current_win(asked_win)
+    end)
+
+    after_each(function()
+      vim.notify = notify
+    end)
+
+    --- Ask in the first window and hand back the answer to one of the actions.
+    ---@param id string
+    ---@return fun()
+    local function ask(id)
+      gs_actions.setup({ gitsigns = true })
+      vim.b[bufnr].gitsigns_status_dict = {}
+      vim.api.nvim_exec_autocmds("User", {
+        pattern = "GitSignsUpdate",
+        data = { buffer = bufnr },
+      })
+      vim.wait(2000, function()
+        return #vim.lsp.get_clients({ name = gs_actions.NAME, bufnr = bufnr }) > 0
+      end, 10)
+      local client = assert(vim.lsp.get_clients({ name = gs_actions.NAME, bufnr = bufnr })[1])
+      local response = client:request_sync("textDocument/codeAction", {
+        textDocument = { uri = file_uri.from_buf(bufnr) },
+        range = {
+          start = { line = 2, character = 0 },
+          ["end"] = { line = 2, character = 0 },
+        },
+        context = { diagnostics = {} },
+      }, 2000, bufnr)
+      for _, action in ipairs(assert(response).result) do
+        if action.command.command == "lsp_nvim.gitsigns." .. id then
+          return function()
+            client:exec_cmd(action.command, { bufnr = bufnr })
+          end
+        end
+      end
+      error("not offered: " .. id)
+    end
+
+    local function settle()
+      vim.wait(300, function()
+        return #acted > 0
+      end, 5)
+    end
+
+    for _, id in ipairs({ "stage_hunk", "reset_hunk", "preview_hunk" }) do
+      it(id .. " acts on the hunk it was asked for", function()
+        local answer = ask(id)
+        vim.api.nvim_set_current_win(other_win)
+        answer()
+        settle()
+        assert.are.same({ { id = id, buf = bufnr, line = 3 } }, acted)
+      end)
+
+      it(id .. " does nothing once the text has changed", function()
+        local answer = ask(id)
+        vim.api.nvim_buf_set_lines(bufnr, 0, 0, false, { "new" })
+        answer()
+        settle()
+        assert.are.same({}, acted)
+        assert.is_truthy(table.concat(said):find("nothing done, the text has changed", 1, true))
+      end)
+
+      it(id .. " does nothing once the window shows another file", function()
+        local answer = ask(id)
+        vim.api.nvim_win_set_buf(asked_win, vim.api.nvim_win_get_buf(other_win))
+        answer()
+        settle()
+        assert.are.same({}, acted)
+        assert.is_truthy(table.concat(said):find("nothing done, the window was closed", 1, true))
+      end)
+    end
+
+    for _, id in ipairs({ "stage_hunk", "reset_hunk" }) do
+      it(id .. " is through before another window can be entered", function()
+        ask(id)()
+        vim.wait(1000, function()
+          return started
+        end, 1)
+        vim.api.nvim_set_current_win(other_win)
+        settle()
+        assert.are.same({ { id = id, buf = bufnr, line = 3 } }, acted)
+      end)
+    end
   end)
 end)
