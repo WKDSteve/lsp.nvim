@@ -245,6 +245,11 @@ local function try_client_providers(client, params, providers, opts)
           if opts.settled and opts.settled() then
             return
           end
+          -- The popup opens at the cursor and may take the focus: not over the
+          -- window gone to while the server was asked.
+          if opts.left and opts.left(true) then
+            return
+          end
 
           -- build title as "path:line:col" (compact display_path plus numeric position)
           local title = footer or ""
@@ -319,9 +324,9 @@ local function try_client_providers(client, params, providers, opts)
         local rparams = vim.deepcopy(params)
         rparams.context = rparams.context or {}
         rparams.context.includeDeclaration = true
-        pcall(client.request, client, method, rparams, handler, vim.api.nvim_get_current_buf())
+        pcall(client.request, client, method, rparams, handler, from)
       else
-        pcall(client.request, client, method, params, handler, vim.api.nvim_get_current_buf())
+        pcall(client.request, client, method, params, handler, from)
       end
     end)
   end
@@ -348,6 +353,24 @@ function M.try_providers(clients, params, opts)
   end
 
   local bufnr = api.nvim_get_current_buf()
+  local asked_win = api.nvim_get_current_win()
+
+  local told = false
+  --- Is the cursor in another window or buffer than the one it was asked in?
+  --- `found` says so once, for a popup asked for by key: the one that follows
+  --- typing goes without a word, as the signature itself does.
+  ---@param found? boolean
+  ---@return boolean
+  local function left(found)
+    if api.nvim_get_current_win() == asked_win and api.nvim_get_current_buf() == bufnr then
+      return false
+    end
+    if found and mode == "n" and not told then
+      told = true
+      notify.info("[signature_help] fallback: found, not shown since you moved on")
+    end
+    return true
+  end
 
   -- iterate clients one by one; try providers on each until one produces output
   local ci = 1
@@ -358,7 +381,7 @@ function M.try_providers(clients, params, opts)
 
   local function next_client()
     -- A client given up on has answered after all: no one else is needed.
-    if answered then
+    if answered or left() then
       return
     end
     local client = clients[ci]
@@ -425,6 +448,7 @@ function M.try_providers(clients, params, opts)
       settled = function()
         return answered
       end,
+      left = left,
     })
   end
 
