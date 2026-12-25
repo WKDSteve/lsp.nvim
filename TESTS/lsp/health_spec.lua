@@ -348,6 +348,34 @@ describe("lsp.health", function()
     assert.are.equal("ok", found and found.level)
   end)
 
+  describe("telescope.nvim", function()
+    it("is information when missing and ok when installed, without loading it", function()
+      local req = require("lib.nvim.require")
+      local real, there = req.installed, false
+      local asked = {}
+      req.installed = function(mod, opts)
+        if mod == "telescope" then
+          asked[#asked + 1] = opts and opts.repo
+        end
+        return there
+      end
+
+      local ok_missing, err_missing = pcall(setup({}).check)
+      local missing = find("telescope.nvim not installed")
+
+      there = true
+      local ok_found, err_found = pcall(setup({}).check)
+      local found = find("telescope.nvim found")
+      req.installed = real
+
+      assert(ok_missing, err_missing)
+      assert(ok_found, err_found)
+      assert.are.equal("info", missing and missing.level)
+      assert.are.equal("ok", found and found.level)
+      assert.are.same({ "telescope.nvim", "telescope.nvim" }, asked)
+    end)
+  end)
+
   -- The build-time half of this question lives in `keymaps_spec.lua`: no two
   -- catalogue entries claim the same key. That check never sees anything
   -- outside the catalogue, so it cannot catch a key the user or another

@@ -708,6 +708,13 @@ local function check_soft_dependencies()
       found = "it resolves env links in Markdown the way gP does",
       missing = "env links in Markdown use the simpler built-in resolver, without the path rules of gopath.nvim",
     },
+    {
+      mod = "telescope",
+      name = "telescope.nvim",
+      repo = "telescope.nvim",
+      found = "the Astro file and usage searches use it",
+      missing = "the Astro file searches use ui.kit's chooser, the usage search is not available",
+    },
   }
   local req_ok, req = pcall(require, "lib.nvim.require")
   for _, dep in ipairs(deps) do
