@@ -202,61 +202,67 @@ describe("lsp.completion.usage", function()
     end)
   end)
 
-  it(
-    "backs up a file that exists but fails to decode, instead of silently discarding it (ERR-11)",
-    function()
-      with_temp_state(function(_, store)
-        local json = require("lib.nvim.fs.json")
-        local real_read = json.read
-        local path = vim.fs.joinpath(vim.fn.stdpath("state"), "lsp_completion_usage.json")
-
-        -- "the file is missing" (json.read's own "read failed" prefix) must NOT
-        -- trigger a backup -- only "the file is there but did not decode" should.
-        json.read = function(p)
-          if p == path then
-            return nil, "invalid JSON: unexpected token near '{'"
-          end
-          return store[p]
-        end
-
-        local fs_mutate = require("lib.nvim.cross.fs.mutate")
-        local real_copy = fs_mutate.copy_file
-        local backups = {}
-        fs_mutate.copy_file = function(src, dst)
-          backups[#backups + 1] = { src = src, dst = dst }
-          return true
-        end
-
-        package.loaded["lsp.completion.usage"] = nil
-        local fresh = require("lsp.completion.usage")
-        fresh.count("ns", "anything") -- triggers load()
-
-        fs_mutate.copy_file = real_copy
-        json.read = real_read
-
-        assert.are.equal(1, #backups)
-        assert.are.equal(path, backups[1].src)
-        assert.are.equal(path .. ".corrupt", backups[1].dst)
-      end)
+  it("keeps every broken version of the state file before writing over it (ERR-11)", function()
+    local path = vim.fs.joinpath(vim.fn.stdpath("state"), "lsp_completion_usage.json")
+    vim.fn.mkdir(vim.fs.dirname(path), "p")
+    local function put(bytes)
+      local fh = assert(io.open(path, "wb"))
+      fh:write(bytes)
+      fh:close()
     end
-  )
+    local function get(name)
+      local fh = io.open(name, "rb")
+      if not fh then
+        return nil
+      end
+      local bytes = fh:read("*a")
+      fh:close()
+      return bytes
+    end
+    local function bump()
+      package.loaded["lsp.completion.usage"] = nil
+      return require("lsp.completion.usage").bump("ns", "alpha")
+    end
+    local original = get(path)
+    for _, name in ipairs({ path .. ".corrupt", path .. ".corrupt.2" }) do
+      vim.fn.delete(name)
+    end
+
+    put("{ broken one")
+    assert.is_true((bump()))
+    put("{ broken two")
+    assert.is_true((bump()))
+    assert.are.equal("{ broken one", get(path .. ".corrupt"))
+    assert.are.equal("{ broken two", get(path .. ".corrupt.2"))
+
+    local name = "lib.nvim.fs.quarantine"
+    local loaded, preload = package.loaded[name], package.preload[name]
+    package.loaded[name] = nil
+    package.preload[name] = function()
+      error("not there")
+    end
+    put("{ broken three")
+    local ok = bump()
+    package.loaded[name], package.preload[name] = loaded, preload
+    assert.is_false(ok)
+    assert.are.equal("{ broken three", get(path))
+
+    for _, leftover in ipairs({ path, path .. ".corrupt", path .. ".corrupt.2" }) do
+      vim.fn.delete(leftover)
+    end
+    if original then
+      put(original)
+    end
+    package.loaded["lsp.completion.usage"] = nil
+  end)
 
   it("does not back up a merely-missing file (ERR-11)", function()
     with_temp_state(function()
-      local fs_mutate = require("lib.nvim.cross.fs.mutate")
-      local real_copy = fs_mutate.copy_file
-      local calls = 0
-      fs_mutate.copy_file = function()
-        calls = calls + 1
-        return true
-      end
-
+      local path = vim.fs.joinpath(vim.fn.stdpath("state"), "lsp_completion_usage.json")
       package.loaded["lsp.completion.usage"] = nil
       local fresh = require("lsp.completion.usage")
       fresh.count("ns", "anything") -- store[path] is nil: an ordinary first run
-
-      fs_mutate.copy_file = real_copy
-      assert.are.equal(0, calls)
+      assert.is_nil(vim.uv.fs_stat(path .. ".corrupt"))
     end)
   end)
 end)
