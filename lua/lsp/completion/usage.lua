@@ -28,7 +28,6 @@
 ---@see lsp.languages.documentation.markdown_words
 
 local json = require("lib.nvim.fs.json")
-local fs_mutate = require("lib.nvim.cross.fs.mutate")
 
 local M = {}
 
@@ -45,17 +44,73 @@ local LEGACY_FILE = vim.fs.joinpath(vim.fn.stdpath("state"), "personal_names_usa
 local counts = nil
 
 ---@internal
---- Back up `STATE_FILE` once, before it is next overwritten, if it exists but
---- failed to *decode* -- as opposed to not existing at all, which is the
---- ordinary first run and needs no backup. `json.read` prefixes a missing or
---- unreadable file's error with "read failed"; anything else means the file
---- is there but is not valid JSON, and the load-modify-save cycle below would
---- otherwise silently discard its content the moment the next pick lands.
----@param err string|nil
-local function backup_if_corrupt(err)
-  if err and not err:match("^read failed") then
-    fs_mutate.copy_file(STATE_FILE, STATE_FILE .. ".corrupt")
+---@param raw string
+---@return boolean
+local function is_counts(raw)
+  local decoded = require("lib.nvim.json").decode((raw:gsub("^\239\187\191", "")))
+  return type(decoded) == "table"
+end
+
+---@internal
+--- Whether `path` may be written again. A file that is there but does not decode is first copied beside itself
+--- (`<path>.corrupt`, `.corrupt.2`, ...; `lib.nvim.fs.quarantine` never overwrites an earlier copy). When that
+--- copy cannot be made, or the file cannot be read, the answer is no and the file stays as it is.
+---@param path string
+---@param decodes fun(raw: string): boolean  whether these bytes are a file of this kind
+---@return boolean safe
+---@return string|nil backup  # set when the file was broken: the file that now holds its bytes
+---@return string|nil err  # set when it may not be written
+local function may_replace(path, decodes)
+  local uv = vim.uv or vim.loop
+  local stat, stat_err, code = uv.fs_stat(path)
+  if not stat then
+    if code == "ENOENT" then
+      return true
+    end
+    return false, nil, tostring(stat_err)
   end
+  if stat.type ~= "file" then
+    return false, nil, "not a file: " .. path
+  end
+  local fh, open_err = io.open(path, "rb")
+  if not fh then
+    return false, nil, tostring(open_err)
+  end
+  local raw, read_err = fh:read("*a")
+  fh:close()
+  if not raw then
+    return false, nil, tostring(read_err)
+  end
+  if raw == "" or decodes(raw) then
+    return true
+  end
+  local found, quarantine = pcall(require, "lib.nvim.fs.quarantine")
+  if not found then
+    return false, nil, "lib.nvim.fs.quarantine is missing, update lib.nvim"
+  end
+  local backup, ok, err = quarantine(path, raw)
+  if not ok then
+    return false, nil, tostring(err)
+  end
+  return true, backup
+end
+
+---@type table<string, true> # copies of broken state files the user was told about
+local told = {}
+
+---@internal
+--- `may_replace` for `STATE_FILE`, saying once where the bytes of a broken one went.
+---@return boolean safe
+---@return string|nil err
+local function keep_state()
+  local safe, backup, err = may_replace(STATE_FILE, is_counts)
+  if backup and not told[backup] then
+    told[backup] = true
+    require("lib.nvim.notify")
+      .create("[lsp.completion]")
+      .warn("usage counts are corrupt, original kept at " .. backup)
+  end
+  return safe, err
 end
 
 ---@internal
@@ -68,9 +123,10 @@ local function load()
     return counts
   end
 
-  local decoded, read_err = json.read(STATE_FILE)
+  local decoded = json.read(STATE_FILE)
+  local safe = true
   if type(decoded) ~= "table" then
-    backup_if_corrupt(read_err)
+    safe = keep_state()
   end
   local fresh = type(decoded) == "table" and decoded or {}
 
@@ -81,7 +137,9 @@ local function load()
     local legacy = json.read(LEGACY_FILE)
     if type(legacy) == "table" and next(legacy) ~= nil then
       fresh.personal_names = legacy
-      json.write(STATE_FILE, fresh)
+      if safe then
+        json.write(STATE_FILE, fresh)
+      end
     end
   end
 
@@ -114,15 +172,17 @@ function M.bump(ns, label)
   end
   local cached = load() -- ensures the one-time legacy migration has run
 
-  local decoded, read_err = json.read(STATE_FILE)
-  if type(decoded) ~= "table" then
-    backup_if_corrupt(read_err)
-  end
+  local decoded = json.read(STATE_FILE)
   ---@type table<string, table<string, integer>>
   local current = (type(decoded) == "table" and decoded) or cached
   current[ns] = current[ns] or {}
   current[ns][label] = (current[ns][label] or 0) + 1
   counts = current
+  -- a file that does not decode (or cannot be read) is only replaced once its bytes are kept
+  local safe, keep_err = keep_state()
+  if not safe then
+    return false, "not overwriting " .. STATE_FILE .. ": " .. tostring(keep_err)
+  end
   return json.write(STATE_FILE, current)
 end
 
