@@ -46,6 +46,22 @@ local function place()
   }
 end
 
+--- Did the user go on to something else? Says where the result is if so: a
+--- split or a float must not pull the focus away from it.
+---@param from LspTsTypeLookup.Place
+---@param symbol string
+---@param path string
+---@param lnum number
+---@return boolean
+local function moved_on(from, symbol, path, lnum)
+  local now = place()
+  if now.win == from.win and now.buf == from.buf and (now.mode == from.mode or now.mode == "n") then
+    return false
+  end
+  notify.info(("'%s' found, not opened since you moved on: %s:%d"):format(symbol, path, lnum))
+  return true
+end
+
 --- Request LSP workspace/symbol for given query.
 ---
 --- `cb` is called exactly once, with every answering client's results merged.
@@ -188,7 +204,9 @@ function M.go_to_type_definition_for(symbol)
       if loc then
         local fname, srow = loc_to_path_range(loc)
         if fname then
-          open_in_vsplit(fname, srow)
+          if not moved_on(from, symbol, fname, srow) then
+            open_in_vsplit(fname, srow)
+          end
           return
         end
       end
@@ -217,7 +235,7 @@ function M.peek_type_definition_for(symbol)
       return
     end
     local fname, srow, _, erow = loc_to_path_range(loc)
-    if not fname then
+    if not fname or moved_on(from, symbol, fname, srow) then
       return
     end
     local foreign = require("lsp.core.foreign")
@@ -334,13 +352,9 @@ local function show_match(symbol, res, from)
     return
   end
 
-  -- A split must not pull the focus away from what the user went on to do.
-  local now = place()
-  if now.win ~= from.win or now.buf ~= from.buf or (now.mode ~= from.mode and now.mode ~= "n") then
-    notify.info(("'%s' found, not opened since you moved on: %s:%d"):format(symbol, path, lnum))
-    return
+  if not moved_on(from, symbol, path, lnum) then
+    open_in_vsplit(path, lnum)
   end
-  open_in_vsplit(path, lnum)
 end
 
 --- Fallback: ripgrep in node_modules; opens first match in vsplit.
