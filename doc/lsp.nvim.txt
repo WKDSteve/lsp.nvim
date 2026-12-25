@@ -721,11 +721,12 @@ means adding a catalogue entry; nothing is hardcoded at the binding site.
 `scripts/gen_bindings.lua`, which CI checks, so the list cannot drift from the
 code.
 
-The `default` preset binds 57 entries; `minimal` binds the 33 that have no
-Neovim 0.11 equivalent (it drops 24: `grn`, `grt`, `]d`/`[d`, twelve of the
-fourteen prefixless `ls*` keys, the five `<leader>xl*` Trouble views, and the
-three leader keys added with the navigation features -- `<leader>xo`,
-`<leader>xa`, `<leader>tW`); `none` binds nothing.
+The `default` preset binds 60 entries (one more, `word_help`, has no default
+key); `minimal` binds the 34 that have no Neovim 0.11 equivalent (it drops 26
+keys: `grn`, `grt`, `gra`, `]d`/`[d`, twelve of the fourteen prefixless `ls*`
+keys, the five `<leader>xl*` Trouble views, `<leader>gtt`, and the three
+leader keys added with the navigation features -- `<leader>xo`, `<leader>xa`,
+`<leader>tW`); `none` binds nothing.
 
 `minimal` keeps two `ls*` keys, `lsc` and `lsC`: call hierarchy is the one
 thing in that family Neovim has no default for. So the 'timeoutlen' cost below
@@ -773,7 +774,7 @@ Two properties of the bound keys are worth knowing:
 ==============================================================================
 6. COMMANDS                                               *lsp.nvim-commands*
 
-One command with eighteen subcommands and <Tab> completion, built with
+One command with twenty-two subcommands and <Tab> completion, built with
 `lib.nvim.bindings.usercmd.composer`. The folding is done: the flat command
 family (:LspStatus, :LspLog, :LspInfo, :LspRecover, :LspStartHere,
 :LspStopHere, :LspRestartHere, :LspForceRestart, :LspFormat*,
@@ -1040,9 +1041,10 @@ multi-line, and meant to be read and copied from.
 >vim
     :checkhealth lsp
 <
-Six sections, in this order: `Environment` (Neovim version, lib.nvim),
+Nine sections, in this order: `Environment` (Neovim version, lib.nvim),
 `lsp.nvim` (what setup() registered, including every warning it worked around),
-`Servers`, `Ecosystem` (the plugins around this one), `Diagnostics` (who owns
+`Keymap collisions`, `Servers`, `Ecosystem` (the plugins around this one),
+`Soft dependencies`, `Project tools`, `Diagnostics` (who owns
 |vim.diagnostic.config()| and what each contributor put there), and
 `Per-buffer diagnosis`, a pointer to |:LspDoctor|.
 
@@ -1068,7 +1070,7 @@ the one ERROR in the ecosystem section -- it is the formatter's primary
 engine, and without it formatting falls back to the LSP. Everything else
 there, trouble.nvim included, is informational. Note that informational does
 not mean unwired: trouble is driven from the keymap catalogue, which binds
-thirteen keys for it under the `default` preset, and `diagnostics.ui` routes
+fourteen keys for it under the `default` preset, and `diagnostics.ui` routes
 `]d`/`[d` through it. The `lsp.nvim` section warns separately about keys bound
 for a plugin that is not installed, and names them.
 
@@ -1104,7 +1106,7 @@ servers, owns every LSP keymap, reaches third-party plugins only through the
 adapters in `integrations/`, and installs and configures them from `pack/`.
 
 The last item that used to stand here -- folding the flat `:Lsp*` commands into
-|:Lsp| routes -- is done too. There are eighteen routes, and the 25 flat
+|:Lsp| routes -- is done too. There are twenty-two subcommands, and the 25 flat
 commands that remain are aliases onto the same functions, switchable off with
 `usrcmds.legacy_aliases`. See |lsp.nvim-commands|.
 
