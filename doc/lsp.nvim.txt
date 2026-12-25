@@ -653,8 +653,9 @@ usrcmds.legacy_aliases (boolean)  Register the 25 flat `:Lsp*`/`:Diag*`
                                   muscle memory beats tidiness and an alias
                                   costs a line. Off drops exactly those 25 and
                                   nothing else. `:LspDoctor`, `:LspMdHints`,
-                                  `:EslintFix` and the `:TypeDef*` family are
-                                  not aliases and are registered either way.
+                                  `:LspMobileDiagnostics`, `:EslintFix` and
+                                  the `:TypeDef*` family are not aliases and
+                                  are registered either way.
 which_key.enable      (boolean)   Label the bound key prefixes as which-key
                                   groups. which-key is a soft dependency: when
                                   it is absent this does nothing and no mapping
@@ -779,9 +780,9 @@ family (:LspStatus, :LspLog, :LspInfo, :LspRecover, :LspStartHere,
 :LspStopHere, :LspRestartHere, :LspForceRestart, :LspFormat*,
 :LspWorkspaceDiagnostics*, :Diag*) is now 25 thin aliases onto the same
 functions the routes below call, so the two cannot drift apart.
-`usrcmds.legacy_aliases = false` drops them. |:LspDoctor| and :LspMdHints keep
-their own verbs and are not aliases, and neither are :EslintFix or the
-:TypeDef* family, which come from `tools/`.
+`usrcmds.legacy_aliases = false` drops them. |:LspDoctor|, :LspMdHints and
+|:LspMobileDiagnostics| keep their own verbs and are not aliases, and neither
+are :EslintFix or the :TypeDef* family, which come from `tools/`.
 
 Every subcommand below completes its arguments, and every argument set here is
 closed unless it says otherwise.

@@ -129,7 +129,7 @@ They are kept because muscle memory beats tidiness and an alias costs a line —
 but they are aliases now, not a second implementation, so the two cannot drift
 apart. [BINDINGS.md](BINDINGS.md) maps each one to its route.
 
-## Two exceptions
+## Three exceptions
 
 `:LspDoctor` keeps its own verb: it is a diagnostic tool with its own renderer
 and six reports, not an LSP control command. It stays registered even with the
@@ -141,6 +141,10 @@ names. A bare `:LspDoctor` runs `all`; a bare `:Lsp doctor` runs `startup`.
 verb, which is also why `:TypeDef*`, `:EslintFix`, `:AstroDevStart`, `:MdFormat`
 and `:LuaLsReloadLibrary` are untouched — they are filetype-bound and belong to
 the module that owns them.
+
+`:LspMobileDiagnostics` reports the mobile development toolchain (executables,
+`JAVA_HOME`, `FLUTTER_ROOT`). It looks only, starts nothing, and has no `:Lsp`
+route.
 
 ## When something is wrong
 
