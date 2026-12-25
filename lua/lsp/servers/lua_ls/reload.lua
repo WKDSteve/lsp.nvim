@@ -30,12 +30,14 @@ local M = {}
 --- about it. Measured: one client before, zero after.
 ---@param bufnr integer
 ---@return boolean success
+---@return boolean|nil pending # its project folder is not known yet: neither started nor failed
 local function start_lua_ls(bufnr)
   local ok, supervisor = pcall(require, "lsp.core.supervisor")
   if not ok or type(supervisor.start) ~= "function" then
     return false
   end
-  return supervisor.start("lua_ls", bufnr)
+  local started, _, pending = supervisor.start("lua_ls", bufnr)
+  return started, pending
 end
 
 --- Restart every attached lua_ls client so `root_dir` is recomputed for the
@@ -75,13 +77,23 @@ function M.recompute_root()
   end
 
   vim.defer_fn(function()
-    local restarted = 0
+    local restarted, waiting = 0, 0
     for bufnr in pairs(bufs) do
-      if vim.api.nvim_buf_is_valid(bufnr) and start_lua_ls(bufnr) then
-        restarted = restarted + 1
+      if vim.api.nvim_buf_is_valid(bufnr) then
+        local started, pending = start_lua_ls(bufnr)
+        if pending then
+          waiting = waiting + 1
+        elseif started then
+          restarted = restarted + 1
+        end
       end
     end
-    notify.info(string.format("lua_ls root recomputed (%d buffer(s))", restarted))
+    notify.info(
+      ("lua_ls root recomputed (%d buffer(s)%s)"):format(
+        restarted,
+        waiting > 0 and (", %d waiting for the project folder"):format(waiting) or ""
+      )
+    )
   end, 100)
 end
 

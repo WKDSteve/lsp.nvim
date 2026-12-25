@@ -337,11 +337,20 @@ local ROOT_WAIT_MS = 300
 --- `on_dir` synchronously; one of the user's may answer later (it asks a
 --- program first). It is resolved here the same way
 --- `lsp_enable_callback` does, before `vim.lsp.start` ever sees the config.
+---
+--- Three answers, not two: started, refused, and pending -- a `root_dir` that
+--- has not answered yet. Pending is neither a start nor a failure: the server
+--- starts by itself once the folder is known, and `opts.on_late` hears of it.
+--- A `root_dir` that refuses without a word looks the same from here; the
+--- configs of this plugin that do so say it with `root_dir_sync = true`.
 ---@param name string
 ---@param bufnr integer
+---@param opts { wait_ms?: integer, on_late?: fun(started: boolean) }|nil # `wait_ms = 0` for a caller that does not read the answer; `on_late` follows a pending answer, `false` when there is no folder after all
 ---@return boolean started
 ---@return string|nil reason # set when the start is refused for a known cause
-function M.start(name, bufnr)
+---@return boolean|nil pending
+function M.start(name, bufnr, opts)
+  opts = opts or {}
   if type(name) ~= "string" or name == "" then
     return false
   end
@@ -392,28 +401,48 @@ function M.start(name, bufnr)
       -- program first): `vim.lsp.enable` starts the server then, and so does this.
       given_up = false
       vim.schedule(function()
-        if dir and api.nvim_buf_is_valid(bufnr) then
-          config.root_dir = dir
-          launch(config)
+        if not api.nvim_buf_is_valid(bufnr) then
+          return
+        end
+        config.root_dir = dir
+        local started = dir ~= nil and launch(config)
+        if opts.on_late then
+          opts.on_late(started)
         end
       end)
       return
     end
     root_dir, resolved = dir, true
   end)
-  if not resolved then
-    vim.wait(ROOT_WAIT_MS, function()
+  if not resolved and server_config.root_dir_sync then
+    -- One of this plugin's own, which answers at once or not at all.
+    return false
+  end
+  local wait_ms = opts.wait_ms or ROOT_WAIT_MS
+  if not resolved and wait_ms > 0 then
+    vim.wait(wait_ms, function()
       return resolved
     end, 10)
   end
-  -- Not called at all (resolver declined, e.g. no real backing file) or
-  -- called with nil: neither is a root worth starting a client against.
-  if not resolved or not root_dir then
-    given_up = not resolved
+  if not resolved then
+    given_up = true
+    return false, nil, true
+  end
+  -- Called with nil: not a root worth starting a client against.
+  if not root_dir then
     return false
   end
   config.root_dir = root_dir
   return launch(config)
+end
+
+--- The sentence for a start that is pending.
+---@param name string
+---@return string
+function M.pending_message(name)
+  return ("'%s' is waiting for its project folder: it starts as soon as `root_dir` names one"):format(
+    name
+  )
 end
 
 --- The buffers the given clients are attached to, `first` left out: what a
@@ -447,7 +476,7 @@ end
 function M.start_on(name, buffers)
   for _, bufnr in ipairs(buffers) do
     if api.nvim_buf_is_valid(bufnr) and api.nvim_buf_is_loaded(bufnr) then
-      M.start(name, bufnr)
+      M.start(name, bufnr, { wait_ms = 0 })
     end
   end
 end
@@ -499,6 +528,33 @@ local function backoff(n)
 end
 
 ---@internal
+--- Clear the counter of `name` once the client that came back on `bufnr` has lived long enough.
+---@param name string
+---@param bufnr integer
+---@return nil
+local function forgive_after_survival(name, bufnr)
+  -- Survival, not success, clears the counter: a server that comes up and
+  -- dies again two seconds later has not recovered, and forgiving it on
+  -- attach would let it restart forever.
+  --
+  -- *This* client's survival: one that crashes just inside the window has a
+  -- successor on the buffer by the time the window is over.
+  ---@type table<integer, true>
+  local started = {}
+  for _, client in ipairs(lsp.get_clients({ bufnr = bufnr, name = name })) do
+    started[client.id] = true
+  end
+  vim.defer_fn(function()
+    for _, client in ipairs(lsp.get_clients({ bufnr = bufnr, name = name })) do
+      if started[client.id] then
+        M.reset(name)
+        return
+      end
+    end
+  end, cfg.reset_after_ms)
+end
+
+---@internal
 --- Bring one server back onto the buffers that had it. All of them: nothing
 --- else attaches a buffer that is already open, so one left out has no server
 --- until it is reloaded. `M.start` reuses the client from the second one on.
@@ -521,12 +577,41 @@ local function relaunch(name, buffers)
 
   ---@type integer|nil
   local bufnr = nil
-  local missing = 0
+  local missing, pending, said = 0, 0, false
+
+  ---@param on integer
+  local function back_on(on)
+    if said then
+      return
+    end
+    said = true
+    notify.info(("%s restarted (attempt %d)"):format(name, M.attempts(name)))
+    forgive_after_survival(name, on)
+  end
+  local function failed()
+    M.note_error(name, "restart failed: no usable configuration for " .. name)
+    notify.error(("could not restart %s -- see :LspLog"):format(name))
+  end
+
   for _, candidate in ipairs(alive) do
     if not running_on(name, candidate) then
       missing = missing + 1
-      if M.start(name, candidate) then
+      local started, _, waits = M.start(name, candidate, {
+        -- one wait is enough: the answer of the next buffer takes as long
+        wait_ms = pending > 0 and 0 or nil,
+        on_late = function(late)
+          pending = pending - 1
+          if late then
+            back_on(candidate)
+          elseif pending == 0 and not said then
+            failed()
+          end
+        end,
+      })
+      if started then
         bufnr = bufnr or candidate
+      elseif waits then
+        pending = pending + 1
       end
     end
   end
@@ -537,33 +622,17 @@ local function relaunch(name, buffers)
     return
   end
 
-  if bufnr == nil then
-    M.note_error(name, "restart failed: no usable configuration for " .. name)
-    notify.error(("could not restart %s -- see :LspLog"):format(name))
+  if bufnr == nil and pending > 0 then
+    notify.info(M.pending_message(name))
     return
   end
 
-  notify.info(("%s restarted (attempt %d)"):format(name, M.attempts(name)))
-
-  -- Survival, not success, clears the counter: a server that comes up and
-  -- dies again two seconds later has not recovered, and forgiving it on
-  -- attach would let it restart forever.
-  --
-  -- *This* client's survival: one that crashes just inside the window has a
-  -- successor on the buffer by the time the window is over.
-  ---@type table<integer, true>
-  local started = {}
-  for _, client in ipairs(lsp.get_clients({ bufnr = bufnr, name = name })) do
-    started[client.id] = true
+  if bufnr == nil then
+    failed()
+    return
   end
-  vim.defer_fn(function()
-    for _, client in ipairs(lsp.get_clients({ bufnr = bufnr, name = name })) do
-      if started[client.id] then
-        M.reset(name)
-        return
-      end
-    end
-  end, cfg.reset_after_ms)
+
+  back_on(bufnr)
 end
 
 ---@internal

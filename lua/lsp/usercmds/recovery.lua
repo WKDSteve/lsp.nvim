@@ -48,6 +48,7 @@ end
 ---@param bufnr integer
 ---@param max_attempts integer|nil
 ---@return boolean success
+---@return boolean|nil pending # its project folder is not known yet: neither started nor failed
 function M.retry_start(name, bufnr, max_attempts)
   max_attempts = max_attempts or 3
   bufnr = bufnr or 0
@@ -91,9 +92,56 @@ function M.retry_start(name, bufnr, max_attempts)
     string.format("Attempting to start '%s' (attempt %d/%d)...", name, attempt, max_attempts)
   )
 
+  -- Check if attached
+  local function check_attached()
+    vim.defer_fn(function()
+      if not vim.api.nvim_buf_is_valid(bufnr) then
+        return
+      end
+      if is_running(name, bufnr) then
+        notify.info(
+          string.format(
+            "✓ '%s' started successfully on attempt %d",
+            name,
+            supervisor.attempts(name)
+          )
+        )
+        supervisor.reset(name)
+      else
+        -- Retry if not attached
+        if supervisor.attempts(name) < max_attempts then
+          notify.warn(string.format("'%s' not attached, retrying...", name))
+          M.retry_start(name, bufnr, max_attempts)
+        else
+          notify.error(
+            string.format(
+              "Failed to attach '%s' after %d attempts. Try :edit or check :LspLog",
+              name,
+              max_attempts
+            )
+          )
+        end
+      end
+    end, 1500)
+  end
+
   -- Start AND attach to this buffer. See the module doc for why it is not
   -- `vim.lsp.enable`.
-  local started, reason = supervisor.start(name, bufnr)
+  local started, reason, pending = supervisor.start(name, bufnr, {
+    on_late = function(late)
+      if late then
+        check_attached()
+      else
+        supervisor.note_error(name, "no project folder")
+        notify.error(string.format("Cannot start '%s': no project folder", name))
+      end
+    end,
+  })
+  if pending then
+    -- Not retried: the start happens by itself once the folder is known.
+    notify.info(supervisor.pending_message(name))
+    return false, true
+  end
   if not started then
     supervisor.note_error(name, reason or "vim.lsp.start refused the configuration")
 
@@ -111,36 +159,7 @@ function M.retry_start(name, bufnr, max_attempts)
     return false
   end
 
-  -- Check if attached
-  vim.defer_fn(function()
-    if not vim.api.nvim_buf_is_valid(bufnr) then
-      return
-    end
-    if is_running(name, bufnr) then
-      notify.info(
-        string.format(
-          "✓ '%s' started successfully on attempt %d",
-          name,
-          supervisor.attempts(name)
-        )
-      )
-      supervisor.reset(name)
-    else
-      -- Retry if not attached
-      if supervisor.attempts(name) < max_attempts then
-        notify.warn(string.format("'%s' not attached, retrying...", name))
-        M.retry_start(name, bufnr, max_attempts)
-      else
-        notify.error(
-          string.format(
-            "Failed to attach '%s' after %d attempts. Try :edit or check :LspLog",
-            name,
-            max_attempts
-          )
-        )
-      end
-    end
-  end, 1500)
+  check_attached()
 
   return true
 end
@@ -189,7 +208,8 @@ function M.force_restart(name, bufnr)
       return
     end
     supervisor.reset(name) -- Reset retry counter
-    if M.retry_start(name, bufnr, 3) then
+    local started, pending = M.retry_start(name, bufnr, 3)
+    if started or pending then
       supervisor.start_on(name, others)
     end
   end, 500)

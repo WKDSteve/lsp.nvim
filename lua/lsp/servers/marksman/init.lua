@@ -42,6 +42,8 @@ function M.setup(shared, opts)
         direct_exe.mason_package("marksman", "marksman.exe"),
       }, { "server" }),
       filetypes = cfg.filetypes,
+      -- No answer is a refusal, not one that is still to come (`supervisor.start`).
+      root_dir_sync = true,
       -- Skip buffers with no real backing file before delegating to the
       -- shared resolver. Marksman only accepts `file://` URIs built from an
       -- actual path; a scratch/preview buffer (buftype ~= "") -- e.g.

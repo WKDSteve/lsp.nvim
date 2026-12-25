@@ -28,8 +28,18 @@ end
 ---@param name string
 ---@param bufnr integer
 ---@return boolean success
+---@return boolean|nil pending # its project folder is not known yet: neither started nor failed
 local function start_lsp(name, bufnr)
-  return supervisor.start(name, bufnr)
+  local started, _, pending = supervisor.start(name, bufnr, {
+    on_late = function(late)
+      if late then
+        notify.info(string.format("Restarted LSP: %s", name))
+      else
+        notify.error(string.format("Failed to restart LSP: %s", name))
+      end
+    end,
+  })
+  return started, pending
 end
 
 --- Execute LspRestartHere command
@@ -92,7 +102,11 @@ function M.execute(args)
       if not vim.api.nvim_buf_is_valid(bufnr) then
         return
       end
-      if start_lsp(args.args, bufnr) then
+      local started, pending = start_lsp(args.args, bufnr)
+      if pending then
+        supervisor.start_on(args.args, others)
+        notify.info(supervisor.pending_message(args.args))
+      elseif started then
         supervisor.start_on(args.args, others)
         notify.info(string.format("Restarted LSP: %s", args.args))
       else
@@ -142,14 +156,25 @@ function M.execute(args)
       if not vim.api.nvim_buf_is_valid(bufnr) then
         return
       end
-      local started = 0
+      local started, waiting = 0, 0
       for _, name in ipairs(server_names) do
-        if start_lsp(name, bufnr) then
+        local ok, pending = start_lsp(name, bufnr)
+        if ok or pending then
           supervisor.start_on(name, others[name])
+        end
+        if pending then
+          waiting = waiting + 1
+        elseif ok then
           started = started + 1
         end
       end
-      notify.info(string.format("Restarted %d/%d LSP server(s)", started, #server_names))
+      notify.info(
+        ("Restarted %d/%d LSP server(s)%s"):format(
+          started,
+          #server_names,
+          waiting > 0 and (" (%d waiting for the project folder)"):format(waiting) or ""
+        )
+      )
     end, 100)
   end
 end
