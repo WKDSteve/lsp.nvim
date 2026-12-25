@@ -263,6 +263,44 @@ describe("lsp.config layers", function()
       assert.is_true(mentions(config.warnings(), "inside the repository"))
     end)
 
+    -- The override of a link applies to the folder behind it, so a link that comes with the checkout
+    -- would be one more way out of it.
+    it(
+      "refuses a link in the checkout that leads out of it, and takes one that stays inside",
+      function()
+        local config = reload()
+        local dir = project_dir(vim.json.encode({
+          attach = {
+            workspace_diagnostics_projects = {
+              ["out"] = false,
+              ["out/sub"] = false,
+              ["within"] = false,
+            },
+          },
+        }))
+        local elsewhere = vim.fn.tempname()
+        vim.fn.mkdir(elsewhere, "p")
+        vim.fn.mkdir(dir .. "/docs", "p")
+        local flags = { dir = true, junction = true }
+        local linked, why = vim.uv.fs_symlink(elsewhere, dir .. "/out", flags)
+        if not linked then
+          print("n/a  this system lets the account make no link to a folder: " .. tostring(why))
+          return
+        end
+        vim.uv.fs_symlink(dir .. "/docs", dir .. "/within", flags)
+        local cfg = config.setup()
+        vim.uv.fs_unlink(dir .. "/out")
+        vim.fn.delete(elsewhere, "rf")
+
+        local got = {}
+        for key in pairs(cfg.attach.workspace_diagnostics_projects) do
+          got[#got + 1] = vim.fs.basename(key)
+        end
+        assert.are.same({ "within" }, got)
+        assert.is_true(mentions(config.warnings(), "inside the repository"))
+      end
+    )
+
     it("takes a relative key against the project file's directory", function()
       local config = reload()
       local dir =

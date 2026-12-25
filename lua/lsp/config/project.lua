@@ -188,7 +188,9 @@ end
 --- outside itself with `../` or `~`. So a key is a folder inside the file's
 --- directory: `.` is the directory itself, a relative key is taken against it,
 --- an absolute one must already lie inside it. `~` and `$VAR` are refused:
---- they are how a key would point somewhere the repository does not own.
+--- they are how a key would point somewhere the repository does not own. So is a
+--- link that comes with the checkout: `lsp.core.workspace_projects` applies an
+--- override to the folder behind it, so that one has to lie inside as well.
 --- Rewritten in place, so the merge sees absolute paths.
 ---@param data table
 ---@param dir string # Directory of the project file.
@@ -205,6 +207,12 @@ local function scope_workspace_projects(data, dir)
   local scoped = {}
   ---@type string[]
   local outside = {}
+  local normkey = require("lib.nvim.fs.normkey")
+  ---@param path string
+  ---@return string
+  local function resolved(path)
+    return vim.fs.normalize(normkey(path), { expand_env = false })
+  end
   for key, enabled in pairs(map) do
     local abs ---@type string|nil
     if type(key) == "string" and key ~= "" and not key:find("[~$]") then
@@ -216,7 +224,7 @@ local function scope_workspace_projects(data, dir)
         abs = vim.fs.normalize(base .. "/" .. key, { expand_env = false })
       end
     end
-    if abs and inside(base, abs) then
+    if abs and inside(base, abs) and inside(resolved(base), resolved(abs)) then
       scoped[abs] = enabled
     else
       outside[#outside + 1] = tostring(key)
