@@ -237,8 +237,8 @@ the same functions as the routes above. Switch them off with
 | `:LspRecover` | `:Lsp recover` |
 | `:LspForceRestart {server}` | `:Lsp force-restart {server}` |
 | `:LspStartHere` / `:LspStopHere` / `:LspRestartHere` | `:Lsp start` / `stop` / `restart` |
-| `:LspFormat` / `On` / `Off` / `Toggle` / `Status` / `Which` | `:Lsp format [once\|on\|off\|toggle\|status\|which]` |
-| `:LspWorkspaceDiagnostics{On,Off,Toggle,Status,Now}` | `:Lsp workspace [on\|off\|toggle\|status\|now]` |
+| `:LspFormat` / `:LspFormatOn` / `:LspFormatOff` / `:LspFormatToggle` / `:LspFormatStatus` / `:LspFormatWhich` | `:Lsp format [once\|on\|off\|toggle\|status\|which]` |
+| `:LspWorkspaceDiagnosticsOn` / `:LspWorkspaceDiagnosticsOff` / `:LspWorkspaceDiagnosticsToggle` / `:LspWorkspaceDiagnosticsStatus` / `:LspWorkspaceDiagnosticsNow` | `:Lsp workspace [on\|off\|toggle\|status\|now]` |
 | `:DiagQF` / `:DiagLoc` | `:Lsp diag qf` / `:Lsp diag loc` |
 | `:DiagNextQF` / `:DiagPrevQF` | `:Lsp diag next qf` / `:Lsp diag prev qf` |
 | `:DiagNextLoc` / `:DiagPrevLoc` | `:Lsp diag next loc` / `:Lsp diag prev loc` (the route follows `diagnostics.ui`, so it opens Trouble when that is the UI; the alias always jumps natively and takes a `[severity]`) |
