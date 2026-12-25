@@ -500,4 +500,67 @@ describe("lsp.tools.lsp_signature.fallback_providers", function()
     assert.are.same({ "one", "two", "three" }, lines)
     assert.are.equal("", bt)
   end)
+
+  describe("answered after another window was entered", function()
+    local late, told, notify, asked, asked_from
+
+    before_each(function()
+      late, told, asked_from, notify = nil, {}, {}, vim.notify
+      vim.notify = function(msg)
+        told[#told + 1] = tostring(msg)
+      end
+      asked = vim.api.nvim_get_current_buf()
+    end)
+
+    after_each(function()
+      vim.notify = notify
+    end)
+
+    local CLIENT = {
+      request = function(_, _, _, handler, bufnr)
+        asked_from[#asked_from + 1] = bufnr
+        late = handler
+        return true, 1
+      end,
+    }
+
+    ---@param mode string
+    local function answer_elsewhere(mode)
+      local shown = 0
+      reload().try_providers({ CLIENT }, PARAMS, {
+        mode = mode,
+        callback = function()
+          shown = shown + 1
+        end,
+      })
+      vim.cmd("new")
+      local other, wins = vim.api.nvim_get_current_win(), #vim.api.nvim_list_wins()
+      late(nil, {
+        uri = "file:///x.lua",
+        range = { start = { line = 0, character = 0 }, ["end"] = { line = 0, character = 1 } },
+      })
+      vim.wait(50)
+      assert.are.equal(0, shown)
+      assert.are.equal(other, vim.api.nvim_get_current_win())
+      assert.are.equal(wins, #vim.api.nvim_list_wins())
+    end
+
+    it("opens no popup there and says so", function()
+      answer_elsewhere("n")
+      assert.are.equal(1, #told)
+      assert.is_truthy(told[1]:find("not shown since you moved on", 1, true))
+    end)
+
+    it("opens no popup there either while typing, without a word", function()
+      answer_elsewhere("i")
+      assert.are.same({}, told)
+    end)
+
+    it("asks the next provider about the buffer it was asked in", function()
+      reload().try_providers({ CLIENT }, PARAMS, { mode = "n" })
+      vim.cmd("new")
+      late(nil, {})
+      assert.are.same({ asked, asked }, asked_from)
+    end)
+  end)
 end)
