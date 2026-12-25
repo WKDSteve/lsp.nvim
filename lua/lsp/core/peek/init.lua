@@ -565,6 +565,11 @@ end
 ---
 --- Answers from every client that supports the method are merged; one place
 --- opens directly, several are offered through `vim.ui.select`.
+---
+--- The peek belongs to the window it was asked in, which is where "take it" puts
+--- the file. An answer that comes while the cursor is in another window opens
+--- nothing there; the list stays open while another window is entered, and its
+--- choice goes back to the one it was asked in.
 ---@param kind "definition"|"type_definition"|"implementation"|"declaration"
 ---@return nil
 function M.peek(kind)
@@ -581,12 +586,29 @@ function M.peek(kind)
     return
   end
 
+  local name = kind:gsub("_", " ")
+  ---@return boolean # Does the window still show what the question was about?
+  local function still_there()
+    if api.nvim_win_is_valid(win) and api.nvim_win_get_buf(win) == bufnr then
+      return true
+    end
+    notify.warn(("%s not shown: the window was closed or shows another file by now"):format(name))
+    return false
+  end
+
   vim.lsp.buf_request_all(bufnr, method, function(client)
     return vim.lsp.util.make_position_params(win, client.offset_encoding)
   end, function(results)
     local targets = M.flatten(results)
     if #targets == 0 then
-      notify.info(("no %s found"):format((kind:gsub("_", " "))))
+      notify.info(("no %s found"):format(name))
+      return
+    end
+    if not still_there() then
+      return
+    end
+    if api.nvim_get_current_win() ~= win then
+      notify.info(("%s found, not shown since you moved on"):format(name))
       return
     end
     if #targets == 1 then
@@ -594,12 +616,13 @@ function M.peek(kind)
       return
     end
     vim.ui.select(targets, {
-      prompt = ("Peek %s"):format((kind:gsub("_", " "))),
+      prompt = ("Peek %s"):format(name),
       format_item = function(target)
         return describe(target, bufnr)
       end,
     }, function(choice)
-      if choice then
+      if choice and still_there() then
+        api.nvim_set_current_win(win)
         M.open(choice, bufnr, kind)
       end
     end)
