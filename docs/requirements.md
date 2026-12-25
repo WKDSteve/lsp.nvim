@@ -10,8 +10,9 @@
 ## Optional
 
 Each detected at runtime and degrading to nothing when absent. The pack installs
-and configures most of them for you; mason.nvim and ui.nvim it does
-not, so those are bring-your-own either way:
+and configures most of them for you; mason.nvim, ui.nvim, docmap.nvim,
+gopath.nvim, telescope.nvim and nvim-ts-autotag it does not, so those are
+bring-your-own either way:
 
 | | |
 | --- | --- |
@@ -25,6 +26,10 @@ not, so those are bring-your-own either way:
 | [lensline.nvim](https://github.com/oribarilan/lensline.nvim) | Code lenses |
 | [inc-rename.nvim](https://github.com/smjonas/inc-rename.nvim) | Live-preview rename |
 | [mason.nvim](https://github.com/mason-org/mason.nvim) | Server and tool installation |
+| [docmap.nvim](https://github.com/WKDSteve/docmap.nvim) | Answers the call hierarchy of Lua buffers; without it there is none |
+| [gopath.nvim](https://github.com/WKDSteve/gopath.nvim) | Resolves env links in Markdown; without it a simpler built-in resolver |
+| [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim) | The Astro file and usage searches; without it the file searches use `ui.kit`'s chooser and the usage search is not available |
+| [nvim-ts-autotag](https://github.com/windwp/nvim-ts-autotag) | Tag auto-closing in Astro buffers; without it a built-in manual auto-close |
 | A completion engine | nvim-cmp or [blink.cmp](https://github.com/saghen/blink.cmp), both wired if present |
 | [ui.nvim](https://github.com/WKDSteve/ui.nvim) | Backs `:Lsp doctor` (`ui.kit`, degrades to a warning if missing), the root-scope and workspace-folder pickers, `:Lsp info`'s viewer, `ts_type_lookup`'s viewer, and astro's scaffold prompts (`ui.kit.select`/`ui.kit.input`/`ui.kit.viewer`) — those specific commands need it if actually invoked, the rest of the plugin does not |
 

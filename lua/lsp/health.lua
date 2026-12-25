@@ -685,6 +685,7 @@ local function check_soft_dependencies()
     {
       mod = "nvim-web-devicons",
       name = "nvim-web-devicons",
+      repo = "nvim-web-devicons",
       found = "the winbar breadcrumb shows the file type's icon",
       missing = "the winbar breadcrumb shows a generic file glyph",
     },
