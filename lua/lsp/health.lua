@@ -683,6 +683,12 @@ local function check_soft_dependencies()
       missing = "servers start with Neovim's default capabilities, without nvim-cmp's completion extras",
     },
     {
+      mod = "nvim-web-devicons",
+      name = "nvim-web-devicons",
+      found = "the winbar breadcrumb shows the file type's icon",
+      missing = "the winbar breadcrumb shows a generic file glyph",
+    },
+    {
       mod = "nvim-ts-autotag",
       name = "nvim-ts-autotag",
       found = "Astro buffers get tag auto-closing from the plugin",

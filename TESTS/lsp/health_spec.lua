@@ -326,6 +326,28 @@ describe("lsp.health", function()
     end)
   end)
 
+  it("says whether nvim-web-devicons is there, as information when it is not", function()
+    local module = "nvim-web-devicons"
+    local loaded, preload = package.loaded[module], package.preload[module]
+
+    package.loaded[module] = nil
+    package.preload[module] = function()
+      error("module not found", 0)
+    end
+    local ok_missing, err_missing = pcall(setup({}).check)
+    local missing = find("nvim-web-devicons not installed")
+
+    package.loaded[module] = {}
+    local ok_found, err_found = pcall(setup({}).check)
+    local found = find("nvim-web-devicons found")
+
+    package.loaded[module], package.preload[module] = loaded, preload
+    assert(ok_missing, err_missing)
+    assert(ok_found, err_found)
+    assert.are.equal("info", missing and missing.level)
+    assert.are.equal("ok", found and found.level)
+  end)
+
   -- The build-time half of this question lives in `keymaps_spec.lua`: no two
   -- catalogue entries claim the same key. That check never sees anything
   -- outside the catalogue, so it cannot catch a key the user or another
