@@ -29,6 +29,23 @@ local function get_root()
   return fn.getcwd()
 end
 
+--- Where a lookup was asked for: the window and buffer a result opens at, and the project it is about.
+---@class LspTsTypeLookup.Place
+---@field win integer
+---@field buf integer
+---@field mode string
+---@field root string
+
+---@return LspTsTypeLookup.Place
+local function place()
+  return {
+    win = api.nvim_get_current_win(),
+    buf = api.nvim_get_current_buf(),
+    mode = api.nvim_get_mode().mode:sub(1, 1),
+    root = get_root(),
+  }
+end
+
 --- Request LSP workspace/symbol for given query.
 ---
 --- `cb` is called exactly once, with every answering client's results merged.
@@ -151,7 +168,8 @@ end
 ---@param symbol string
 function M.go_to_type_definition_for(symbol)
   symbol = symbol ~= nil and symbol ~= "" and symbol or fn.expand("<cword>")
-  local bufnr = api.nvim_get_current_buf()
+  local from = place()
+  local bufnr = from.buf
   local clients = lsp.get_clients({ bufnr = bufnr })
   if not clients or vim.tbl_isempty(clients) then
     notify.warn("No active LSP client")
@@ -161,7 +179,7 @@ function M.go_to_type_definition_for(symbol)
   workspace_symbol(bufnr, symbol, function(results, _)
     if not results then
       -- fallback: search in node_modules
-      require("lsp.tools.ts_type_lookup.cmds").find_in_node_modules(symbol)
+      require("lsp.tools.ts_type_lookup.cmds").find_in_node_modules(symbol, from)
       return
     end
     -- Prefer the first result with a location
@@ -176,7 +194,7 @@ function M.go_to_type_definition_for(symbol)
       end
     end
     -- fallback if nothing worked
-    require("lsp.tools.ts_type_lookup.cmds").find_in_node_modules(symbol)
+    require("lsp.tools.ts_type_lookup.cmds").find_in_node_modules(symbol, from)
   end)
 end
 
@@ -184,11 +202,12 @@ end
 ---@param symbol string|nil
 function M.peek_type_definition_for(symbol)
   symbol = symbol ~= nil and symbol ~= "" and symbol or fn.expand("<cword>")
-  local bufnr = api.nvim_get_current_buf()
+  local from = place()
+  local bufnr = from.buf
   workspace_symbol(bufnr, symbol, function(results, _)
     if not results then
       notify.info("No workspace symbol found for: " .. symbol)
-      require("lsp.tools.ts_type_lookup.cmds").find_in_node_modules(symbol)
+      require("lsp.tools.ts_type_lookup.cmds").find_in_node_modules(symbol, from)
       return
     end
     local r = results[1]
@@ -255,16 +274,6 @@ local latest = 0
 ---@type vim.SystemObj|nil  The `rg` of that search while it runs.
 local running = nil
 
---- Where the user is, as far as a result that opens a split has to know it.
----@return { win: integer, buf: integer, mode: string }
-local function place()
-  return {
-    win = api.nvim_get_current_win(),
-    buf = api.nvim_get_current_buf(),
-    mode = api.nvim_get_mode().mode:sub(1, 1),
-  }
-end
-
 --- The first match of `rg -n`, as file and line.
 ---@param first string
 ---@return string|nil path
@@ -285,7 +294,7 @@ end
 --- Report or open what a finished `rg` found.
 ---@param symbol string
 ---@param res vim.SystemCompleted
----@param from table  What `place()` returned when the search was started.
+---@param from LspTsTypeLookup.Place  Where the lookup was asked for.
 local function show_match(symbol, res, from)
   -- `timeout` of `vim.system` ends the run with 124
   if res.code == 124 then
@@ -339,9 +348,11 @@ end
 --- `rg` runs in the background. A newer search stops the running one and only
 --- its own answer counts.
 ---@param symbol string|nil
-function M.find_in_node_modules(symbol)
+---@param from? LspTsTypeLookup.Place  Where the lookup was asked for, when a server was asked before (default: here).
+function M.find_in_node_modules(symbol, from)
   symbol = symbol or fn.expand("<cword>")
-  local cwd = get_root()
+  from = from or place()
+  local cwd = from.root
   local node_dir = cwd .. "/node_modules"
   if fn.isdirectory(node_dir) == 0 then
     notify.warn("No node_modules in project root: " .. cwd)
@@ -363,7 +374,6 @@ function M.find_in_node_modules(symbol)
   -- metacharacters (e.g. "Foo.Bar") is reinterpreted as a pattern rather
   -- than matched verbatim.
   local cmd = { "rg", "--no-ignore", "-n", "--hidden", "-S", "-F", symbol, node_dir }
-  local from = place()
   local ok, job = pcall(vim.system, cmd, { text = true, timeout = RG_TIMEOUT_MS }, function(res)
     vim.schedule(function()
       if ticket ~= latest then
