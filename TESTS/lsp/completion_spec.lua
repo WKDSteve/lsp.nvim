@@ -11,6 +11,28 @@
 -- counts the tests never see.
 local register = require("lsp.completion.register")
 
+---Run `fn` with `stdpath("state")` in a throwaway folder: the counter looks at the real file on disk (is it
+---damaged?) even when `json` is stubbed, and it computes the path when it is loaded.
+---@param fn fun()
+local function in_temp_state(fn)
+  local real_stdpath = vim.fn.stdpath
+  local dir = vim.fs.normalize(vim.fn.tempname())
+  vim.fn.mkdir(dir, "p")
+  vim.fn.stdpath = function(what)
+    if what == "state" then
+      return dir
+    end
+    return real_stdpath(what)
+  end
+  local ok, err = pcall(fn)
+  vim.fn.stdpath = real_stdpath
+  package.loaded["lsp.completion.usage"] = nil
+  vim.fn.delete(dir, "rf")
+  if not ok then
+    error(err, 0)
+  end
+end
+
 ---Point the counter at a scratch file so a test run never touches the real
 ---history in stdpath("state").
 ---@param fn fun(usage: table, store: table<string, any>) # the freshly reloaded counter, and the table standing in for the state file
@@ -32,13 +54,12 @@ local function with_temp_state(fn)
     return true
   end
 
-  package.loaded["lsp.completion.usage"] = nil
-  local fresh = require("lsp.completion.usage")
-
-  local ok, err = pcall(fn, fresh, store)
+  local ok, err = pcall(in_temp_state, function()
+    package.loaded["lsp.completion.usage"] = nil
+    fn(require("lsp.completion.usage"), store)
+  end)
 
   json.read, json.write = real_read, real_write
-  package.loaded["lsp.completion.usage"] = nil
   require("lsp.completion.usage")
 
   if not ok then
@@ -203,57 +224,73 @@ describe("lsp.completion.usage", function()
   end)
 
   it("keeps every broken version of the state file before writing over it (ERR-11)", function()
-    local path = vim.fs.joinpath(vim.fn.stdpath("state"), "lsp_completion_usage.json")
-    vim.fn.mkdir(vim.fs.dirname(path), "p")
-    local function put(bytes)
-      local fh = assert(io.open(path, "wb"))
-      fh:write(bytes)
-      fh:close()
-    end
-    local function get(name)
-      local fh = io.open(name, "rb")
-      if not fh then
-        return nil
+    in_temp_state(function()
+      local path = vim.fs.joinpath(vim.fn.stdpath("state"), "lsp_completion_usage.json")
+      local function put(bytes)
+        local fh = assert(io.open(path, "wb"))
+        fh:write(bytes)
+        fh:close()
       end
-      local bytes = fh:read("*a")
+      local function get(name)
+        local fh = io.open(name, "rb")
+        if not fh then
+          return nil
+        end
+        local bytes = fh:read("*a")
+        fh:close()
+        return bytes
+      end
+      local function bump()
+        package.loaded["lsp.completion.usage"] = nil
+        return require("lsp.completion.usage").bump("ns", "alpha")
+      end
+
+      put("{ broken one")
+      assert.is_true((bump()))
+      put("{ broken two")
+      assert.is_true((bump()))
+      assert.are.equal("{ broken one", get(path .. ".corrupt"))
+      assert.are.equal("{ broken two", get(path .. ".corrupt.2"))
+
+      local name = "lib.nvim.fs.quarantine"
+      local loaded, preload = package.loaded[name], package.preload[name]
+      package.loaded[name] = nil
+      package.preload[name] = function()
+        error("not there")
+      end
+      put("{ broken three")
+      local ran, ok = pcall(bump)
+      package.loaded[name], package.preload[name] = loaded, preload
+      assert.is_true(ran)
+      assert.is_false(ok)
+      assert.are.equal("{ broken three", get(path))
+    end)
+  end)
+
+  it("does not write over a state file it cannot read", function()
+    in_temp_state(function()
+      local path = vim.fs.joinpath(vim.fn.stdpath("state"), "lsp_completion_usage.json")
+      local valid = '{"ns":{"old":5}}'
+      local fh = assert(io.open(path, "wb"))
+      fh:write(valid)
       fh:close()
-      return bytes
-    end
-    local function bump()
+      local json = require("lib.nvim.fs.json")
+      local real_read = json.read
+      json.read = function()
+        return nil, "read failed: locked"
+      end
       package.loaded["lsp.completion.usage"] = nil
-      return require("lsp.completion.usage").bump("ns", "alpha")
-    end
-    local original = get(path)
-    for _, name in ipairs({ path .. ".corrupt", path .. ".corrupt.2" }) do
-      vim.fn.delete(name)
-    end
-
-    put("{ broken one")
-    assert.is_true((bump()))
-    put("{ broken two")
-    assert.is_true((bump()))
-    assert.are.equal("{ broken one", get(path .. ".corrupt"))
-    assert.are.equal("{ broken two", get(path .. ".corrupt.2"))
-
-    local name = "lib.nvim.fs.quarantine"
-    local loaded, preload = package.loaded[name], package.preload[name]
-    package.loaded[name] = nil
-    package.preload[name] = function()
-      error("not there")
-    end
-    put("{ broken three")
-    local ok = bump()
-    package.loaded[name], package.preload[name] = loaded, preload
-    assert.is_false(ok)
-    assert.are.equal("{ broken three", get(path))
-
-    for _, leftover in ipairs({ path, path .. ".corrupt", path .. ".corrupt.2" }) do
-      vim.fn.delete(leftover)
-    end
-    if original then
-      put(original)
-    end
-    package.loaded["lsp.completion.usage"] = nil
+      local usage = require("lsp.completion.usage")
+      local ran, ok = pcall(usage.bump, "ns", "alpha")
+      json.read = real_read
+      assert.is_true(ran)
+      assert.is_false(ok)
+      local after = assert(io.open(path, "rb"))
+      assert.are.equal(valid, after:read("*a"))
+      after:close()
+      -- nothing from the failed read is kept in memory
+      assert.are.equal(5, usage.count("ns", "old"))
+    end)
   end)
 
   it("does not back up a merely-missing file (ERR-11)", function()

@@ -104,13 +104,29 @@ local told = {}
 ---@return string|nil err
 local function keep_state()
   local safe, backup, err = may_replace(STATE_FILE, is_counts)
-  if backup and not told[backup] then
-    told[backup] = true
-    require("lib.nvim.notify")
-      .create("[lsp.completion]")
-      .warn("usage counts are corrupt, original kept at " .. backup)
+  local message
+  if backup then
+    message = "usage counts are corrupt, original kept at " .. backup
+  elseif not safe then
+    message = "usage counts are not saved, " .. STATE_FILE .. " stays as it is: " .. tostring(err)
+  end
+  if message and not told[message] then
+    told[message] = true
+    require("lib.nvim.notify").create("[lsp.completion]").warn(message)
   end
   return safe, err
+end
+
+---@internal
+--- Whether `json.read` failed on a file that is there (locked, no permission): neither missing nor damaged.
+---@param read_err string|nil
+---@return boolean
+local function unread(read_err)
+  if not tostring(read_err):find("^read failed") then
+    return false
+  end
+  local stat, _, code = (vim.uv or vim.loop).fs_stat(STATE_FILE)
+  return stat ~= nil or code ~= "ENOENT"
 end
 
 ---@internal
@@ -123,7 +139,10 @@ local function load()
     return counts
   end
 
-  local decoded = json.read(STATE_FILE)
+  local decoded, read_err = json.read(STATE_FILE)
+  if decoded == nil and unread(read_err) then
+    return {} -- not cached: the next call reads again
+  end
   local safe = true
   if type(decoded) ~= "table" then
     safe = keep_state()
@@ -172,7 +191,10 @@ function M.bump(ns, label)
   end
   local cached = load() -- ensures the one-time legacy migration has run
 
-  local decoded = json.read(STATE_FILE)
+  local decoded, read_err = json.read(STATE_FILE)
+  if decoded == nil and unread(read_err) then
+    return false, "not overwriting " .. STATE_FILE .. ": " .. tostring(read_err)
+  end
   ---@type table<string, table<string, integer>>
   local current = (type(decoded) == "table" and decoded) or cached
   current[ns] = current[ns] or {}
