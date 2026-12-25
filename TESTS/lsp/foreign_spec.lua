@@ -99,71 +99,94 @@ local function on_013(fn)
   end
 end
 
-describe("lsp.core.foreign", function()
-  it("names the computer in every spelling of a share", function()
-    local b = "\\"
-    for _, path in ipairs({
-      "//Server/share/x",
-      b .. b .. "server" .. b .. "share" .. b .. "x",
-      "/" .. b .. "server/share/x",
-      b .. "/server/share/x",
-      "///server/share/x",
-      "//?/UNC/server/share/x",
-      b .. b .. "?" .. b .. "UNC" .. b .. "server" .. b .. "share" .. b .. "x",
-      b .. b .. "." .. b .. "unc" .. b .. "server" .. b .. "share" .. b .. "x",
-      "/??/UNC/server/share/x",
-      "file://server/share/x",
-      "FILE://server/share/x",
-      "file:////server/share/x",
-      "file://///server/share/x",
-      "file:///%2Fserver/share/x",
-      "file:%2f%2fserver/share/x",
-      "file:///%5C%5Cserver%5Cshare%5Cx",
-      "file:////%3F/UNC/server/share/x",
-      "//server/share/a/../x",
-    }) do
-      assert.are.equal("server", foreign.host(path), path)
-    end
-    assert.are.equal("localhost", foreign.host("//localhost/c$/x"))
-    assert.are.equal("wsl.localhost", foreign.host("//wsl.localhost/Distro/x"))
+--- Run `fn` with a fresh `lsp.core.foreign` and a lib.nvim that has no `fs.foreign_host`; the warnings it gave.
+---@param fn fun(old: table)
+---@return string[] warnings
+local function with_old_lib(fn)
+  local module, undo, warnings = "lib.nvim.fs.foreign_host", {}, {}
+  swap(package.loaded, module, nil, undo)
+  swap(package.preload, module, function()
+    error("module not found", 0)
+  end, undo)
+  swap(package.loaded, "lsp.core.foreign", nil, undo)
+  swap(vim, "notify", function(message)
+    warnings[#warnings + 1] = message
+  end, undo)
+  local ok, err = pcall(function()
+    fn(require("lsp.core.foreign"))
+    vim.wait(20, function()
+      return false
+    end)
   end)
+  for i = #undo, 1, -1 do
+    undo[i]()
+  end
+  if not ok then
+    error(err, 0)
+  end
+  return warnings
+end
 
-  it("leaves a local path local", function()
+-- The rule itself, with every spelling, is tested in lib.nvim (`TESTS/fs_foreign_host_spec.lua`).
+describe("lsp.core.foreign", function()
+  it("asks lib.nvim which computer a path is on", function()
+    for path, host in pairs({
+      ["\\\\Server\\share\\x"] = "server",
+      ["file:///%5C%5Cserver%5Cshare%5Cx"] = "server",
+      ["//localhost/c$/x"] = "localhost",
+      ["//wsl.localhost/Distro/x"] = "wsl.localhost",
+      ["//./pipe/x"] = "",
+      -- where the rule lsp.nvim had of its own answered otherwise
+      ["file://server/../other/x"] = "",
+      ["file://c:445/share/x"] = "c:445",
+      ["//?//C:/x"] = "",
+      ["file://%3F/UNC/server/share/x"] = "server",
+    }) do
+      assert.are.equal(host, foreign.host(path), path)
+    end
     for _, path in ipairs({
       "/home/me/x",
-      "/home//me/x",
-      "C:/x",
       "C:\\x",
-      "x.lua",
-      "src//x.lua",
-      "",
       "\\\\?\\C:\\x",
-      "//?/C:/x",
-      "//./C:/x",
-      "\\\\?\\Volume{0a1b}\\x",
-      "file:///home/me/x",
-      "file:///C:/x",
       "file://C:/x",
-      "file:///home//me/x",
-      "jdt://contents/x.class",
-      "https://server/x",
+      "jdt://contents/x",
     }) do
       assert.is_nil(foreign.host(path), path)
     end
   end)
 
-  it("has no name for a path that can lead to any computer", function()
-    for _, path in ipairs({
-      "//?/GLOBALROOT/Device/x",
-      "//./pipe/x",
-      "//./C:/../UNC/server/x",
-      "//?/UNC/near/../server/share/x",
-      "//near/../server/share/x",
-      "//near/share/../../server/x",
-    }) do
-      assert.are.equal("", foreign.host(path), path)
+  it(
+    "looks at nothing that may be elsewhere with a lib.nvim without that module, and says so",
+    function()
+      local warnings = with_old_lib(function(old)
+        for _, path in ipairs({
+          "//server/share/x",
+          "\\\\server\\share\\x",
+          "/\\server/share/x",
+          "/??/UNC/server/x",
+          "\\??\\UNC\\server\\x",
+          "file://server/share/x",
+          "FILE:///%2Fserver/x",
+        }) do
+          assert.are.equal("", old.host(path), path)
+          assert.are.equal("", old.refused(path), path)
+        end
+        for _, path in ipairs({
+          "/",
+          "/home/me/x",
+          "C:/x",
+          "C:\\x",
+          "src/x.lua",
+          "",
+          "jdt://contents/x",
+        }) do
+          assert.is_nil(old.host(path), path)
+        end
+      end)
+      assert.are.equal(1, #warnings)
+      assert.is_truthy(warnings[1]:find("lib.nvim is too old", 1, true))
     end
-  end)
+  )
 end)
 
 describe("a file on another computer that a server names", function()
@@ -208,6 +231,12 @@ describe("a file on another computer that a server names", function()
       assert.is_nil(foreign.refused(SHARE), vim.inspect(client))
       assert.are.equal("lsp-far.example", foreign.refused("//lsp-far.example/share/x"))
       assert.are.equal("", foreign.refused("//lsp-far/../other/share/x"))
+    end
+    -- a root whose computer is not clear is no project's computer: not for that name, and not for another such path
+    for _, root in ipairs({ "//./C:/../UNC/lsp-far/share", "file://lsp-far/../other/share" }) do
+      clients = { { root_dir = root, workspace_folders = { { uri = root, name = "x" } } } }
+      assert.are.equal(FAR, foreign.refused(SHARE), root)
+      assert.are.equal("", foreign.refused("//./pipe/x"), root)
     end
     clients = {}
     swap(vim.api, "nvim_buf_get_name", function()

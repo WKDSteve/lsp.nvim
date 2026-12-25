@@ -7,76 +7,54 @@
 ---
 --- The computer the project is on is no other one: a workspace folder, the root of a client, or the current file.
 ---
---- The text of the path decides, nothing is looked at. The same on every system, so one rule can be tested everywhere.
+--- The text of the path decides, nothing is looked at, and the same on every system (`lib.nvim.fs.foreign_host`).
+
+local notify = require("lib.nvim.notify").create("[lsp.core.foreign]")
 
 local api = vim.api
 
 local M = {}
 
---- Whether `..` in the components of a share leads above it, to another computer (`//server/share/../../other`).
----@param rest string
----@return boolean
-local function climbs(rest)
-  local depth = 0
-  for part in rest:gmatch("[^/]+") do
-    if part == ".." then
-      depth = depth - 1
-      if depth < 1 then
-        return true
-      end
-    elseif part ~= "." then
-      depth = depth + 1
-    end
-  end
-  return false
-end
+local MODULE = "lib.nvim.fs.foreign_host"
 
---- The computer in a path with forward slashes only.
+---@type fun(path: string): string|nil
+local lib_host
+
+--- What a lib.nvim without the module leaves: a path that is plainly on this computer is, any other one is not looked
+--- at.
 ---@param path string
 ---@return string|nil
-local function host_of(path)
-  path = path:gsub("^/%?%?/", "//?/")
-  local device = path:match("^//[?.]/+(.*)$")
-  if device then
-    if device:find("/%.%.%f[/%z]") or device:find("^%.%.%f[/%z]") then
-      return ""
-    end
-    if device:find("^%a:") or device:find("^[Vv]olume{") then
-      return nil
-    end
-    local unc = device:match("^[Uu][Nn][Cc]/+(.*)$")
-    return unc and unc:match("^[^/]+") or ""
+local function careful(path)
+  local scheme = path:match("^(%a[%w+.-]*):")
+  if scheme then
+    return scheme:lower() == "file" and "" or nil
   end
-  local host, rest = path:match("^//+([^/]+)(.*)$")
-  if not host then
-    return nil
-  end
-  return climbs(rest) and "" or host
+  local rooted = path:find("^[/\\]") and path ~= "/"
+  return rooted and not path:find("^/[^/\\?]") and "" or nil
 end
 
 --- The other computer a path or a `file:` URI is on, in lower case; nil for a file on this one. An empty string is
---- another computer without a name: a device path that can lead anywhere.
+--- another computer the text does not name clearly, and never the one the project is on.
 ---
---- `localhost` and `wsl.localhost` count as another computer, as in gopath.nvim.
+--- The rule is `lib.nvim.fs.foreign_host`. `localhost` and `wsl.localhost` count as another computer.
 ---@param path string
 ---@return string|nil
 function M.host(path)
-  local p = path:gsub("\\", "/")
-  local uri = p:match("^[Ff][Ii][Ll][Ee]:(.*)$")
-  if uri then
-    local decode = require("lib.nvim.uri").decode
-    local authority, rest = uri:match("^//([^/]*)(.*)$")
-    if authority and authority ~= "" then
-      local name = decode(authority):gsub("\\", "/")
-      if name:find("^%a:") then
-        return nil
-      end
-      return (name:match("[^/]+") or ""):lower()
+  if not lib_host then
+    local ok, found = pcall(require, MODULE)
+    lib_host = ok and type(found) == "function" and found or nil
+    if not lib_host then
+      lib_host = careful
+      vim.schedule(function()
+        notify.warn(
+          ("lib.nvim is too old, it has no %s: until it is updated, a preview opens no file that may be on another computer"):format(
+            MODULE
+          )
+        )
+      end)
     end
-    p = decode(rest or uri):gsub("\\", "/")
   end
-  local host = host_of(p)
-  return host and host:lower()
+  return lib_host(path)
 end
 
 --- The computers the project of a buffer is on: its file, and the roots and workspace folders of its clients.

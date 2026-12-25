@@ -145,6 +145,27 @@ describe("lsp.health", function()
     package.loaded["lsp.config"] = nil
   end)
 
+  it("warns about a lib.nvim that cannot tell which computer a file is on", function()
+    local module = "lib.nvim.fs.foreign_host"
+    setup({}).check()
+    assert.is_nil(find(module))
+
+    local loaded = package.loaded[module]
+    package.loaded[module] = nil
+    package.preload[module] = function()
+      error("module not found", 0)
+    end
+    emitted = {}
+    local ok, err = pcall(setup({}).check)
+    package.preload[module] = nil
+    package.loaded[module] = loaded
+    assert(ok, err)
+    local entry = find(module)
+    assert.is_not_nil(entry)
+    assert.are.equal("warn", entry.level)
+    assert.is_truthy(entry.msg:find("too old", 1, true))
+  end)
+
   describe("installed side", function()
     it("says why the installed count is unknown rather than reporting zero", function()
       setup({}).check()

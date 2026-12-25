@@ -91,6 +91,12 @@ local function check_environment()
   local lib = module_state("lib.nvim.bindings.keymap")
   if lib == "ok" then
     health.ok("lib.nvim available")
+    if module_state("lib.nvim.fs.foreign_host") ~= "ok" then
+      health.warn("lib.nvim has no lib.nvim.fs.foreign_host (lib.nvim too old)", {
+        "Update lib.nvim: it tells a file on another computer from one on this computer. Without it a "
+          .. "preview opens no file whose path is not plainly on this one.",
+      })
+    end
   elseif lib == "broken" then
     health.error("lib.nvim is on the runtimepath but failed to load", {
       "It is installed -- reinstalling is not the fix. Something in it raised "
