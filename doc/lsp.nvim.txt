@@ -162,6 +162,7 @@ Defaults (excerpt -- the full table is `lua/lsp/config/DEFAULTS.lua`): >lua
         enable = true, filetypes = {},
         show_file = true, folder_level = 1, separator = " › ",
         chips = true, align = "left",  -- "right"/"center" = right edge/centred
+        click = { enable = true, left = "copy", right = "menu" },
         max_symbols = { markdown = 1 },  -- symbols allowed after the file
         debounce_ms = 60, refresh_ms = 300,
       },
@@ -400,6 +401,13 @@ winbar.align          ("left"|"right"|"center")
                                   A colorscheme's own `WinBar` underline is
                                   unaffected by this option; `:hi WinBar
                                   gui=NONE` removes it if it bothers you.
+winbar.click          (table)     Mouse clicks on the folder and file parts
+                                  (symbol parts have none). `enable` (default
+                                  true) turns the click regions off; `left`
+                                  and `right` are each "copy" (menu that
+                                  copies the absolute path, relative path or
+                                  name), "menu" (the part's context menu) or
+                                  false. Defaults: left "copy", right "menu".
 winbar.max_symbols    (table<string, integer|false>)
                                   How many symbols may follow the file, per
                                   filetype. `{ markdown = 1 }` by default,
