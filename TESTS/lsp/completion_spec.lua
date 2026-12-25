@@ -321,6 +321,29 @@ describe("lsp.completion.usage", function()
       put(held)
       assert.is_true(bump(nil))
       assert.are_not.equal(held, get(path))
+
+      -- a refusal for another reason names that reason, not the older lib.nvim
+      put(held)
+      package.loaded[name] = nil
+      package.preload[name] = function()
+        error("not there")
+      end
+      package.loaded["lsp.completion.usage"] = nil
+      local usage = require("lsp.completion.usage")
+      local real_stat = vim.uv.fs_stat
+      vim.uv.fs_stat = function(p, ...)
+        local stat, err, code = real_stat(p, ...)
+        if stat and p == path then
+          stat.size = stat.size + 1
+        end
+        return stat, err, code
+      end
+      local ran, ok, why = pcall(usage.bump, "ns", "alpha")
+      vim.uv.fs_stat = real_stat
+      package.loaded[name], package.preload[name] = loaded, preload
+      assert.is_true(ran)
+      assert.is_false(ok)
+      assert.is_not_nil(tostring(why):find("short read", 1, true))
     end)
   end)
 
