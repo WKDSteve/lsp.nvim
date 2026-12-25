@@ -542,6 +542,70 @@ describe("lsp.core.peek", function()
       assert.are.equal(0, #peek.entries())
     end)
 
+    describe("answered from another window", function()
+      local other, other_buf, said, notify
+
+      before_each(function()
+        said, notify = {}, vim.notify
+        ---@diagnostic disable-next-line: duplicate-set-field
+        vim.notify = function(msg)
+          said[#said + 1] = msg
+        end
+        vim.cmd("new")
+        other, other_buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
+        vim.api.nvim_set_current_win(main)
+      end)
+
+      after_each(function()
+        vim.notify = notify
+      end)
+
+      --- Ask for one of several, and hand back the choice.
+      local function ask()
+        answer = { [1] = { result = { loc(dst, 1), loc(src, 0) } } }
+        local choose
+        vim.ui.select = function(items, _, on_choice)
+          choose = function()
+            on_choice(items[1])
+          end
+        end
+        peek.peek("definition")
+        return choose
+      end
+
+      it("takes the choice into the window it was asked in", function()
+        local choose = ask()
+        vim.api.nvim_set_current_win(other)
+        choose()
+        peek.take("edit")
+        assert.are.equal(other_buf, vim.api.nvim_win_get_buf(other))
+        local shown = vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(main))
+        assert.are.equal(os_path(dst), os_path(shown))
+      end)
+
+      it("opens nothing once the window shows another file", function()
+        local choose = ask()
+        vim.api.nvim_win_set_buf(main, vim.api.nvim_create_buf(true, false))
+        choose()
+        assert.are.equal(0, #peek.entries())
+        assert.is_truthy(table.concat(said):find("definition not shown", 1, true))
+      end)
+
+      it("opens nothing over the window gone to when the server is late", function()
+        answer = { [1] = { result = { loc(dst, 1) } } }
+        local late
+        vim.lsp.buf_request_all = function(_, _, _, handler)
+          late = handler
+        end
+        peek.peek("definition")
+        vim.api.nvim_set_current_win(other)
+        late(answer)
+        assert.are.equal(0, #peek.entries())
+        assert.are.equal(other, vim.api.nvim_get_current_win())
+        assert.is_truthy(table.concat(said):find("not shown since you moved on", 1, true))
+      end)
+    end)
+
     it("says so, and opens nothing, for an empty answer", function()
       answer = { [1] = { result = {} } }
       peek.peek("type_definition")
