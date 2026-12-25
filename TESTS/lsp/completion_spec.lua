@@ -258,12 +258,69 @@ describe("lsp.completion.usage", function()
       package.preload[name] = function()
         error("not there")
       end
+      -- lib.nvim.fs.may_replace holds its own reference to it, so that one has to be loaded anew
+      local dependent = "lib.nvim.fs.may_replace"
+      local kept = package.loaded[dependent]
+      package.loaded[dependent] = nil
       put("{ broken three")
       local ran, ok = pcall(bump)
       package.loaded[name], package.preload[name] = loaded, preload
+      package.loaded[dependent] = kept
       assert.is_true(ran)
       assert.is_false(ok)
       assert.are.equal("{ broken three", get(path))
+    end)
+  end)
+
+  it("asks lib.nvim.fs.may_replace, and leaves a broken file alone without it (ERR-11)", function()
+    in_temp_state(function()
+      local path = vim.fs.joinpath(vim.fn.stdpath("state"), "lsp_completion_usage.json")
+      local function put(bytes)
+        local fh = assert(io.open(path, "wb"))
+        fh:write(bytes)
+        fh:close()
+      end
+      local function get(name)
+        local fh = io.open(name, "rb")
+        if not fh then
+          return nil
+        end
+        local bytes = fh:read("*a")
+        fh:close()
+        return bytes
+      end
+      local name = "lib.nvim.fs.may_replace"
+      local loaded, preload = package.loaded[name], package.preload[name]
+      -- bump with `require(name)` answering `module`, or failing when it is nil (an older lib.nvim)
+      local function bump(module)
+        package.loaded[name] = nil
+        package.preload[name] = function()
+          if module then
+            return module
+          end
+          error("not there")
+        end
+        package.loaded["lsp.completion.usage"] = nil
+        local ran, ok = pcall(require("lsp.completion.usage").bump, "ns", "alpha")
+        package.loaded[name], package.preload[name] = loaded, preload
+        assert.is_true(ran)
+        return ok
+      end
+
+      local held = '{"ns":{"old":5}}'
+      put(held)
+      assert.is_false(bump(function()
+        return false, nil, "lib says no"
+      end))
+      assert.are.equal(held, get(path))
+
+      put("{ broken one")
+      assert.is_false(bump(nil))
+      assert.are.equal("{ broken one", get(path))
+      assert.is_nil(get(path .. ".corrupt"))
+      put(held)
+      assert.is_true(bump(nil))
+      assert.are_not.equal(held, get(path))
     end)
   end)
 
