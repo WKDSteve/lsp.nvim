@@ -314,6 +314,10 @@ function M.registered_names(include_disabled)
   return names
 end
 
+---@internal
+--- How long a start waits for a `root_dir` function that does not answer at once.
+local ROOT_WAIT_MS = 300
+
 --- Start a registered server and attach it to a buffer.
 ---
 --- `vim.lsp.start` reuses a client with the same name and root rather than
@@ -330,7 +334,8 @@ end
 --- server starts in single-file mode -- silently, since attach still
 --- succeeds. Every resolver this plugin registers (`lsp.servers.*.
 --- rootresolver`, built on `lib.nvim.fs.polymorphic_rootresolver`) calls
---- `on_dir` synchronously, so it is resolved here the same way
+--- `on_dir` synchronously; one of the user's may answer later (it asks a
+--- program first). It is resolved here the same way
 --- `lsp_enable_callback` does, before `vim.lsp.start` ever sees the config.
 ---@param name string
 ---@param bufnr integer
@@ -356,26 +361,59 @@ function M.start(name, bufnr)
     return false, missing_executable(wanted or name)
   end
 
-  local config = server_config
-  if type(config.root_dir) == "function" then
-    config = vim.deepcopy(config)
-    local root_dir, resolved = nil, false
-    config.root_dir(bufnr, function(dir)
-      root_dir, resolved = dir, true
-    end)
-    -- Not called at all (resolver declined, e.g. no real backing file) or
-    -- called with nil: neither is a root worth starting a client against.
-    if not resolved or not root_dir then
-      return false
-    end
-    config.root_dir = root_dir
+  ---@param config vim.lsp.ClientConfig
+  ---@return boolean
+  local function launch(config)
+    -- The resolved config is built elsewhere; LuaLS still checks it against
+    -- `vim.lsp.start`'s meta, the same case as in `servers/lua_ls/reload.lua`.
+    ---@diagnostic disable-next-line: undefined-field
+    local start_opts = { bufnr = bufnr, reuse_client = server_config.reuse_client }
+    local ok, client_id = pcall(lsp.start, config, start_opts)
+    return ok and client_id ~= nil
   end
 
-  -- The resolved config is built elsewhere; LuaLS still checks it against
-  -- `vim.lsp.start`'s meta, the same case as in `servers/lua_ls/reload.lua`.
-  ---@diagnostic disable-next-line: missing-fields
-  local ok, client_id = pcall(lsp.start, config, { bufnr = bufnr })
-  return ok and client_id ~= nil
+  if type(server_config.root_dir) ~= "function" then
+    local config = server_config
+    if config.root_dir == nil and type(config.root_markers) == "table" then
+      -- Also only resolved inside `vim.lsp.enable`. Without it the server runs in
+      -- single-file mode, and the next file of the project, attached by Neovim
+      -- itself, starts a second one that does have the root.
+      config = vim.deepcopy(config)
+      config.root_dir = vim.fs.root(bufnr, config.root_markers)
+    end
+    return launch(config)
+  end
+
+  local config = vim.deepcopy(server_config)
+  local root_dir, resolved, given_up = nil, false, false
+  config.root_dir(bufnr, function(dir)
+    if given_up then
+      -- An answer that took longer than the wait below (a resolver that asks a
+      -- program first): `vim.lsp.enable` starts the server then, and so does this.
+      given_up = false
+      vim.schedule(function()
+        if dir and api.nvim_buf_is_valid(bufnr) then
+          config.root_dir = dir
+          launch(config)
+        end
+      end)
+      return
+    end
+    root_dir, resolved = dir, true
+  end)
+  if not resolved then
+    vim.wait(ROOT_WAIT_MS, function()
+      return resolved
+    end, 10)
+  end
+  -- Not called at all (resolver declined, e.g. no real backing file) or
+  -- called with nil: neither is a root worth starting a client against.
+  if not resolved or not root_dir then
+    given_up = not resolved
+    return false
+  end
+  config.root_dir = root_dir
+  return launch(config)
 end
 
 --- The buffers the given clients are attached to, `first` left out: what a
