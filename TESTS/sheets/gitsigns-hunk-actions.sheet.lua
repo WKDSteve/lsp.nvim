@@ -37,7 +37,7 @@ return {
       end
       _G.git("init", "-q")
       local function twelve() local t = {} for i = 1, 12 do t[i] = "line " .. i end return t end
-      for _, name in ipairs({ "f.txt", "g.txt", "h.txt", "i.txt" }) do
+      for _, name in ipairs({ "f.txt", "g.txt", "h.txt", "i.txt", "j.txt", "k.txt" }) do
         vim.fn.writefile(twelve(), root .. "/" .. name)
       end
       _G.git("add", ".")
@@ -52,6 +52,11 @@ return {
       vim.fn.writefile(g, root .. "/g.txt")
       vim.fn.writefile(h, root .. "/h.txt")
       vim.fn.writefile(i, root .. "/i.txt")
+      -- j and k: a hunk on the same line, for the answer given from the other window
+      local j, k = twelve(), twelve()
+      j[3], k[3] = "CHANGED j", "CHANGED k"
+      vim.fn.writefile(j, root .. "/j.txt")
+      vim.fn.writefile(k, root .. "/k.txt")
       require("lsp").setup({ code_actions = { gitsigns = true, picker = "native" } })
       require("gitsigns").setup({})
       -- the code action list: record the titles and answer with the one that contains _G.want
@@ -64,8 +69,22 @@ return {
           _G.titles[#_G.titles + 1] = title
           if _G.want and title:find(_G.want, 1, true) then pick = pick or item end
         end
-        on_choice(pick)
+        if _G.hold then
+          _G.answer = function() on_choice(pick) end
+        else
+          on_choice(pick)
+        end
       end
+      -- ask in the lower window, answer from the upper one
+      _G.ask = function(want)
+        _G.hold, _G.want, _G.answer = true, want, nil
+        vim.api.nvim_set_current_win(_G.lower)
+        vim.api.nvim_win_set_cursor(0, { 3, 0 })
+        vim.lsp.buf.code_action()
+        vim.wait(8000, function() return _G.answer ~= nil end, 20)
+        vim.api.nvim_set_current_win(_G.upper)
+      end
+      _G.line3 = function(win) return vim.fn.getbufline(vim.api.nvim_win_get_buf(win), 3)[1] end
       -- open a file and wait for gitsigns to know its hunks
       _G.open = function(name, hunks)
         vim.cmd.edit(vim.fn.fnameescape(root .. "/" .. name))
@@ -163,6 +182,45 @@ return {
       wait = [[_G.staged("i.txt"):find("-line 12", 1, true) ~= nil]],
       timeout = 5000,
       note = "A4: and Stage hunk stages that deletion",
+    },
+
+    {
+      expect = [[(function()
+        local k = _G.open("k.txt", 1)
+        _G.upper = vim.api.nvim_get_current_win()
+        vim.cmd("belowright split")
+        _G.lower = vim.api.nvim_get_current_win()
+        return k and _G.open("j.txt", 1)
+      end)()]],
+      note = "k.txt above, j.txt below, a hunk on line 3 of both",
+    },
+    {
+      lua = [[vim.notify = function(msg) _G.said = msg end
+      _G.ask("Reset hunk"); vim.api.nvim_buf_set_lines(vim.api.nvim_win_get_buf(_G.lower), 0, 0, false, { "new" }); _G.answer(); vim.wait(500)]],
+      note = "Reset hunk asked in j.txt, which changes before the answer",
+    },
+    {
+      expect = [[vim.fn.getbufline(vim.api.nvim_win_get_buf(_G.lower), 4)[1] == "CHANGED j" and _G.line3(_G.upper) == "CHANGED k" and (_G.said or ""):find("nothing done", 1, true) ~= nil]],
+      note = "nothing is thrown away, in neither file, and it is said",
+    },
+    {
+      lua = [[vim.api.nvim_buf_set_lines(vim.api.nvim_win_get_buf(_G.lower), 0, 1, false, {}); vim.wait(500); _G.ask("Reset hunk"); _G.answer()]],
+      note = "asked again, answered from k.txt",
+    },
+    {
+      wait = [[_G.line3(_G.lower) == "line 3"]],
+      timeout = 5000,
+      note = "the hunk of j.txt is reset",
+    },
+    { expect = [[_G.line3(_G.upper) == "CHANGED k"]], note = "the one of k.txt is still there" },
+    {
+      lua = [[_G.lower, _G.upper = _G.upper, _G.lower; _G.ask("Stage hunk"); _G.answer()]],
+      note = "the other way round: Stage hunk asked in k.txt, answered from j.txt",
+    },
+    {
+      wait = [[_G.staged("k.txt"):find("CHANGED k", 1, true) ~= nil and _G.staged("j.txt") == ""]],
+      timeout = 5000,
+      note = "the hunk of k.txt is staged",
     },
   },
   judge = {},

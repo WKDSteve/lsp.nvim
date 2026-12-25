@@ -126,7 +126,9 @@ process, no stdio, nothing to install) that answers `initialize` and
 The commands run client-side. At the cursor they act on the hunk under it; over
 a selection (`gra` in Visual mode) *Stage* and *Reset* act on the lines in the
 selection, like gitsigns' own `:'<,'>Gitsigns stage_hunk`, and *Preview* shows
-the first hunk the selection touches. Off by default, because it is one more
+the first hunk the selection touches. They go back to the window the list was
+asked for in, whichever is current by then; once it is closed or shows another
+file, or the text has changed, nothing is done and a warning says so. Off by default, because it is one more
 client in `:Lsp servers`; on under `preset = "full"`. Their kind is
 `refactor.gitsigns`, which the
 [code-action indicator](INDICATORS.md#code-action-indicator)'s default
