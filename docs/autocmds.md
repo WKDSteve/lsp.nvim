@@ -158,6 +158,8 @@ one-group-per-concern pattern above.
 | `ToolsNoiceIntegration` | `BufWinEnter` | Buffer is a Noice preview | Installs type-lookup keymaps in the preview |
 | `LspSignaturePopup_<winid>` (per window) | `BufWipeout`, `BufHidden`, `BufLeave` | `once = true`, buffer-local | Closes the signature popup and **deletes its own augroup** |
 | `LspLuaLsRootScope` | `User LspRootScopeChanged` | — | Recomputes `root_dir` for open buffers |
+| `LspSignatureNotice` | `CursorMoved`, `CursorMovedI`, `InsertLeave`, `BufLeave` | `once = true`, while the "No signature help" float is open (raw API) | Closes the float |
+| `AstroRun.<kind>` | `VimLeavePre` | `once = true`, while an Astro run is in progress (raw API) | Cancels the run; the group is deleted when it ends |
 
 `LspSignaturePopup_<winid>` is the one per-window-augroup pattern, deleting
 itself via `nvim_del_augroup_by_id` — otherwise every popup opened would
