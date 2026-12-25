@@ -76,22 +76,61 @@ describe("lsp.tools.ts_type_lookup.cmds: a late answer of the server", function(
       late(nil, {})
       assert.are.same({ asked.root .. "/node_modules" }, searched)
     end)
-
-    it(name .. " opens nothing over the window gone to", function()
-      local file = asked.root .. "/t.ts"
-      vim.fn.writefile({ "export type T = 1" }, file)
-      local range = { start = { line = 0, character = 0 }, ["end"] = { line = 0, character = 1 } }
-      cmds[name]("T")
-      api.nvim_set_current_win(other.win)
-      local before = #api.nvim_list_wins()
-      late(
-        nil,
-        { { location = { uri = require("lib.nvim.uri").from_fname(file), range = range } } }
-      )
-      assert.are.equal(other.win, api.nvim_get_current_win())
-      assert.are.equal(before, #api.nvim_list_wins())
-      assert.are.equal(1, #told)
-      assert.is_truthy(told[1]:find("not opened since you moved on", 1, true))
-    end)
   end
+
+  --- The answer of the server: `T` is in line 2 of a file of the project asked in.
+  local function found()
+    local file = asked.root .. "/t.ts"
+    vim.fn.writefile({ "// types", "export type T = 1" }, file)
+    local range = { start = { line = 1, character = 0 }, ["end"] = { line = 1, character = 1 } }
+    late(nil, { { location = { uri = require("lib.nvim.uri").from_fname(file), range = range } } })
+  end
+
+  --- The window that shows the file of the answer.
+  local function shown()
+    for _, win in ipairs(api.nvim_list_wins()) do
+      if vim.fs.basename(api.nvim_buf_get_name(api.nvim_win_get_buf(win))) == "t.ts" then
+        return win
+      end
+    end
+  end
+
+  it("the float of a peek does not open over the window gone to", function()
+    cmds.peek_type_definition_for("T")
+    api.nvim_set_current_win(other.win)
+    local before = #api.nvim_list_wins()
+    found()
+    assert.are.equal(other.win, api.nvim_get_current_win())
+    assert.are.equal(before, #api.nvim_list_wins())
+    assert.are.equal(1, #told)
+    assert.is_truthy(told[1]:find("not opened since you moved on", 1, true))
+  end)
+
+  it("the definition opens beside the window it was asked in, without the focus", function()
+    cmds.go_to_type_definition_for("T")
+    api.nvim_set_current_win(other.win)
+    found()
+    assert.are.equal(other.win, api.nvim_get_current_win())
+    local win = assert(shown(), "the file is not shown")
+    assert.are.equal(api.nvim_win_get_position(asked.win)[1], api.nvim_win_get_position(win)[1])
+    assert.are.equal(2, api.nvim_win_get_cursor(win)[1])
+    assert.are.equal(1, #told)
+    assert.is_truthy(told[1]:find("without the focus", 1, true))
+  end)
+
+  it("the definition opens without the focus, too, when that window is closed", function()
+    cmds.go_to_type_definition_for("T")
+    api.nvim_win_close(asked.win, true)
+    api.nvim_set_current_win(other.win)
+    found()
+    assert.are.equal(other.win, api.nvim_get_current_win())
+    assert.is_truthy(shown())
+  end)
+
+  it("the definition takes the focus of who is still there", function()
+    cmds.go_to_type_definition_for("T")
+    found()
+    assert.are.equal(shown(), api.nvim_get_current_win())
+    assert.are.same({}, told)
+  end)
 end)

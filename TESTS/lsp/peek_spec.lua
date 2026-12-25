@@ -604,6 +604,25 @@ describe("lsp.core.peek", function()
         assert.are.equal(other, vim.api.nvim_get_current_win())
         assert.is_truthy(table.concat(said):find("not shown since you moved on", 1, true))
       end)
+
+      it("opens nothing under who has begun to type when the server is late", function()
+        answer = { [1] = { result = { loc(dst, 1) } } }
+        local late
+        vim.lsp.buf_request_all = function(_, _, _, handler)
+          late = handler
+        end
+        peek.peek("definition")
+        local get_mode = vim.api.nvim_get_mode
+        vim.api.nvim_get_mode = function()
+          return { mode = "i", blocking = false }
+        end
+        local ok, err = pcall(late, answer)
+        vim.api.nvim_get_mode = get_mode
+        assert(ok, err)
+        assert.are.equal(0, #peek.entries())
+        assert.are.equal(main, vim.api.nvim_get_current_win())
+        assert.is_truthy(table.concat(said):find("not shown since you moved on", 1, true))
+      end)
     end)
 
     it("says so, and opens nothing, for an empty answer", function()
