@@ -295,10 +295,11 @@ describe("lsp.languages.documentation.markdown_words", function()
 
     local mw = require("lsp.languages.documentation.markdown_words")
     mw.set_root("`touch " .. marker .. "`")
-    vim.wait(2000, function()
+    local read = vim.wait(2000, function()
       return mw.stats().cached
     end, 20)
 
+    assert.is_true(read, "the root is read")
     assert.are.equal(0, vim.fn.filereadable(marker), "the backtick span ran as a shell command")
 
     pcall(vim.fn.delete, dir, "rf")
