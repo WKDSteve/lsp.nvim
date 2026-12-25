@@ -69,4 +69,33 @@ describe("lsp.core.workspace_diagnostics shared walk", function()
     assert.is_truthy(said[1].msg:find("first waiter is broken", 1, true))
     assert.are.equal(vim.log.levels.ERROR, said[1].level)
   end)
+
+  it("reports a walk that cannot start and walks again for the next call", function()
+    vim.lsp.get_clients = function()
+      return {
+        {
+          id = 3,
+          root_dir = root,
+          config = { filetypes = { "lua" } },
+          supports_method = function()
+            return false
+          end,
+        },
+      }
+    end
+    package.loaded[WALK] = {
+      files_async = function()
+        walks = walks + 1
+        error("no walk today")
+      end,
+    }
+
+    local wd = require(MODULE)
+    assert.is_true((wd.populate_now(0)))
+    assert.is_true((wd.populate_now(0)))
+    assert.are.equal(2, walks, "the failed walk does not keep its key busy")
+    assert.are.equal(2, #said)
+    assert.is_truthy(said[1].msg:find("no walk today", 1, true))
+    assert.are.equal(vim.log.levels.ERROR, said[1].level)
+  end)
 end)

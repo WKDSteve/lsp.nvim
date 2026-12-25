@@ -5,7 +5,7 @@
 | | |
 | --- | --- |
 | Neovim | **0.11+** |
-| [lib.nvim](https://github.com/WKDSteve/lib.nvim) | the `:Lsp` command is built on its user-command composer and does not register without it. With one that has no `lib.nvim.fs.foreign_host` yet, a preview opens no file whose path is not plainly on this computer; `:checkhealth lsp` says so |
+| [lib.nvim](https://github.com/WKDSteve/lib.nvim) | the `:Lsp` command is built on its user-command composer and does not register without it. With one that has no `lib.nvim.fs.foreign_host` yet, a preview opens no file whose path is not plainly on this computer; `:checkhealth lsp` says so. The workspace diagnostics populate needs one with `lib.nvim.async.shared` |
 
 ## Optional
 
