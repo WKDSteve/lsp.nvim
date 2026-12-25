@@ -239,12 +239,6 @@ function M.toggle()
   return M.set(not state)
 end
 
---- Populate-in-flight callbacks per cache key, so concurrent calls for the
---- same (root, ext_set) queue onto the running walk instead of duplicating
---- it. See `files_cache` above for the cache this backs.
----@type table<string, fun(files: string[])[]>
-local waiters = {}
-
 --- Roots the max_files warning has already been shown for this session.
 ---@type table<string, true>
 local gate_warned = {}
@@ -287,21 +281,6 @@ local function workspace_root(client, bufnr)
   return root or (client and client.root_dir) or nil
 end
 
----@param key string
----@param files string[]
----@return nil
-local function flush_waiters(key, files)
-  local queued = waiters[key] or {}
-  waiters[key] = nil
-  -- One caller that raises must not take the answer from those behind it.
-  for _, fn in ipairs(queued) do
-    local ok, err = pcall(fn, files)
-    if not ok then
-      notify.error("file list callback failed: " .. tostring(err))
-    end
-  end
-end
-
 --- Collect the candidate files under `root` without blocking the main loop.
 --- Calls `cb` with the list, or with an empty list when the size gate
 --- rejected the workspace. Concurrent calls for the same root and extension
@@ -322,46 +301,57 @@ local function collect_files_async(root, ext_set, cb, force)
     end
   end
 
-  if waiters[key] then
-    waiters[key][#waiters[key] + 1] = cb
-    return
+  -- Concurrent calls for the same (root, ext_set) queue onto the running walk
+  -- instead of duplicating it. See `files_cache` above for the cache.
+  local function walk(done)
+    local ignore_set = require("lib.nvim.fs.ignore.list").as_set()
+
+    require("lib.nvim.fs.collect_recursive").files_async(root, {
+      ignore = function(abs_path, is_dir)
+        local base = vim.fs.basename(abs_path) or abs_path
+        if is_dir then
+          return ignore_set[base] == true
+        end
+        local ext = base:match("%.([%w_]+)$")
+        return not (ext and ext_set[ext])
+      end,
+    }, function(files)
+      if #files > opts.max_files then
+        -- Once per root and session for the automatic populate: the warning is
+        -- about the workspace, not about the attach, and this branch re-runs
+        -- every `cache_ttl_s` and every new session. A repository that only
+        -- grows would otherwise pop the same message up for good. An explicit
+        -- request (`force`) is answered every time.
+        if force or not gate_warned[root] then
+          gate_warned[root] = true
+          notify.warn(
+            (
+              "workspace diagnostics skipped: %d files exceed the max_files gate of %d in %s -- "
+              .. "silence it for this project with `:Lsp workspace off %s`"
+            ):format(#files, opts.max_files, root, root)
+          )
+        end
+        files_cache.set(key, false)
+        files = {}
+      else
+        files_cache.set(key, files)
+      end
+
+      done(files)
+    end)
   end
-  waiters[key] = { cb }
 
-  local ignore_set = require("lib.nvim.fs.ignore.list").as_set()
-
-  require("lib.nvim.fs.collect_recursive").files_async(root, {
-    ignore = function(abs_path, is_dir)
-      local base = vim.fs.basename(abs_path) or abs_path
-      if is_dir then
-        return ignore_set[base] == true
-      end
-      local ext = base:match("%.([%w_]+)$")
-      return not (ext and ext_set[ext])
-    end,
-  }, function(files)
-    if #files > opts.max_files then
-      -- Once per root and session for the automatic populate: the warning is
-      -- about the workspace, not about the attach, and this branch re-runs
-      -- every `cache_ttl_s` and every new session. A repository that only
-      -- grows would otherwise pop the same message up for good. An explicit
-      -- request (`force`) is answered every time.
-      if force or not gate_warned[root] then
-        gate_warned[root] = true
-        notify.warn(
-          (
-            "workspace diagnostics skipped: %d files exceed the max_files gate of %d in %s -- "
-            .. "silence it for this project with `:Lsp workspace off %s`"
-          ):format(#files, opts.max_files, root, root)
-        )
-      end
-      files_cache.set(key, false)
-      files = {}
-    else
-      files_cache.set(key, files)
+  require("lib.nvim.async").shared("lsp.nvim:workspace_files\0" .. key, walk, function(files, err)
+    -- No list at all: the walk could not even be started, `err` is why.
+    if not files then
+      notify.error("file walk failed: " .. tostring(err))
+      return
     end
-
-    flush_waiters(key, files)
+    -- One caller that raises must not take the answer from those behind it.
+    local ok, cb_err = pcall(cb, files)
+    if not ok then
+      notify.error("file list callback failed: " .. tostring(cb_err))
+    end
   end)
 end
 

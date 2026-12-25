@@ -97,6 +97,12 @@ local function check_environment()
           .. "preview opens no file whose path is not plainly on this one.",
       })
     end
+    local ok_async, async = pcall(require, "lib.nvim.async")
+    if not (ok_async and type(async.shared) == "function") then
+      health.warn("lib.nvim has no lib.nvim.async.shared (lib.nvim too old)", {
+        "Update lib.nvim: without it the workspace diagnostics populate fails.",
+      })
+    end
   elseif lib == "broken" then
     health.error("lib.nvim is on the runtimepath but failed to load", {
       "It is installed -- reinstalling is not the fix. Something in it raised "
