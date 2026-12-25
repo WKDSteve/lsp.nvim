@@ -8,7 +8,7 @@ Nine sections, in the order you need them when something is wrong.
 
 | Section | Answers |
 | ------- | ------- |
-| Environment | Neovim 0.11+, and lib.nvim — the one dependency the plugin cannot run without |
+| Environment | Neovim 0.11+, and lib.nvim — the one dependency the plugin cannot run without, with a warning when it is too old to have `lib.nvim.fs.foreign_host` |
 | lsp.nvim | Whether `setup()` ran, which config layers built it, what it registered, and every warning it worked around |
 | Keymap collisions | Whether the keymap catalogue still owns its keys right now — or you, or another plugin, also claimed one |
 | Servers | Installed vs. configured vs. set up vs. attached — here and in total |
