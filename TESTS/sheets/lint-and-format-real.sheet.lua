@@ -1,11 +1,15 @@
 -- `:LintAndFormat` with the REAL eslint_d and prettier (task lsp.nvim/abnahme-prozess-features-mit-den-echten-
--- programmen-eslint-d, first point). lsp.lint-and-format checks what is run against stand-ins; here both tools rewrite
--- a TypeScript file: `eslint_d --fix` turns `var` into `const`, `prettier --write` formats what eslint left, and both
--- changes are in the buffer and on disk. On Windows both are npm shims (`eslint_d.cmd`): "failed to spawn" would show
--- here. The rules need no plugin and no TypeScript parser (the file is plain JavaScript in a .ts), so eslint_d takes
+-- programmen-eslint-d, first point). lsp.lint-and-format checks what is run against stand-ins, lsp.lint-and-format-
+-- effect what reaches the buffer (tools in Lua); here both tools rewrite a TypeScript file: `eslint_d --fix` turns
+-- `var` into `const`, `prettier --write` formats what eslint left, and both changes are in the buffer and on disk. On
+-- Windows both are npm shims (`eslint_d.cmd`): "failed to spawn" would show here. The rules need no plugin and no TypeScript parser (the file is plain JavaScript in a .ts), so eslint_d takes
 -- the eslint it brings along; nothing is installed or fetched.
--- eslint_d leaves a server running: ESLINT_D_PPID ties it to this child editor, it ends with it.
--- No `feature`: no runner has these programs, and a skipped feature sheet is red under CI.
+-- eslint_d leaves a server running, whose working directory is the temp folder (Windows cannot remove it then): the
+-- last step stops it, and after a red step ESLINT_D_PPID ends it with this child editor. From 15.1 on a server belongs
+-- to one folder; an older one is shared, and stopping it would stop the user's, so eslint_d has to be 15.1 or newer.
+-- The server is started before the command: eslint_d gives up after 2 s, which a cold start can exceed.
+-- Without the two programs the sheet ends n/a with the reason. No `feature`: no runner has them, and a skipped feature
+-- sheet is red under CI.
 -- DRAFT (2026-12-25): never run yet.
 return {
   id = "lsp.lint-and-format-real",
@@ -14,14 +18,26 @@ return {
   engine = "rpc",
   sizes = { { rows = 24, cols = 100 } },
   requires = {
+    -- asked the way the command does (absolute PATH entries, then Mason), so a tool it would not find is a skip, not a
+    -- red sheet; in WSL the one of Windows is on PATH too (/mnt/c): it cannot read the files of Linux
     {
-      -- in WSL the one of Windows is on PATH too (/mnt/c): it cannot read the files of Linux
-      lua = [[vim.fn.executable("eslint_d") == 1 and not vim.fn.exepath("eslint_d"):find("^/mnt/")]],
-      reason = "no eslint_d of this system on PATH",
+      lua = [[(function()
+        local bin = require("lsp.tools.eslint_prettier.eslint").get_eslint_bin()
+        if not bin or bin:find("^/mnt/") then return false end
+        -- the version from the package the script belongs to: nothing is started for it
+        local argv = require("lsp.core.safe_cmd").argv(bin, {}) or { bin }
+        local script = vim.uv.fs_realpath(argv[#argv])
+        local file = script
+          and vim.fs.find("package.json", { path = vim.fs.dirname(script), upward = true })[1]
+        if not file then return false end
+        local ok, package = pcall(vim.json.decode, table.concat(vim.fn.readfile(file), "\n"))
+        return ok and package.name == "eslint_d" and vim.version.ge(package.version, "15.1.0")
+      end)()]],
+      reason = "no eslint_d 15.1 or newer of this system (PATH or Mason)",
     },
     {
-      lua = [[vim.fn.executable("prettier") == 1 and not vim.fn.exepath("prettier"):find("^/mnt/")]],
-      reason = "no prettier of this system on PATH",
+      lua = [[not (require("lsp.tools.eslint_prettier.prettier").get_prettier_bin() or "/mnt/"):find("^/mnt/")]],
+      reason = "no prettier of this system (PATH or Mason)",
     },
   },
   steps = {
@@ -45,15 +61,32 @@ return {
       _G.want = { "const answer = 42;", "export const list = [answer, 'x'];" }
       _G.said = function(text) return vim.fn.execute("messages"):find(text, 1, true) ~= nil end
       require("lsp").setup({ servers = { "lua_ls" } })
-      vim.cmd.cd(vim.fn.fnameescape(root))]],
+      vim.cmd.cd(vim.fn.fnameescape(root))
+      -- `eslint_d start|stop` for this project, started as the command starts it
+      _G.eslint_d = function(command)
+        local bin = require("lsp.tools.eslint_prettier.eslint").get_eslint_bin()
+        local argv = assert(require("lsp.core.safe_cmd").argv(bin, { command }))
+        local out = vim.system(argv, { cwd = root, text = true }):wait(8000)
+        return out.code == 0, vim.trim((out.stdout or "") .. (out.stderr or ""))
+      end]],
       note = "a project with an eslint and a prettier config; a user with lua_ls only (no ts_ls of the machine starts)",
+    },
+    {
+      lua = [[local ok, said
+      for _ = 1, 3 do
+        ok, said = _G.eslint_d("start")
+        if ok then return end
+      end
+      error("eslint_d start: " .. said, 0)]],
+      timeout = 25000,
+      note = "the server of eslint_d is up (a slow one is there at the next try)",
     },
     { keys = ":edit src/app.ts<CR>", note = "open the source file" },
     { keys = ":LintAndFormat<CR>", note = "lint and format it" },
     {
       wait = [[_G.said("prettier: formatted") or _G.said("failed") or _G.said("not found") or _G.said("not started")]],
-      timeout = 60000,
-      note = "both have run, or one says why not (the first start of eslint_d is slow)",
+      timeout = 20000,
+      note = "both have run, or one says why not",
     },
     { expect = [[_G.said("eslint_d: fixed")]], note = "eslint_d fixed the file" },
     { expect = [[_G.said("prettier: formatted")]], note = "prettier formatted it" },
@@ -67,6 +100,12 @@ return {
       wait = [[vim.deep_equal(vim.api.nvim_buf_get_lines(0, 0, -1, false), _G.want) and not vim.bo.modified]],
       timeout = 5000,
       note = "and both changes are in the buffer, which is not modified",
+    },
+    {
+      lua = [[local ok, said = _G.eslint_d("stop")
+      if not ok then error("eslint_d stop: " .. said, 0) end]],
+      timeout = 10000,
+      note = "stop the server of this project, so that its folder can be removed",
     },
   },
   manual = {
