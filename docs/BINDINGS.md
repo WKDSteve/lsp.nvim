@@ -261,18 +261,13 @@ multi-line and meant to be read and copied from.
 ## Commands of the subsystems
 
 Not part of the `:Lsp` family and not aliases: each belongs to one subsystem and
-is registered with it. The format-on-save pair is also reachable as
-`:Lsp format`; the legacy table above lists that route.
+is registered with it.
 
 | Command | Effect |
 | ------- | ------ |
-| `:LspFormatOn` / `:LspFormatOff` / `:LspFormatToggle` | Enable, disable or toggle format-on-save |
-| `:LspFormatStatus` | Show the format-on-save state |
-| `:LspFormatWhich` | Show the formatter chain and its availability for the current buffer |
 | `:LintAndFormat` | Run `eslint_d --fix`, then `prettier --write`, on the current file |
 | `:CmpReloadWords` | Reload `extra.lua` and the personal-plugin list of the word completion without restarting |
-| `:LspWorkspaceDiagnosticsOn` / `:LspWorkspaceDiagnosticsOff` / `:LspWorkspaceDiagnosticsToggle` | Enable, disable or toggle the workspace-wide diagnostics populate on attach |
-| `:LspWorkspaceDiagnosticsStatus` / `:LspWorkspaceDiagnosticsNow` | Show the state, or populate now regardless of the toggle |
+| `:LspMobileDiagnostics` | Report the mobile development toolchain (executables, `JAVA_HOME`, `FLUTTER_ROOT`, ...) |
 | `:EslintFix` / `:PrettierFormat` / `:ToggleLintFormatOnSave` | `eslint_d --fix` or `prettier --write` on the current file; toggle lint + format on save |
 | `:MdFormat` / `:MdFormatPrettier` | Format Markdown (`mdformat` preferred), or format via Prettier |
 | `:MdRebuildWords` / `:MdSetRoot [dir]` / `:MdWordStats` | Rebuild the project word cache, set its root (empty = cwd), show its statistics |

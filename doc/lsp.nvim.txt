@@ -98,6 +98,8 @@ lazy evaluates `import` while it is still collecting specs, long before
         core = true,          -- conform, lazydev, workspace-diagnostics
         ui = true,            -- trouble, lensline, inc-rename
         completion = "blink", -- "cmp" | "blink" | false (default: blink)
+        completion_accept = "cr",        -- "cr" | "ctrl_y", blink only
+        completion_arrow_accept = false, -- <Right> accepts too, blink only
         disable = { "lensline.nvim" },
       },
     }
@@ -703,12 +705,9 @@ repository: control characters are written as `\xNN`, a warning is cut at 1000
 bytes (on a character boundary), the project file's key lists show at most
 eight keys, and a server name with a control character is dropped.
 
-`integrations` is the one option in this document's history that never
-arrived: nothing reads it, and a default nothing reads is a promise the plugin
-does not keep. `completion` and `rename` DID arrive -- both are in
-`DEFAULTS.lua` and both are read (`lsp/init.lua` for the completion source,
-`bindings/actions.lua` for the rename backend) -- and both are documented
-above.
+Every key in `DEFAULTS.lua` is read by code: a default nothing reads is a
+promise the plugin does not keep. `integrations` holds `ui_menu` only, the one
+switch something reads so far.
 
 ==============================================================================
 5. KEYMAPS                                                 *lsp.nvim-keymaps*
@@ -1110,9 +1109,9 @@ The last item that used to stand here -- folding the flat `:Lsp*` commands into
 commands that remain are aliases onto the same functions, switchable off with
 `usrcmds.legacy_aliases`. See |lsp.nvim-commands|.
 
-What is left is `integrations` as a configurable option: the adapters exist and
-are wired, but nothing reads a user-supplied `integrations` table, so there is
-deliberately no default for one. See the end of |lsp.nvim-config|.
+Of the `integrations` option only `ui_menu` exists: the adapters are wired, but
+nothing reads further keys, so there are deliberately no defaults for them. See
+the end of |lsp.nvim-config|.
 
 ==============================================================================
 COMMAND TAGS                                                *lsp-command-tags*

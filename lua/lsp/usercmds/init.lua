@@ -35,10 +35,14 @@ end
 --- Everything up to `:LspMdHints` is an alias onto a `:Lsp` route and is
 --- skipped when `usrcmds.legacy_aliases` is off. `:LspMdHints` is not: it is
 --- marksman-specific, and a server command does not belong in the global verb
---- (roadmap section 8.2), so it is registered either way.
+--- (roadmap section 8.2), so it is registered either way, as is
+--- `:LspMobileDiagnostics`.
 ---@param legacy boolean|nil # false skips the aliases.
 ---@return nil
 function M.attach(legacy)
+  -- A probe of its own, no alias of any `:Lsp` route: registered either way.
+  require("lsp.usercmds.mobile_diagnostics").attach()
+
   if legacy == false then
     M.attach_md_hints()
     return

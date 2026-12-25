@@ -1,6 +1,6 @@
 :TypeDefGoTo — jumps to the type definition
 :TypeDefPeek — shows the definition in a floating preview
-:TypeDefInNodeModules — searches node_modules via rg (fallback)
+:TypeDefFindInNodeModules — searches node_modules via rg (fallback)
 :TypeDefPick - Telescope
 
 

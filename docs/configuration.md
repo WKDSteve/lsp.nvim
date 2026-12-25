@@ -9,8 +9,9 @@ page covers what those two cannot: why the options are shaped the way they are.
 Options are added when the code that honours them arrives, not before. A
 default nothing reads is a promise the plugin does not keep, and it is worse
 than no option at all, because it looks like a knob. `integrations` is the
-standing example: the shape of it has been sketched more than once, and the key
-stays absent until something reads it.
+standing example: the shape of it had been sketched more than once, and the key
+stayed absent until something read it -- today it holds `ui_menu` and nothing
+else.
 
 The rule cuts both ways. `completion.personal_names` sat on the far side of it
 for a while and is here now — the source reads it at setup time regardless of
@@ -176,7 +177,8 @@ is the one omission a repository could otherwise turn into a restart loop.
 `idle_stop_minutes` is the same kind of machine policy: when this editor stops
 a server to free memory.
 `lspdoctor` is report formatting and `rename` a personal habit, neither of them
-a property of the code being edited. So are `winbar`, `peek`, `implement`,
+a property of the code being edited. `integrations` is about which hosts may
+drive the plugin, again yours. So are `winbar`, `peek`, `implement`,
 `code_actions` and `finder`: how *your* editor looks and which picker it opens —
 and two of them start extra requests or an extra in-process server, which a
 checkout must not switch on. `completion` is host data —
