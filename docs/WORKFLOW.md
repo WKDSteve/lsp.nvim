@@ -77,8 +77,8 @@ on `diagnostics.ui`: `"native"` uses `vim.diagnostic.jump`, `"trouble"` opens
 and focuses Trouble's list and moves inside it, `"auto"` (the default) picks
 Trouble when it is installed.
 
-`]w`/`[w` move inside an **already open** Trouble list and do nothing when there
-is none. That is not a degraded `]d` — it is the "I am working through this
+`]w`/`[w` move inside an **already open** Trouble list and only say so when
+there is none. That is not a degraded `]d` — it is the "I am working through this
 list" motion, and it stays put when no list is open on purpose.
 
 It answers that without loading Trouble at all: if the plugin was never loaded
@@ -153,8 +153,8 @@ plugins get installed, and it has to be set **before** `require("lazy").setup()`
 before any `setup(opts)` exists to read.
 
 The failure mode is quiet: put `pack` inside `opts` and nothing errors, the
-extras simply never get installed, and the plugin reports them as missing in
-`:checkhealth lsp` as if you had chosen to run without them.
+selection in it is simply not applied, and the only trace is an
+unknown-option warning for `pack` in `:Lsp status` and `:checkhealth lsp`.
 
 ## A config with its own `lua/lsp/**` shadows this plugin completely
 

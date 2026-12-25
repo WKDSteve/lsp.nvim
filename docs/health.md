@@ -104,8 +104,9 @@ a **heavy server held open across many buffers** — `ts_ls`, `pyright`, `jdtls`
 and `omnisharp` keep a whole-project model in memory and re-check it per
 buffer, so twenty attached buffers is a different machine than two.
 
-That is the only thing in the section that warns, and it warns on the
-combination, never on a count alone: five buffers on `ts_ls` is a working set,
+Apart from a server that was configured but not set up, that is the only thing
+in the section that warns, and it warns on the combination, never on a count
+alone: five buffers on `ts_ls` is a working set,
 and warning about it would train you to skip the section. The warning names the
 buffer count and the total line count, so the number is the actual magnitude
 rather than an adjective.
@@ -145,6 +146,6 @@ It does not repeat `:LspDoctor`'s per-buffer report — capabilities, workspace
 folders, provider conflicts belong there and are shown by
 `:Lsp doctor capabilities`.
 
-It does not list the third-party plugins from a table of its own. The list comes
-from the adapter registry, because a list written down twice eventually
-disagrees with itself.
+The Ecosystem section has no plugin table of its own: its list comes from the
+adapter registry, because a list written down twice eventually disagrees with
+itself. Only the soft dependencies are listed in `lua/lsp/health.lua` itself.

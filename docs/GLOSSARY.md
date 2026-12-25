@@ -31,7 +31,7 @@ more. The routes are listed in [BINDINGS.md](BINDINGS.md).
 | **Auto restart** | A crashed server is started again with growing delays and a limit. A deliberate stop is not a crash. | [SERVERS.md](FEATURES/SERVERS.md#automatic-restart-after-a-crash) |
 | **Idle stop** | A server whose buffers have all been out of sight for a while is stopped, and started again when one is shown (lua_ls and marksman by default). | [SERVERS.md](FEATURES/SERVERS.md#idle-stop) |
 | **Restart, force-restart, recover** | `restart` for a misbehaving server, `force-restart` for a wedged one, `recover` for one that is configured for the buffer but never came up. | [WORKFLOW.md](WORKFLOW.md#restart-force-restart-recover--an-escalation-ladder-not-three-synonyms) |
-| **Root scope** | Global switch for how a project root is found: working directory, git root or the file's path. It reaches only servers that resolve the root themselves. | [WORKSPACE.md](FEATURES/WORKSPACE.md) |
+| **Root scope** | Global switch for how a project root is found: working directory, git root or the file's path. It reaches only a server whose root resolver reads it (today `lua_ls`). | [WORKSPACE.md](FEATURES/WORKSPACE.md) |
 | **Workspace folder** | An extra project folder added to a running server without a restart (`:Lsp root add`). | [WORKSPACE.md](FEATURES/WORKSPACE.md) |
 | **Env link** | A Markdown link starting with `$VAR`, `${VAR}` or `~`; lsp.nvim resolves it through its own small in-process client. | [SERVERS.md](FEATURES/SERVERS.md#per-language-and-per-server-setup) |
 

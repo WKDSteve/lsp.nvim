@@ -24,16 +24,15 @@ The [repository README](../README.md) is the short version; this is the index.
 | [health.md](health.md) | How do I read `:checkhealth lsp`? |
 | [GLOSSARY.md](GLOSSARY.md) | What do the words used here mean? |
 
-The field-by-field option list is not here: it is `:h lsp.nvim-config`, generated
-from the same annotations the code carries, with `lua/lsp/config/DEFAULTS.lua`
-as the commented source of every default value.
+The field-by-field option list is not here: it is `:h lsp.nvim-config`, with
+`lua/lsp/config/DEFAULTS.lua` as the commented source of every default value.
 
 ## Under the hood
 
 | Page | What it answers |
 |---|---|
 | [architecture.md](architecture.md) | What are the three layers, and which way do the arrows point? |
-| [autocmds.md](autocmds.md) | Every autocommand the plugin registers, not just the ones that back keymaps — 45 across 30 groups |
+| [autocmds.md](autocmds.md) | Every autocommand the plugin registers, not just the ones that back keymaps |
 | Module `README.md`s under `lua/lsp/**` | How does *this* module work, in the detail only its author needs? |
 
 The per-module READMEs are the fifth layer and the deepest one — `lspdoctor/`,
@@ -58,7 +57,8 @@ migration order that avoids it.
 **`opts` and `vim.g.lsp_nvim.pack` are two channels.** `opts` decides *how*
 everything is configured; `vim.g.lsp_nvim.pack` decides *whether* the
 third-party plugins are installed at all, and has to be set before
-`require("lazy").setup()`. Putting `pack` inside `opts` fails quietly.
+`require("lazy").setup()`. Putting `pack` inside `opts` installs nothing extra;
+the only trace is an unknown-option warning.
 
 ## Generated, not written
 

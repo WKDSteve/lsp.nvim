@@ -19,8 +19,7 @@ require("lsp").setup({})
 ```
 
 [lib.nvim](https://github.com/WKDSteve/lib.nvim) has to be on the runtime
-path too — the `:Lsp` command is built on its user-command composer and does
-not register without it.
+path too — `require("lsp")` fails without it.
 
 One trap specific to this repository: **the module root is `lsp`**. A Neovim
 config with its own `lua/lsp/**` wins on the runtimepath and shadows the
@@ -30,8 +29,10 @@ checkout completely. Nothing looks broken; it is simply not the code running.
 
 - Lua only, idiomatic Neovim Lua. 2-space indentation, `stylua.toml` decides
   the rest.
-- **The core does not know the ecosystem exists.** `core/` never requires an
-  adapter or a third-party plugin. It takes plain functions — a list of
+- **The core does not depend on the ecosystem.** Attach and capabilities never
+  require an adapter or a third-party plugin (the few direct `pcall`s of
+  optional plugins in `core/` are named in [architecture.md](architecture.md)).
+  They take plain functions — a list of
   capability contributors, a pair of attach-hook lists — and `lsp/init.lua`,
   which belongs to neither layer, passes them in. `scripts/gen_map.lua`
   declares that as a layer rule, so it is checkable rather than intended.
@@ -51,8 +52,9 @@ checkout completely. Nothing looks broken; it is simply not the code running.
 - **Every warning names its layer.** Configuration resolves over defaults, a
   `preset`, `setup()` options and a per-project `.nvim-lsp.json`; a message
   about a bad value that does not say which layer it came from is not finished.
-- Commands are registered through `lib.nvim.bindings.usercmd.composer`, with
-  completion over every closed argument set.
+- The `:Lsp` routes are registered through
+  `lib.nvim.bindings.usercmd.composer`, with completion over every closed
+  argument set.
 - Descriptive commit messages.
 
 ## Project layout
@@ -88,14 +90,16 @@ checkout completely. Nothing looks broken; it is simply not the code running.
 
 ## Adding an integration
 
-1. One adapter file under `lua/lsp/integrations/`, named after the plugin.
+1. One adapter file under `lua/lsp/integrations/`, named after the plugin, and
+   its name in the `ADAPTERS` list of `lua/lsp/integrations/init.lua`.
 2. Do not require the plugin at `setup()` time — see the ground rules.
-3. Declare what it needs via `requires` so keymaps and menu entries can skip it
-   when it is absent.
+3. Give catalogue entries that need the plugin a `requires`: the menu skips them
+   when it is absent and `:checkhealth lsp` reports them (keys stay bound).
 4. If it should be installed by the pack, add the LazySpec under
    `lua/lsp/pack/` — that is a separate decision from wiring it up, and a
    separate file.
-5. Report it in `lua/lsp/health.lua` under the ecosystem section.
+5. Set `plugin`, `note`, `hard` and `available()` on the adapter: the Ecosystem
+   section of `:checkhealth lsp` is built from them.
 6. Write it up in [`FEATURES/INTEGRATIONS.md`](FEATURES/INTEGRATIONS.md) if it
    adds behaviour rather than only wiring a plugin up.
 

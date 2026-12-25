@@ -65,8 +65,9 @@ every server with a failed attempt on record, why the last one failed, and how
 far the backoff had got before it gave up.
 
 `:Lsp workspace` is the switch for workspace-wide diagnostics, and it has two
-reaches. Bare, it moves the global switch, as it always did. With a project it
-writes an override for that folder only:
+reaches. Without a project, `on`, `off` and `toggle` move the global switch (a
+bare `:Lsp workspace` reports its state). With a project it writes an override
+for that folder only:
 
 ```
 :Lsp workspace off .            -- this checkout (the cwd's project root)
@@ -111,8 +112,8 @@ default in `attach.workspace_diagnostics_projects` (see
 :Lsp root list     -- what `add` would offer, without opening a picker
 ```
 
-`pick` changes *how* a root is found and only reaches the servers whose
-`root_dir` is a function. `add`/`remove` move LSP's own workspace folders over
+`pick` changes *how* a root is found and only reaches a server whose root
+resolver reads the scope, which today is `lua_ls`. `add`/`remove` move LSP's own workspace folders over
 `workspace/didChangeWorkspaceFolders`, which reaches every server that
 advertises `changeNotifications`, `root_markers` ones included, and takes
 effect without a restart. A bare `:Lsp root` runs `show`.
@@ -122,11 +123,13 @@ state, neither of which a line range narrows.
 
 ## The flat commands are aliases
 
-The ~25 `:Lsp*` and `:Diag*` commands are still registered and reach the same
-functions the routes do. `usrcmds.legacy_aliases = false` drops them.
+The ~25 `:Lsp*` and `:Diag*` commands are still registered, and most reach the
+same functions the routes do. `:LspStatus`, `:LspLog` and the `:Diag*Loc` jumps
+differ in detail (see the table in [BINDINGS.md](BINDINGS.md#legacy-aliases)).
+`usrcmds.legacy_aliases = false` drops them.
 
 They are kept because muscle memory beats tidiness and an alias costs a line —
-but they are aliases now, not a second implementation, so the two cannot drift
+but they are aliases now, and where they share a function the two cannot drift
 apart. [BINDINGS.md](BINDINGS.md) maps each one to its route.
 
 ## Three exceptions
