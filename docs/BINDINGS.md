@@ -225,13 +225,13 @@ would go stale the moment a server is added.
 
 ### Legacy aliases
 
-The flat commands the migration brought along are still registered, and reach
+The flat commands the migration brought along are still registered; most reach
 the same functions as the routes above. Switch them off with
 `usrcmds.legacy_aliases = false`.
 
 | Alias | Route |
 | ----- | ----- |
-| `:LspStatus` | `:Lsp servers` (it reports the buffer's clients) |
+| `:LspStatus` | `:Lsp servers` (the alias notifies only the buffer's clients) |
 | `:LspInfo` | `:Lsp info` |
 | `:LspLog` | `:Lsp log open` |
 | `:LspRecover` | `:Lsp recover` |

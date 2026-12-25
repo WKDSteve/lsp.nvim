@@ -2,38 +2,28 @@
 
 `lua/lsp/bindings/autocmds.lua`'s own doc comment says "One group, `lsp_nvim`"
 and names only the formatter as an exception. That understates it: this
-plugin registers **45 autocommands across 30 augroups**, spread over
-`bindings/`, `core/`, `formatter/`, `languages/`, `tools/`, `servers/` and
-`integrations/`. [BINDINGS.md](BINDINGS.md#autocommands) covers only the groups
-that back the keymap/rename layer and the indicators; this page is the
-complete list.
+plugin registers **50 autocommands across 29 augroups**, spread over
+`bindings/`, `core/`, `formatter/`, `languages/`, `tools/` and `servers/`.
+[BINDINGS.md](BINDINGS.md#autocommands) covers only the groups that back the
+keymap/rename layer and the indicators; this page is the complete list.
 
-Counted are call sites (`autocmd.create` / `nvim_create_autocmd`), not event
+Counted from source on 2026-12-26: call sites (`create` of
+`lib.nvim.bindings.autocmd`, plus two raw `nvim_create_autocmd`), not event
 registrations -- the lightbulb watcher listens on four events from one call
-site, and counts once here. The figure is the 2026-09-18 one, which was
-verified against source and against a live registry, carried forward by what
-changed since: **-4** for the lspsaga breadcrumb (`LspNvimSagaWinbarDepth`,
-removed when lspsaga was) and **+13** for the four modules that replaced its
-features (`lsp_nvim_winbar` 7, `lsp_nvim_symbols` 2, `lsp_nvim_implement` 2,
-`lsp_nvim_peek` 1) plus the opt-in `lsp_nvim_gitsigns_actions` 1. It was not
-re-counted from scratch. What was measured on 2026-09-21: a bare
-`setup({ formatter = { on_save = true } })` leaves **35** records from this
-plugin's own files in `lib.nvim.bindings.autocmd`'s registry (36 with ui.nvim's
-`lib_kit_toast_resize`, which is not ours). Six of the difference to 43 are
-named -- `lsp_nvim_symbols` (2) and `lsp_nvim_peek` (1) are created lazily, on
-the first request and the first peek; `lsp_nvim_gitsigns_actions` (1) only with
-`code_actions.gitsigns`; the per-window signature popup and `LangJava`'s
-nested `BufWritePre` only when one opens -- and two are not traced to a file.
+site, and counts once here. Not every one of them exists in every session:
+some are opt-in (gitsigns) or registered only when first needed (symbols,
+peek, the signature popup and notice, an Astro run, `LangJava`'s nested one).
+The last live measurement is older (2026-09-21) and was not repeated.
 
-30 groups = 19 named string literals + `lsp_nvim`, `lsp_nvim_inlay_hints`,
-`lsp_nvim_lightbulb`, `lsp_nvim_supervisor`, `lsp_nvim_idle_stop`, `lsp_nvim_winbar`,
-`lsp_nvim_symbols`, `lsp_nvim_implement`, `lsp_nvim_peek`,
-`lsp_nvim_gitsigns_actions` (built from `M.GROUP` constants) +
-`LspSignaturePopup_<winid>`, whose name is built at runtime -- a grep for the
-literal string finds the first 19 and none of the last 11. That one exists only
-while its popup is open: the hook deletes itself -- its record in `lib.nvim`'s
-autocmd registry included -- and the group when the popup closes, so a session
-that shows a thousand popups does not carry a thousand records.
+29 groups = 11 built from `M.GROUP` constants (`lsp_nvim`,
+`lsp_nvim_inlay_hints`, `lsp_nvim_lightbulb`, `lsp_nvim_supervisor`,
+`lsp_nvim_idle_stop`, `lsp_nvim_winbar`, `lsp_nvim_symbols`,
+`lsp_nvim_implement`, `lsp_nvim_peek`, `lsp_nvim_gitsigns_actions`,
+`lsp_nvim_env_links`) + 17 written as literals (`AstroRun.<kind>` among them)
++ `LspSignaturePopup_<winid>`, whose name is built at runtime. That one exists
+only while its popup is open: the hook deletes itself -- its record in
+`lib.nvim`'s autocmd registry included -- and the group when the popup closes,
+so a session that shows a thousand popups does not carry a thousand records.
 
 ## Core
 
@@ -50,6 +40,7 @@ that shows a thousand popups does not carry a thousand records.
 | `lsp_nvim_winbar` | `LspAttach` | — | — | Draws the path-only bar at once and asks for symbols |
 | `lsp_nvim_winbar` | `LspDetach` | — | — | Drops the bar when the last client leaves (`vim.schedule`d: the client is still listed while this fires) |
 | `lsp_nvim_winbar` | `BufWipeout`, `BufUnload` | — | — | Cancels and forgets that buffer's refresh timer (`:bdelete` fires only `BufUnload`) |
+| `lsp_nvim_winbar` | `WinClosed` | — | — | Forgets the breadcrumb click targets of the closed window |
 | `lsp_nvim_winbar` | `ColorScheme` | — | — | Redefines the chip highlight groups under their old names |
 | `lsp_nvim_symbols` | `BufWipeout`, `BufUnload` | — | — | Drops a buffer's cached document symbols and cancels its request. Registered on the first symbol request |
 | `lsp_nvim_symbols` | `LspDetach` | — | the client was the one that answered | Drops symbols that came from a client that is leaving |
@@ -57,6 +48,10 @@ that shows a thousand popups does not carry a thousand records.
 | `lsp_nvim_implement` | `BufWipeout`, `BufUnload` | — | — | Cancels and forgets that buffer's round and its debounce timer (`:bdelete` fires only `BufUnload`) |
 | `lsp_nvim_peek` | `WinClosed` | `*` | window is a peek | Gives back the peek's keymaps, closes what was opened from it, unloads a buffer the peek loaded. Registered on the first peek |
 | `lsp_nvim_gitsigns_actions` | `User` | `GitSignsUpdate` | `code_actions.gitsigns` | Starts the in-process server on a buffer gitsigns is attached to |
+| `lsp_nvim_gitsigns_actions` | `BufDelete`, `BufWipeout` | — | `code_actions.gitsigns` | Drops the cached hunk spans of that buffer |
+| `lsp_nvim_env_links` | `FileType` | `markdown`, `markdown.mdx`, `mdx` | `languages.env_links` | Attaches the env-link client to the buffer |
+| `lsp_nvim_env_links` | `BufWinEnter` | — | the client is attached | Pulls env-link diagnostics when a loaded buffer is first shown |
+| `lsp_nvim_env_links` | `BufWritePost`, `FocusGained` | — | — | Re-checks env links, since a target may have appeared or gone |
 | `lsp_nvim_supervisor` | `LspAttach` | — | — | Records server name, buffer and start time per client id |
 | `lsp_nvim_supervisor` | `VimLeavePre` | — | — | Sets the flag that keeps client exits during `:qa` from counting as crashes |
 | `lsp_nvim_idle_stop` | `BufWinEnter` | — | a server is named in `idle_stop_minutes` | Starts the servers that were stopped while this buffer was out of sight |
@@ -156,6 +151,7 @@ one-group-per-concern pattern above.
 | --- | --- | --- | --- |
 | `MasonEslintPrettier` | `BufWritePost` | pattern `*.{js,cjs,mjs,jsx,ts,tsx,vue,svelte}`, plus `ctx._enabled` and filetype ∈ js/jsx/ts/tsx/vue/svelte checked in the callback | ESLint/Prettier on save |
 | `ToolsNoiceIntegration` | `BufWinEnter` | Buffer is a Noice preview | Installs type-lookup keymaps in the preview |
+| `DeprecatedHelpBufCache` | `BufDelete`, `BufWipeout` | registered with the first cache entry | Drops the buffer's cached deprecated-symbol mappings |
 | `LspSignaturePopup_<winid>` (per window) | `BufWipeout`, `BufHidden`, `BufLeave` | `once = true`, buffer-local | Closes the signature popup and **deletes its own augroup** |
 | `LspLuaLsRootScope` | `User LspRootScopeChanged` | — | Recomputes `root_dir` for open buffers |
 | `LspSignatureNotice` | `CursorMoved`, `CursorMovedI`, `InsertLeave`, `BufLeave` | `once = true`, while the "No signature help" float is open (raw API) | Closes the float |
@@ -219,15 +215,17 @@ list without the group ever existing at runtime.
 
 ## Raw API vs. `lib.nvim.bindings.autocmd`
 
-Every autocommand in this plugin now goes through `lib.nvim.bindings.autocmd`,
-the formatter's included — the "except the formatter's" this section carried
-is stale. What is *not* uniform is augroup creation. Seven modules build their
-group with the raw `nvim_create_augroup` and hand `create()` the integer id:
-`formatter/init.lua` (`LspFormatOnSave`), `languages/app/dart.lua`,
-`languages/app/java.lua`, `languages/documentation/markdown.lua`,
-`languages/webdev/typescript.lua`, `tools/eslint_prettier/autocmds/init.lua`
-and `tools/ts_type_lookup/noice_integration.lua`. The rest use
-`autocmd.group(name, true)`.
+Every autocommand in this plugin goes through `lib.nvim.bindings.autocmd`, the
+formatter's included, except two raw ones: `AstroRun.<kind>`'s `VimLeavePre`
+and `LspSignatureNotice`. What is *not* uniform is augroup creation. Eight
+modules build their group with the raw `nvim_create_augroup` and hand
+`create()` the integer id: `formatter/init.lua` (`LspFormatOnSave`),
+`languages/app/dart.lua`, `languages/app/java.lua`,
+`languages/documentation/markdown.lua`, `languages/webdev/typescript.lua`,
+`tools/eslint_prettier/autocmds/init.lua`,
+`tools/ts_type_lookup/noice_integration.lua` and
+`tools/lsp_signature/open_floating_preview.lua` (the popup's group). The rest
+use `autocmd.group(name, true)`.
 
 That is not cosmetic, and the registry is where it shows. `autocmd.group`
 remembers `id -> name`; `create()` can only fill a record's `group` field from
@@ -236,13 +234,17 @@ group name at all**. Measured after `setup({ formatter = { on_save = true } })`:
 of the 30 records `autocmd.registered()` returns, 8 have `group = nil` — the
 formatter's `BufWritePre`, both of `LangMarkdownQoL`'s, `LangDart`'s,
 `LangJava`'s, `LangTs`'s, `MasonEslintPrettier`'s and
-`ToolsNoiceIntegration`'s — exactly the seven modules above. Everything
+`ToolsNoiceIntegration`'s — exactly those of the modules above that register
+at `setup()`. Everything
 `:checkhealth` and the generated bindings pages read off that registry is
 therefore blind to which group those eight belong to, which is the same class
 of blindness that let two groupless autocommands (above) stack unnoticed.
 
 ## Changelog
 
+- 2026-12-26: recounted from source, 50 call sites across 29 groups; added the
+  rows for `lsp_nvim_env_links`, the winbar's `WinClosed`, gitsigns'
+  `BufDelete` and `DeprecatedHelpBufCache`.
 - 2026-11-18: `lsp_nvim_idle_stop` added (two call sites, two events). 45
   across 30.
 - 2026-09-21: lspsaga removed. `LspNvimSagaWinbarDepth` (4 call sites) is gone;

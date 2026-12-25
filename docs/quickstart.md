@@ -12,7 +12,7 @@ Then, when something is not right:
 :Lsp doctor      " why the server for this buffer is not running
 :Lsp servers     " what is set up, and which clients are attached here
 :Lsp format      " format now, or toggle format-on-save
-:Lsp diag        " diagnostics into the quickfix or location list
+:Lsp diag qf     " diagnostics into the quickfix list (loc: location list)
 ```
 
 Every route completes with `<Tab>`, over subcommands and arguments both —

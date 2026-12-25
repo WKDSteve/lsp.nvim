@@ -28,6 +28,8 @@ use({
 " vim-plug
 Plug 'WKDSteve/lib.nvim'
 Plug 'WKDSteve/lsp.nvim'
+" after plug#end()
+lua require("lsp").setup()
 ```
 
 Only lazy.nvim understands `import = "lsp.pack"`. Under the other managers you
@@ -40,7 +42,8 @@ The full option surface is `:h lsp.nvim-config`, with
 ## With or without the pack
 
 `import = "lsp.pack"` additionally installs and configures conform, lazydev,
-workspace-diagnostics, trouble, lensline and inc-rename. Drop it and
+workspace-diagnostics, trouble, lensline, inc-rename and a completion engine
+(blink.cmp by default). Drop it and
 you get the plugin alone: it wires up whichever of those happen to be installed
 and reports the rest in `:checkhealth lsp`.
 

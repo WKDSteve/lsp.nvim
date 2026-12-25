@@ -2,7 +2,7 @@
 
 | Route | Does |
 | --- | --- |
-| `:Lsp status` / `info` / `health` | What `setup()` registered, and every warning it worked around |
+| `:Lsp status` / `info` / `health` | What `setup()` registered and every warning it worked around; details for this buffer; `:checkhealth lsp` |
 | `:Lsp servers` | What is set up, and which clients are attached to this buffer |
 | `:Lsp doctor <report>` | `startup`, `resolve`, `buffer`, `capabilities`, `probe`, or `all` |
 | `:Lsp start` / `stop` / `restart` / `force-restart` / `recover` | The server lifecycle |

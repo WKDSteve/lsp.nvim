@@ -110,8 +110,8 @@ on-demand work: definition, hover, rename and code actions are neither
 throttled nor switched off, and answer exactly as they do under `default`. That
 split is what makes it usable rather than merely smaller.
 
-The one thing `lean` does move that is not a performance dial is
-`keymaps.preset`, which it sets to `"minimal"` -- so the catalogue's own keys
+`lean` also moves two things that are not performance dials: `menu.enable`
+(off) and `keymaps.preset`, which it sets to `"minimal"` -- so the catalogue's own keys
 for that on-demand work (`lsd`, `lsa`, `lsr`, `lsi`, `lss`, `grn`, `]d`/`[d`
 and the per-symbol Trouble views) are not bound under it. The actions remain,
 and most of them keep a key: Neovim's own global `gra`, `grr`, `gri`, `grt` and
@@ -244,7 +244,8 @@ What actually formats a buffer is `lsp.formatter`: conform's chain for the
 filetype, with LSP as the fallback conform falls back *to*. On every filetype
 conform covers (`lua`, `javascript`, `typescript`, `javascriptreact`,
 `typescriptreact`, `json`, `css`, `html`, `cs`, `markdown`, `sh`, `bash`,
-`zsh`) no LSP client formats at all, whatever this list says.
+`zsh`) an LSP client formats only when conform's formatters cannot, and this
+list plays no part in it either way.
 
 The report used to hide that. On a Lua buffer it printed `Winner: **lua_ls**`
 while `stylua` was doing the work — a diagnostic tool naming the wrong culprit,
@@ -595,7 +596,7 @@ two keep their memory all day. Only these two are named by default: a stop
 costs a re-index when you come back, and for a small server that costs more
 than the memory it frees.
 
-**Idle means both of these**, checked once a minute per client:
+**Idle means both of these**, checked at least once a minute:
 
 - none of its buffers is shown in a window, on any tab page — a buffer that is
   only loaded (hidden, in the buffer list) does not count;

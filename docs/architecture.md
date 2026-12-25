@@ -65,8 +65,10 @@ The rule that came out of it:
   whenever the plugin *is* installed (`TESTS/lsp/integrations_spec.lua`).
 - `available()` may `require` -- it is only ever read by `:checkhealth lsp`,
   which the user asked for.
-- Every plugin in `pack/` carries its own lazy trigger. Being loaded by someone
-  else's `require` is not a trigger, it is a coincidence.
+- A spec in `pack/` says when it loads: a lazy trigger, or `lazy = false` for
+  conform, which `setup()` always requires (the nvim-cmp spec is only an `opts`
+  fragment). Being loaded by someone else's `require` is not a trigger, it is a
+  coincidence.
 
 The same reasoning applies to work a server config does at registration time:
 `servers/bashls.lua` resolves the shellcheck path in `before_init`, not while
@@ -107,9 +109,10 @@ autocommands and attaches to no buffer, so `available()` checks that too.
 
 ## The pack holds specs, not logic
 
-Every `config` in `pack/` is a single call into the matching adapter. What a
-plugin is configured *to* never sits in the layer that decides *whether* it is
-installed.
+Where a plugin has an adapter with a `configure()` (trouble, lensline,
+inc-rename), the `config` in `pack/` is a single call into it. The completion
+specs and lazydev are the exception: their `opts` sit in `pack/`, because lazy
+needs them at spec time.
 
 `import` names a **directory**: lazy requires every module under `lua/lsp/pack/`
 and treats each result as a spec list. Conditional imports therefore gate
@@ -136,12 +139,14 @@ have written it twice.
 [configuration.md](configuration.md) has the precedence argument and the
 project file's allowlist.
 
-## Everything the plugin claims is registered in one place
+## The keys and the verb are registered in one place
 
-`bindings/` — keymaps, the `:Lsp` verb, autocommands, which-key labels — with
-`bindings/init.lua` as the single entry point. "What does this plugin take over
-when it loads" has one answer to read, and the keymaps in it are data
-(`config/KEYMAPS.lua`), not code.
+`bindings/` — keymaps, the `:Lsp` verb, the binding layer's autocommands,
+which-key labels — with `bindings/init.lua` as the single entry point, and the
+keymaps in it are data (`config/KEYMAPS.lua`), not code. Subsystem commands and
+autocommands (`:LspDoctor`, the flat aliases, `:Diag*`, the tools' and
+languages' own) are registered by their modules; see
+[BINDINGS.md](BINDINGS.md) and [autocmds.md](autocmds.md).
 
 ## Layout
 

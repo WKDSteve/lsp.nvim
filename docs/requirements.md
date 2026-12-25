@@ -5,14 +5,16 @@
 | | |
 | --- | --- |
 | Neovim | **0.11+** |
-| [lib.nvim](https://github.com/WKDSteve/lib.nvim) | the `:Lsp` command is built on its user-command composer and does not register without it. With one that has no `lib.nvim.fs.foreign_host` yet, a preview opens no file whose path is not plainly on this computer; `:checkhealth lsp` says so. The workspace diagnostics populate needs one with `lib.nvim.async.shared` |
+| [lib.nvim](https://github.com/WKDSteve/lib.nvim) | `require("lsp")` itself fails without it (the `:Lsp` command, among other things, is built on its user-command composer). With one that has no `lib.nvim.fs.foreign_host` yet, a preview opens no file whose path is not plainly on this computer; `:checkhealth lsp` says so. The workspace diagnostics populate needs one with `lib.nvim.async.shared` |
 
 ## Optional
 
-Each detected at runtime and degrading to nothing when absent. The pack installs
-and configures most of them for you; mason.nvim, ui.nvim, docmap.nvim,
-gopath.nvim, telescope.nvim and nvim-ts-autotag it does not, so those are
-bring-your-own either way:
+Each detected at runtime; what you lose without it is noted per row. The pack
+installs and configures conform.nvim, lazydev.nvim, workspace-diagnostics.nvim,
+trouble.nvim (with nvim-web-devicons), lensline.nvim, inc-rename.nvim and a
+completion engine. fzf-lua, gitsigns.nvim, mason.nvim, ui.nvim, docmap.nvim,
+gopath.nvim, hover.nvim, telescope.nvim and nvim-ts-autotag it does not, so
+those are bring-your-own either way:
 
 | | |
 | --- | --- |
@@ -22,6 +24,7 @@ bring-your-own either way:
 | [workspace-diagnostics.nvim](https://github.com/artemave/workspace-diagnostics.nvim) | Diagnostics beyond the open buffers |
 | [fzf-lua](https://github.com/ibhagwan/fzf-lua) | The pickers, the finder, and the diff preview in `lsa`'s code-action list; without it `lsa` is the native list |
 | [gitsigns.nvim](https://github.com/lewis6991/gitsigns.nvim) | Hunk actions in the code-action list, with `code_actions.gitsigns` |
+| [hover.nvim](https://github.com/WKDSteve/hover.nvim) | The border names of the signature float; without it a hover.nvim border name becomes rounded |
 | [nvim-web-devicons](https://github.com/nvim-tree/nvim-web-devicons) | The file icon in the winbar breadcrumb; without it a generic file glyph |
 | [lensline.nvim](https://github.com/oribarilan/lensline.nvim) | Code lenses |
 | [inc-rename.nvim](https://github.com/smjonas/inc-rename.nvim) | Live-preview rename |
