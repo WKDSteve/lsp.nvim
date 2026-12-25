@@ -199,6 +199,8 @@ function M.setup(shared, opts)
         on_init = shared.on_init,
         enable_roslyn_analyzers = true,
         organize_imports_on_format = true,
+        -- no answer is a refusal, not one that is still to come (`supervisor.start`)
+        root_dir_sync = true,
         root_dir = function(bufnr, on_dir)
           if resolve() then
             csharp_root_dir(bufnr, on_dir)

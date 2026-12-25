@@ -73,6 +73,7 @@ end
 ---@param name string
 ---@param bufnr integer|nil
 ---@return boolean success
+---@return boolean|nil pending # its project folder is not known yet: neither started nor failed
 local function start_lsp(name, bufnr)
   bufnr = bufnr or 0
 
@@ -97,7 +98,39 @@ local function start_lsp(name, bufnr)
     return false
   end
 
-  local started, reason = supervisor.start(name, bufnr)
+  -- Check attachment after short delay (LSP startup is async).
+  -- The buffer handle is captured here; revalidate it before use because the
+  -- buffer may have been deleted during the 1.5s window (deferred-handle guard).
+  local function check_attached()
+    vim.defer_fn(function()
+      if not vim.api.nvim_buf_is_valid(bufnr) then
+        return
+      end
+      if is_server_running(name, bufnr) then
+        notify.info(string.format("✓ LSP '%s' attached successfully", name))
+      else
+        -- Now a real failure rather than the expected outcome: the client was
+        -- created against this buffer, so if it is not here it did not survive.
+        notify.warn(
+          string.format("⚠ LSP '%s' started but did not stay attached -- check :LspLog", name)
+        )
+      end
+    end, 1500) -- 1.5s delay for server startup
+  end
+
+  local started, reason, pending = supervisor.start(name, bufnr, {
+    on_late = function(late)
+      if late then
+        check_attached()
+      else
+        notify.error(string.format("Failed to start LSP '%s' -- check :LspLog", name))
+      end
+    end,
+  })
+  if pending then
+    notify.info(supervisor.pending_message(name))
+    return false, true
+  end
   if not started then
     if reason then
       -- A known cause (the binary is absent), which `:LspLog` would not show:
@@ -111,23 +144,7 @@ local function start_lsp(name, bufnr)
 
   notify.info(string.format("LSP '%s' starting...", name))
 
-  -- Check attachment after short delay (LSP startup is async).
-  -- The buffer handle is captured here; revalidate it before use because the
-  -- buffer may have been deleted during the 1.5s window (deferred-handle guard).
-  vim.defer_fn(function()
-    if not vim.api.nvim_buf_is_valid(bufnr) then
-      return
-    end
-    if is_server_running(name, bufnr) then
-      notify.info(string.format("✓ LSP '%s' attached successfully", name))
-    else
-      -- Now a real failure rather than the expected outcome: the client was
-      -- created against this buffer, so if it is not here it did not survive.
-      notify.warn(
-        string.format("⚠ LSP '%s' started but did not stay attached -- check :LspLog", name)
-      )
-    end
-  end, 1500) -- 1.5s delay for server startup
+  check_attached()
 
   return true
 end
@@ -150,7 +167,7 @@ function M.execute(args)
       return
     end
 
-    local started, already = 0, 0
+    local started, already, waiting = 0, 0, 0
     for _, name in ipairs(servers) do
       -- Asked before the start, because `start_lsp` returns true for a server
       -- that was already attached. Counting those as started made `:Lsp start`
@@ -158,7 +175,10 @@ function M.execute(args)
       -- after "LSP 'lua_ls' already running" -- measured on a lua buffer with
       -- lua_ls attached -- which is a command claiming work it did not do.
       local running = is_server_running(name, bufnr)
-      if start_lsp(name, bufnr) then
+      local ok, pending = start_lsp(name, bufnr)
+      if pending then
+        waiting = waiting + 1
+      elseif ok then
         if running then
           already = already + 1
         else
@@ -167,18 +187,20 @@ function M.execute(args)
       end
     end
 
+    local notes = {}
     if already > 0 then
-      notify.info(
-        string.format(
-          "Started %d/%d LSP server(s) (%d already running)",
-          started,
-          #servers,
-          already
-        )
-      )
-    else
-      notify.info(string.format("Started %d/%d LSP server(s)", started, #servers))
+      notes[#notes + 1] = ("%d already running"):format(already)
     end
+    if waiting > 0 then
+      notes[#notes + 1] = ("%d waiting for the project folder"):format(waiting)
+    end
+    notify.info(
+      ("Started %d/%d LSP server(s)%s"):format(
+        started,
+        #servers,
+        #notes > 0 and " (" .. table.concat(notes, ", ") .. ")" or ""
+      )
+    )
   end
 end
 

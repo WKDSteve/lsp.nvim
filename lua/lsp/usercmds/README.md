@@ -73,6 +73,10 @@ comes back, and counting the clients reported a restart of three.
 :LspRestartHere lua_ls   " Restart specific server
 ```
 
+A server whose `root_dir` function has not answered after 300 ms is neither started nor failed: the command says that it
+waits for its project folder, the summary counts it apart, and it starts by itself once the folder is known. An answer of
+nil is a failure.
+
 ### LspForceRestart
 Force-restart with full cleanup (use if normal restart fails). Takes exactly
 one server name. `:Lsp force-restart {server}`.

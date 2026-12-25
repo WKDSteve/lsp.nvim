@@ -205,7 +205,7 @@ local function revive(bufnr)
       running = running or not client:is_stopped()
     end
     if not running then
-      local ok, err = pcall(supervisor.start, name, bufnr)
+      local ok, err = pcall(supervisor.start, name, bufnr, { wait_ms = 0 })
       if not ok then
         notify.warn(("could not restart %s: %s"):format(name, tostring(err)))
       end
