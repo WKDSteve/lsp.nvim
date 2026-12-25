@@ -643,7 +643,7 @@ describe("lsp.bindings.keymaps.rebind_buffer_local", function()
         end)
       end
     end
-    vim.wait(2000, function()
+    local stopped = vim.wait(2000, function()
       for _, id in ipairs(clients) do
         if vim.lsp.get_client_by_id(id) then
           return false
@@ -656,6 +656,7 @@ describe("lsp.bindings.keymaps.rebind_buffer_local", function()
       pcall(vim.api.nvim_buf_delete, b, { force = true })
     end
     bufs = {}
+    assert.is_true(stopped, "the fake client is gone")
   end)
 
   local function cfg()
@@ -725,6 +726,7 @@ describe("lsp.bindings.keymaps.rebind_buffer_local", function()
       name = "keymaps_spec_fake",
       root_dir = vim.fn.tempname(),
       cmd = function(dispatchers)
+        local closing = false
         return {
           request = function(method, _, cb)
             if method == "initialize" then
@@ -738,10 +740,14 @@ describe("lsp.bindings.keymaps.rebind_buffer_local", function()
             return true
           end,
           is_closing = function()
-            return false
+            return closing
           end,
-          terminate = function() end,
-          _dispatchers = dispatchers,
+          terminate = function()
+            if not closing then
+              closing = true
+              dispatchers.on_exit(0, 0)
+            end
+          end,
         }
       end,
     }, { bufnr = buf })
