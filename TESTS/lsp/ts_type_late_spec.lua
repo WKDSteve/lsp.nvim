@@ -76,5 +76,22 @@ describe("lsp.tools.ts_type_lookup.cmds: a late answer of the server", function(
       late(nil, {})
       assert.are.same({ asked.root .. "/node_modules" }, searched)
     end)
+
+    it(name .. " opens nothing over the window gone to", function()
+      local file = asked.root .. "/t.ts"
+      vim.fn.writefile({ "export type T = 1" }, file)
+      local range = { start = { line = 0, character = 0 }, ["end"] = { line = 0, character = 1 } }
+      cmds[name]("T")
+      api.nvim_set_current_win(other.win)
+      local before = #api.nvim_list_wins()
+      late(
+        nil,
+        { { location = { uri = require("lib.nvim.uri").from_fname(file), range = range } } }
+      )
+      assert.are.equal(other.win, api.nvim_get_current_win())
+      assert.are.equal(before, #api.nvim_list_wins())
+      assert.are.equal(1, #told)
+      assert.is_truthy(told[1]:find("not opened since you moved on", 1, true))
+    end)
   end
 end)
