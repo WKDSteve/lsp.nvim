@@ -316,3 +316,20 @@ kept as a separate page so a second copy here does not need to stay in sync.
 The groups that page describes include `AstroQoL` (`BufWritePre`), `LangTs` (`BufWritePre`),
 `MasonEslintPrettier` (`BufWritePost`), `DeprecatedHelpBufCache` (`BufDelete`),
 `MdWordsDirChanged` (`DirChanged`) and `lsp_nvim_env_links` (`BufWritePost`, `FocusGained`).
+
+## Events the plugin fires
+
+| event | when | `data` |
+| ----- | ---- | ------ |
+| `User LspRootScopeChanged` | the root resolution scope changed (`:Lsp root pick`, `<leader>lsp`) | `{ scope }` |
+
+## Mouse on the winbar
+
+With `winbar.click.enable` (default) the folder and file parts of the breadcrumb answer clicks: `winbar.click.left`
+(default `"copy"`) and `winbar.click.right` (default `"menu"`), each `"copy"`, `"menu"` or `false`. See
+[FEATURES/INDICATORS.md](FEATURES/INDICATORS.md).
+
+## Keys inside a peek window
+
+Buffer-local while a peek is open, configurable through `peek.keys`: `q` close, `<C-o>` edit in the originating window,
+`<C-v>` vsplit, `<C-x>` split, `<C-t>` tab.
