@@ -18,7 +18,9 @@ contributors, a pair of attach-hook lists.
 The adapters hand those to `lsp/init.lua`, which belongs to neither layer, and
 it passes them in. So the dependency runs integrations → init → core, never core
 → integrations, and `scripts/gen_map.lua` declares that as a layer rule so it
-stays checkable rather than intended.
+stays checkable rather than intended. A spec (`TESTS/lsp/optional_and_layers_spec.lua`) reads `core/` for such a
+require on every run. What both sides need lives in the core: the preview that leaves a file on another computer alone
+(`core/guarded_preview.lua`) is what `integrations/picker.lua` hands to its pickers too.
 
 Two things fall out of it:
 

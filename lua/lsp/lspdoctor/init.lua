@@ -56,7 +56,6 @@ require("lsp.lspdoctor.@types")
 local notify = require("lib.nvim.notify").create("[lspdoctor]")
 local map = require("lib.nvim.bindings.keymap")
 local composer = require("lib.nvim.bindings.usercmd.composer")
-local kit = require("ui.kit")
 
 local M = {}
 
@@ -120,6 +119,12 @@ local function show_help()
   local width = 40
   for _, l in ipairs(lines) do
     width = math.max(width, vim.fn.strdisplaywidth(l))
+  end
+  -- ui.nvim is optional: without it the keys are said in a message
+  local ok_kit, kit = pcall(require, "ui.kit")
+  if not ok_kit then
+    notify.info(table.concat(lines, "\n"))
+    return
   end
   kit.viewer({
     lines = lines,

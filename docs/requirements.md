@@ -31,7 +31,7 @@ bring-your-own either way:
 | [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim) | The Astro file and usage searches; without it the file searches use `ui.kit`'s chooser and the usage search is not available |
 | [nvim-ts-autotag](https://github.com/windwp/nvim-ts-autotag) | Tag auto-closing in Astro buffers; without it a built-in manual auto-close |
 | A completion engine | nvim-cmp or [blink.cmp](https://github.com/saghen/blink.cmp), both wired if present |
-| [ui.nvim](https://github.com/WKDSteve/ui.nvim) | Backs `:Lsp doctor` (`ui.kit`, degrades to a warning if missing), the root-scope and workspace-folder pickers, `:Lsp info`'s viewer, `ts_type_lookup`'s viewer, and astro's scaffold prompts (`ui.kit.select`/`ui.kit.input`/`ui.kit.viewer`) — those specific commands need it if actually invoked, the rest of the plugin does not |
+| [ui.nvim](https://github.com/WKDSteve/ui.nvim) | Backs the key help of the `:LspDoctor` scratch report (without it the keys are said in a message; the reports themselves do not need it), the root-scope and workspace-folder pickers, `:Lsp info`'s viewer, `ts_type_lookup`'s viewer, and astro's scaffold prompts (`ui.kit.select`/`ui.kit.input`/`ui.kit.viewer`) — those specific commands need it if actually invoked, the rest of the plugin does not |
 
 `:checkhealth lsp` reports which of them resolved. See [installation.md](installation.md)
 for how `import = "lsp.pack"` installs and configures most of the optional
