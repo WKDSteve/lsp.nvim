@@ -199,7 +199,7 @@ require("lsp").setup({
 
 | Name | Type | Default | Description |
 | ---- | ---- | ------- | ----------- |
-| `use_notify` | boolean | `false` | Render through `vim.notify` instead of `print`. |
+| `use_notify` | boolean | `false` | Show a report through `vim.notify` instead of a viewer panel. |
 | `list_limit` | integer | `10` | Max items per section in the `buffer` report. `capabilities` is uncapped. |
 | `show_capabilities` | boolean | `true` | Include the per-client capability table in `capabilities`. |
 | `show_workspace` | boolean | `true` | Include workspace folders and `root_dir` checks. |
