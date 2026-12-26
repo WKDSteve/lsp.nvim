@@ -540,8 +540,9 @@ lspdoctor.formatter_priority (string[])
                                   `lspdoctor` and not under `formatter`. What
                                   actually formats is conform's chain for the
                                   filetype, with LSP as the fallback conform
-                                  falls back to; on every filetype conform
-                                  covers, no LSP client formats at all. The
+                                  falls back to: an LSP client formats only
+                                  when conform's formatters cannot, and this
+                                  list plays no part in that either way. The
                                   report names conform's answer first and this
                                   ranking second.
 lspdoctor.probe_timeout (integer, ms)
@@ -648,14 +649,14 @@ usrcmds.enable        (boolean)   Register the |:Lsp| verb on setup, and
                                   it, which is a coherent wish and the reason
                                   the two are separate switches.
 usrcmds.legacy_aliases (boolean)  Register the 25 flat `:Lsp*`/`:Diag*`
-                                  commands as aliases onto the same functions
-                                  the |:Lsp| routes call. On by default:
-                                  muscle memory beats tidiness and an alias
-                                  costs a line. Off drops exactly those 25 and
-                                  nothing else. `:LspDoctor`, `:LspMdHints`,
-                                  `:LspMobileDiagnostics`, `:EslintFix` and
-                                  the `:TypeDef*` family are not aliases and
-                                  are registered either way.
+                                  commands as aliases, most of them onto the
+                                  functions the |:Lsp| routes call. On by
+                                  default: muscle memory beats tidiness and an
+                                  alias costs a line. Off drops exactly those
+                                  25 and nothing else. `:LspDoctor`,
+                                  `:LspMdHints`, `:LspMobileDiagnostics`,
+                                  `:EslintFix` and the `:TypeDef*` family are
+                                  not aliases and are registered either way.
 which_key.enable      (boolean)   Label the bound key prefixes as which-key
                                   groups. which-key is a soft dependency: when
                                   it is absent this does nothing and no mapping
@@ -778,8 +779,9 @@ One command with twenty-two subcommands and <Tab> completion, built with
 `lib.nvim.bindings.usercmd.composer`. The folding is done: the flat command
 family (:LspStatus, :LspLog, :LspInfo, :LspRecover, :LspStartHere,
 :LspStopHere, :LspRestartHere, :LspForceRestart, :LspFormat*,
-:LspWorkspaceDiagnostics*, :Diag*) is now 25 thin aliases onto the same
-functions the routes below call, so the two cannot drift apart.
+:LspWorkspaceDiagnostics*, :Diag*) is now 25 thin aliases, most of them onto
+the functions the routes below call. |:LspStatus| (it notifies only the
+buffer's clients), |:LspLog| and the `:Diag*Loc` jumps differ in detail.
 `usrcmds.legacy_aliases = false` drops them. |:LspDoctor|, :LspMdHints and
 |:LspMobileDiagnostics| keep their own verbs and are not aliases, and neither
 are :EslintFix or the :TypeDef* family, which come from `tools/`.
@@ -882,9 +884,10 @@ closed unless it says otherwise.
                               folders it holds, and whether it accepts a
                               runtime change.
                       pick    Switch the resolution scope: cwd, git root, or
-                              the file's own path. Reaches only the servers
-                              whose `root_dir` is a function. Of the eight
-                              `servers` ship by default that is three:
+                              the file's own path. Reaches only a server
+                              whose root resolver reads the scope (today
+                              `lua_ls`). Of the eight `servers` shipped by
+                              default, three have a `root_dir` function:
                               `lua_ls`, `marksman`, and `csharp` -- which
                               registers under the config name `omnisharp`,
                               so that is what `:Lsp root show` calls it.
@@ -1058,11 +1061,12 @@ survives the first |:checkhealth| of a session; after that the section falls
 back to the most recently used file buffer, and says so rather than reporting
 a zero it would have invented.
 
-An installed server that nothing attaches to costs nothing. The section warns
-about exactly one thing: a server whose cost scales with attached buffers
-(`ts_ls`/`tsserver`, `pyright`, `jdtls`, `omnisharp`) held open across more
-than twenty of them. Never on a count alone -- five buffers on `ts_ls` is a
-working set, and warning about that would train you to skip the section.
+An installed server that nothing attaches to costs nothing. Apart from a
+server that was configured but not set up, the section warns about one thing
+only: a server whose cost scales with attached buffers (`ts_ls`/`tsserver`,
+`pyright`, `jdtls`, `omnisharp`) held open across more than twenty of them.
+Never on a count alone -- five buffers on `ts_ls` is a working set, and
+warning about that would train you to skip the section.
 
 Severity follows dependency hardness: something the plugin cannot work without
 is an error, something it uses when present is information. conform.nvim is
@@ -1082,21 +1086,22 @@ Three layers, each answering a different question: >
     integrations/  HOW third-party plugins are wired -- one adapter each
     core/          the own code on vim.lsp.* -- registry, attach, servers, ...
 <
-The core does not reach into the integrations: `core/attach.lua` never requires
-lazydev itself, the adapter does. That keeps the core testable without a plugin
-manager and makes swapping a completion engine a one-file change.
-`scripts/gen_map.lua` declares the rule so it can be checked rather than merely
-intended.
+Attach and capabilities do not reach into the integrations: `core/attach.lua`
+never requires lazydev itself, the adapter does. That keeps the core testable
+without a plugin manager and makes swapping a completion engine a one-file
+change. `scripts/gen_map.lua` declares the rule so it can be checked rather
+than merely intended.
 
 The tree is complete: `pack/`, `integrations/`, `core/`, `servers/`, `languages/`,
 `formatter/`, `diagnostics/`, `lspdoctor/`, `tools/`, `usercmds/`,
 `completion/`, `config/`, `bindings/`, `@types/`, `health.lua` and `init.lua`.
 
-The adapters own every third-party `require`. They are not called by the core;
-they hand capability contributors and attach hooks to `lsp/init.lua`, which
-passes them in as plain functions. That is why `core/attach.lua` no longer
-knows lazydev or NvChad exist, and why |lsp.nvim.setup()| is the only place
-that composes the two layers.
+The adapters are not called by the core; they hand capability contributors and
+attach hooks to `lsp/init.lua`, which passes them in as plain functions. A few
+`core/` modules do `pcall` an optional plugin directly (gitsigns actions, the
+winbar icon, the call hierarchy, env links). That is why `core/attach.lua` no
+longer knows lazydev or NvChad exist, and why |lsp.nvim.setup()| is the only
+place that composes the two layers.
 
 ==============================================================================
 9. STATUS AND ROADMAP                                       *lsp.nvim-status*
@@ -1107,8 +1112,8 @@ adapters in `integrations/`, and installs and configures them from `pack/`.
 
 The last item that used to stand here -- folding the flat `:Lsp*` commands into
 |:Lsp| routes -- is done too. There are twenty-two subcommands, and the 25 flat
-commands that remain are aliases onto the same functions, switchable off with
-`usrcmds.legacy_aliases`. See |lsp.nvim-commands|.
+commands that remain are aliases, most of them onto the same functions,
+switchable off with `usrcmds.legacy_aliases`. See |lsp.nvim-commands|.
 
 Of the `integrations` option only `ui_menu` exists: the adapters are wired, but
 nothing reads further keys, so there are deliberately no defaults for them. See
