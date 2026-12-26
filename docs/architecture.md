@@ -22,6 +22,9 @@ stays checkable rather than intended. A spec (`TESTS/lsp/optional_and_layers_spe
 require on every run. What both sides need lives in the core: the preview that leaves a file on another computer alone
 (`core/guarded_preview.lua`) is what `integrations/picker.lua` hands to its pickers too.
 
+Not all of `core/` is free of the ecosystem, though: a few modules `pcall` an optional plugin directly (gitsigns
+actions, the winbar icon, the docmap call hierarchy, gopath env links).
+
 Two things fall out of it:
 
 - The core is testable without a plugin manager. The capability chain is
