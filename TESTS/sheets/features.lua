@@ -10,6 +10,7 @@
 -- measured once, by lsp.server-start-stop (catalog `lsp.servers`).
 return {
   -- Configuration and servers
+  -- No feature sheet: TESTS/lsp/config_layers_spec.lua runs headless.
   {
     id = "lsp.config-layers",
     title = "Defaults, preset, setup() and a .nvim-lsp.json per project; every warning names its layer",
@@ -26,12 +27,14 @@ return {
     title = "A crashed server restarts on its own; :LspRestartHere and :LspStopHere act on the real servers of a buffer",
     docs = "docs/FEATURES/SERVERS.md",
   },
+  -- No feature sheet: TESTS/lsp/workspace_folders_spec.lua and TESTS/lsp/workspace_projects_spec.lua run headless.
   {
     id = "lsp.workspace",
     title = "The root scope (cwd, git root, file) and the workspace folders decide what a server sees as the project",
     docs = "docs/FEATURES/WORKSPACE.md",
     perf = "skip:no process of its own: the root and the folders are found in the editor (vim.fs.root, the clients' workspace folders)",
   },
+  -- No feature sheet: TESTS/lsp/lspdoctor_spec.lua runs headless.
   {
     id = "lsp.doctor",
     title = ":LspDoctor says which servers are expected, running and resolvable, and where the chain breaks",
@@ -55,30 +58,35 @@ return {
     title = "lsa lists the code actions at the cursor and gra for a selection, with the edit previewed as a diff",
     docs = "docs/FEATURES/NAVIGATION.md",
   },
+  -- No feature sheet: TESTS/lsp/navigation_features_spec.lua runs headless.
   {
     id = "lsp.finder",
     title = "lsf shows everything that uses, implements or defines the symbol in one picker",
     docs = "docs/FEATURES/NAVIGATION.md",
     perf = "user",
   },
+  -- No feature sheet: TESTS/lsp/navigation_features_spec.lua runs headless.
   {
     id = "lsp.type-hierarchy",
     title = "lsh and lsH show the supertypes and the subtypes",
     docs = "docs/FEATURES/NAVIGATION.md",
     perf = "skip:no process of its own: LSP requests to the attached servers",
   },
+  -- No feature sheet: the tree is Trouble's; TESTS/lsp/navigation_features_spec.lua checks the <leader>xo entry.
   {
     id = "lsp.outline",
     title = "<leader>xo toggles the symbol tree of the document",
     docs = "docs/FEATURES/NAVIGATION.md",
     perf = "skip:no process of its own: the symbol tree of Trouble over the attached servers",
   },
+  -- No feature sheet: TESTS/lsp/lua_root_spec.lua runs headless.
   {
     id = "lsp.lua-root",
     title = "<leader>gtt jumps from inside a nested Lua table or function to its structure root",
     docs = "docs/FEATURES/NAVIGATION.md",
     perf = "skip:no process of its own: a tree-sitter walk in the editor",
   },
+  -- No feature sheet: TESTS/lsp/gitsigns_actions_spec.lua runs headless.
   {
     id = "lsp.gitsigns-actions",
     title = "gitsigns' hunk actions (stage, reset, preview) are code actions of lsa and gra, also on a selection",
@@ -92,12 +100,14 @@ return {
     docs = "docs/FEATURES/SERVERS.md",
   },
   -- Indicators
+  -- No feature sheet: TESTS/lsp/inlay_hints_spec.lua runs headless.
   {
     id = "lsp.inlay-hints",
     title = "Inlay hints on or off globally and per filetype, for every loaded buffer and later ones",
     docs = "docs/FEATURES/INDICATORS.md",
     perf = "skip:no process of its own: LSP requests to the attached servers",
   },
+  -- No feature sheet: TESTS/lsp/lightbulb_spec.lua runs headless.
   {
     id = "lsp.code-action-indicator",
     title = "The line is marked when the server has code actions of the allowed kinds there, before lsa is pressed",
@@ -115,12 +125,14 @@ return {
     docs = "docs/FEATURES/INDICATORS.md",
   },
   -- Diagnostics
+  -- No feature sheet: TESTS/lsp/diagnostics_owner_spec.lua and TESTS/lsp/diagnostics_severity_spec.lua run headless.
   {
     id = "lsp.diagnostics",
     title = "Diagnostics into the quickfix or location list, and a step to the next or previous one",
     docs = "docs/FEATURES/DIAGNOSTICS.md",
     perf = "skip:no process of its own: vim.diagnostic into the quickfix or location list",
   },
+  -- No feature sheet: TESTS/lsp/diagnostics_owner_spec.lua runs headless.
   {
     id = "lsp.workspace-diagnostics",
     title = "A toggle fills the diagnostics of the whole workspace on attach",
@@ -138,12 +150,15 @@ return {
     title = ":Lsp help and its key show the help of the word under the cursor, per-filetype help pages first",
     docs = "docs/FEATURES/TOOLS.md",
   },
+  -- No feature sheet: TESTS/lsp/source_encoding_spec.lua runs headless.
   {
     id = "lsp.completion-source",
     title = "A completion source for nvim-cmp or blink completes dotted plugin names, ranked by use",
     docs = "docs/FEATURES/TOOLS.md",
     perf = "skip:no process of its own: a completion source in the editor",
   },
+  -- No feature sheet: lensline-user-config.sheet.lua needs the installed config and declares no `feature` (a skipped
+  -- feature sheet is red on CI).
   {
     id = "lsp.lensline",
     title = "lensline (the LSP pack) shows the usages of the focused function inline, without running git blame",
@@ -161,6 +176,7 @@ return {
     id = "lsp.flutter-run",
     title = "<leader>fr in a Dart file runs flutter run in a terminal split from the project root, or focuses it",
   },
+  -- No feature sheet: TESTS/lsp/integrations_adapters_spec.lua and TESTS/lsp/winbar_click_spec.lua run headless.
   {
     id = "lsp.context-menu",
     title = "The right-click menu offers the LSP keymaps as entries",
