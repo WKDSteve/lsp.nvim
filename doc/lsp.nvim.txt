@@ -540,6 +540,36 @@ mason.ensure_install  (boolean)   Install missing LSP/linter/formatter
 mason.overrides       (table)     Per-category force-on/off, keyed `lsp`,
                                   `dap`, `linters`, `formatters`.
 lspdoctor             (table)     Forwarded to `lsp.lspdoctor.setup()`.
+lspdoctor.use_notify  (boolean)   Show a report through `vim.notify` instead
+                                  of a viewer panel. Default false.
+lspdoctor.list_limit  (integer)   Servers detailed in the startup report and
+                                  clients listed in the buffer report.
+                                  Default 8.
+lspdoctor.semantic_tokens_timeout (integer, ms)
+                                  How long the startup report waits for a
+                                  server to answer a semantic tokens request.
+                                  Default 300.
+lspdoctor.scratch_filetype (string)
+                                  Filetype of the report's scratch buffer.
+                                  Default "markdown".
+lspdoctor.auto_open_scratch (boolean)
+                                  Put a report longer than
+                                  `scratch_threshold` lines into a scratch
+                                  buffer. Default true.
+lspdoctor.scratch_threshold (integer)
+                                  That length, in lines. Default 20.
+lspdoctor.show_capabilities (boolean)
+                                  Capabilities per client in the capabilities
+                                  report. Default true.
+lspdoctor.show_workspace (boolean)
+                                  root_dir and workspace folders in the
+                                  capabilities report. Default true.
+lspdoctor.show_tools  (boolean)   Say in the startup report whether each
+                                  expected server's executable is found.
+                                  Default true.
+lspdoctor.show_conflicts (boolean)
+                                  Point out overlapping providers when several
+                                  clients are attached. Default true.
 lspdoctor.formatter_priority (string[])
                                   Order in which |:LspDoctor|'s report ranks
                                   the LSP clients that could format the

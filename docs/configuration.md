@@ -876,6 +876,54 @@ This exists because the two keys used to run *different* renames — `grn` the
 native one, `<leader>rn` inc-rename — which made "which rename am I in?" a real
 question. Both keys are kept; what changed is that they can no longer disagree.
 
+## Switches and report options
+
+The options the sections above do not list one by one.
+
+| Option | Type | Default | Effect |
+| ------ | ---- | ------- | ------ |
+| `formatter.on_save` | `boolean` | `false` | Format-on-save at startup; `<leader>tft` and `:Lsp format toggle` move it at runtime |
+| `formatter.timeout_ms` | `integer` (ms) | `1500` | How long a format run, by key, command or save, may take |
+| `diagnostics.ui` | `"auto"\|"native"\|"trouble"` | `"auto"` | Where `]d`/`[d` go: `"native"` uses `vim.diagnostic.jump`; the other two go through Trouble when it is installed |
+| `diagnostics.debounce_ms` | `integer` (ms) | `150` | Throttle for published diagnostics, `0` turns it off ([above](#diagnosticsdebounce_ms)) |
+| `attach.use_lazydev` | `boolean` | `true` | Load lazydev, when installed, on the first Lua buffer that gets a server |
+| `mason.overrides.lsp` | `table<string, boolean>` | `java-language-server` and `csharp-language-server` off | Switches language server packages on (`true`) or off (`false`) in the list `mason.ensure_install` installs |
+| `mason.overrides.dap` | `table<string, boolean>` | `node-debug2-adapter` off | The same for debug adapters |
+| `mason.overrides.linters` | `table<string, boolean>` | `eslint_d` on | The same for linters |
+| `mason.overrides.formatters` | `table<string, boolean>` | `prettier` on | The same for formatters |
+| `lspdoctor.use_notify` | `boolean` | `false` | Show a `:LspDoctor` report through `vim.notify` instead of a viewer panel |
+| `lspdoctor.list_limit` | `integer` | `8` | Servers detailed in the `startup` report and clients listed in the `buffer` report |
+| `lspdoctor.formatter_priority` | `string[]` | `{ "null-ls", "eslint", "lua_ls" }` | Ranks the LSP clients in the report's formatter line, nothing else ([above](#lspdoctorformatter_priority-does-not-choose-a-formatter)) |
+| `lspdoctor.semantic_tokens_timeout` | `integer` (ms) | `300` | How long the `startup` report waits for a server to answer a semantic tokens request |
+| `lspdoctor.probe_timeout` | `integer` (ms) | `5000` | How long `:LspDoctor probe` waits for diagnostics to come back |
+| `lspdoctor.scratch_filetype` | `string` | `"markdown"` | Filetype of the report's scratch buffer |
+| `lspdoctor.auto_open_scratch` | `boolean` | `true` | Put a report longer than `scratch_threshold` lines into a scratch buffer |
+| `lspdoctor.scratch_threshold` | `integer` (lines) | `20` | The length above which `auto_open_scratch` applies |
+| `lspdoctor.show_capabilities` | `boolean` | `true` | Capabilities of each client in the `capabilities` report |
+| `lspdoctor.show_workspace` | `boolean` | `true` | `root_dir` and workspace folders in the `capabilities` report |
+| `lspdoctor.show_tools` | `boolean` | `true` | In the `startup` report, say for each expected server whether its executable is found |
+| `lspdoctor.show_conflicts` | `boolean` | `true` | Point out overlapping providers when several clients are attached |
+| `tools.eslint_prettier.enable` | `boolean` | `true` | ESLint fix and Prettier commands, and both after a save in a project that configures them |
+| `tools.eslint_prettier.filetypes` | `string[]` | `{ "javascript", "typescript", "javascriptreact", "typescriptreact" }` | Filetypes that run after a save; your list replaces this one |
+| `tools.lsp_signature.enable` | `boolean` | `true` | The `<C-b>` signature popup; `false` drops that key |
+| `tools.lsp_signature.border` | `string\|string[]` | `"rounded"` | Border of the signature help on `<M-s>` |
+| `tools.ts_type_lookup.enable` | `boolean` | `true` | The `:TypeDef*` commands and the type symbol picker |
+| `tools.deprecated_help.enable` | `boolean` | `true` | Help for deprecated symbols reported by `lua_ls` |
+| `tools.deprecated_help.keymap` | `string\|false` | `"<leader>oh"` | Buffer-local key that shows the help of the last deprecated symbol; `false` binds none |
+| `tools.deprecated_help.display` | `"hover"\|"help"` | `"hover"` | A float with the help entry, or `:help` |
+| `tools.deprecated_help.help_pages` | `table<string, string[]>` | `{}` | Help files searched first, per filetype |
+| `winbar.click.enable` | `boolean` | `true` | Mouse clicks on the folder and file parts of the breadcrumb |
+| `winbar.click.left` | `"copy"\|"menu"\|false` | `"copy"` | Left click: `"copy"` offers absolute path, relative path and name, `"menu"` the context menu of the part |
+| `winbar.click.right` | `"copy"\|"menu"\|false` | `"menu"` | Right click, with the same values |
+| `completion.personal_names.enable` | `boolean` | `true` | Register the personal-names completion source |
+| `languages.enable` | `boolean` | `true` | Apply the filetype-specific setup under `lsp/languages/**` before the servers are registered |
+| `keymaps.enable` | `boolean` | `true` | `false` binds none of the plugin's keymaps |
+| `usrcmds.enable` | `boolean` | `true` | Register the `:Lsp` command itself; the flat aliases are a switch of their own |
+| `usrcmds.legacy_aliases` | `boolean` | `true` | Register the flat `:Lsp*`/`:Diag*` alias commands ([commands.md](commands.md)) |
+| `which_key.enable` | `boolean` | `true` | Label the bound key prefixes as which-key groups, when which-key is installed |
+| `menu.enable` | `boolean` | `true` | Offer the plugin's entries to the right-click context menu |
+| `integrations.ui_menu` | `boolean` | `true` | Let ui.nvim's right-click menu show them; `false` leaves them to other hosts |
+
 ## Where the rest lives
 
 | Question | Answer |
