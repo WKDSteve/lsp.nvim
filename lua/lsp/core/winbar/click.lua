@@ -126,6 +126,25 @@ local function in_window(win, fn)
   end
 end
 
+--- Run a `:File` command, which acts on the current buffer, for the file the
+--- clicked bar named. The window may show another buffer by the time the entry
+--- is picked; then nothing is run.
+---@param win integer
+---@param path string
+---@param command string
+---@return nil
+local function on_file(win, path, command)
+  if
+    not (api.nvim_win_is_valid(win) and api.nvim_buf_get_name(api.nvim_win_get_buf(win)) == path)
+  then
+    notify.warn("the window no longer shows " .. path .. ", nothing done")
+    return
+  end
+  in_window(win, function()
+    vim.cmd(command)
+  end)
+end
+
 ---@param win integer
 ---@param target LspWinbar.Target
 ---@return Lib.ContextMenu.Item[]
@@ -155,14 +174,10 @@ function M.menu_items(win, target)
   contextmenu.group(
     out,
     contextmenu.entry(fileops, "Rename file…", function()
-      in_window(win, function()
-        vim.cmd("File rename")
-      end)
+      on_file(win, target.path, "File rename")
     end),
     contextmenu.entry(fileops, "Delete file", function()
-      in_window(win, function()
-        vim.cmd("File delete")
-      end)
+      on_file(win, target.path, "File delete")
     end)
   )
 

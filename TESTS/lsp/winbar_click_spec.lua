@@ -166,6 +166,60 @@ describe("lsp.core.winbar.click", function()
     assert.are.equal(root .. "/src", seen)
   end)
 
+  it("renames and deletes the file of the clicked window, and no other", function()
+    local ran = {}
+    -- A stand-in for fileops.nvim: it records what it would act on, nothing else.
+    api.nvim_create_user_command("File", function(cmd)
+      ran[#ran + 1] = cmd.args .. " " .. api.nvim_buf_get_name(0)
+    end, { nargs = "*", force = true })
+    local function buffer(name)
+      local buf = api.nvim_create_buf(true, false)
+      api.nvim_buf_set_name(buf, root .. "/" .. name)
+      return buf, api.nvim_buf_get_name(buf)
+    end
+    local clicked_buf, clicked_name = buffer("clicked.lua")
+    local other_buf = buffer("other.lua")
+    local later_buf = buffer("later.lua")
+    api.nvim_win_set_buf(win, clicked_buf)
+    vim.cmd("split")
+    local other = api.nvim_get_current_win()
+    api.nvim_win_set_buf(other, other_buf)
+    click.set_targets(win, { [1] = { path = clicked_name, kind = "file" } })
+
+    local real_mouse = vim.fn.getmousepos
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.fn.getmousepos = function()
+      return { winid = win }
+    end
+    click.on_click(1, 1, "r")
+    vim.fn.getmousepos = real_mouse
+    settle()
+
+    local entry = {}
+    for _, item in ipairs(opened[1]) do
+      entry[item.name] = item.cmd
+    end
+    entry["Delete file"]()
+    api.nvim_set_current_win(other)
+    entry["Rename file…"]()
+    assert.are.same({ "delete " .. clicked_name, "rename " .. clicked_name }, ran)
+
+    -- The window shows another buffer by the time the entry is picked.
+    ran = {}
+    api.nvim_win_set_buf(win, later_buf)
+    api.nvim_set_current_win(other)
+    entry["Delete file"]()
+    entry["Rename file…"]()
+    assert.are.same({}, ran)
+    assert.are.equal(other, api.nvim_get_current_win())
+
+    api.nvim_win_close(other, true)
+    api.nvim_del_user_command("File")
+    for _, buf in ipairs({ clicked_buf, other_buf, later_buf }) do
+      api.nvim_buf_delete(buf, { force = true })
+    end
+  end)
+
   it("forgets the targets of a closed window", function()
     winbar.setup({ enable = false })
     vim.cmd("split")
