@@ -93,9 +93,13 @@ function M.format_buffer()
 end
 
 --- Format via the language server directly, bypassing the engine.
+---
+--- Synchronous: `async = true` applies the answer whenever it comes, without
+--- asking whether the text is still the one it was computed for, so what was
+--- typed meanwhile is cut apart. `formatter.timeout_ms` bounds the wait.
 ---@return nil
 function M.format_lsp()
-  vim.lsp.buf.format({ async = true })
+  vim.lsp.buf.format({ async = false, timeout_ms = cfg().formatter.timeout_ms })
 end
 
 --- Turn format-on-save on.
