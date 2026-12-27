@@ -48,7 +48,8 @@ local M = {}
 --- * `attach`       -- whether a workspace-wide scan is affordable here.
 --- * `workspace`    -- what counts as a project root inside this tree.
 --- * `tools`        -- which extra tools this stack benefits from.
---- * `languages`    -- the per-filetype setup this tree wants.
+--- * `languages`    -- the per-filetype setup this tree wants. Not its keys:
+---                     `languages.astro.keys` is dropped, see `drop_keys`.
 ---
 --- The omissions are the point, so they are named rather than left implicit.
 --- All eighteen of them. `auto_restart` was once refused by the allowlist and
@@ -235,6 +236,32 @@ local function scope_workspace_projects(data, dir)
   return outside
 end
 
+---@internal
+--- Take `languages.astro.keys` out of a project file: `languages` is allowed,
+--- but a repository does not move your keys. A `languages.astro` that is no
+--- table goes too, as it would reset the keys set in `setup()`.
+---@param data table
+---@return boolean dropped
+local function drop_keys(data)
+  local languages = data.languages
+  if type(languages) ~= "table" or languages.astro == nil then
+    return false
+  end
+  local astro = languages.astro
+  local dropped = true
+  if type(astro) == "table" then
+    dropped = astro.keys ~= nil
+    astro.keys = nil
+  end
+  if type(astro) ~= "table" or next(astro) == nil then
+    languages.astro = nil
+    if next(languages) == nil then
+      data.languages = nil
+    end
+  end
+  return dropped
+end
+
 --- Find, read and filter the project file.
 ---
 --- Returns `nil` when there is nothing to merge -- no file, an unreadable or
@@ -288,6 +315,12 @@ function M.read(opts, start)
       label,
       key_list(result.refused),
       table.concat(allowed, ", ")
+    )
+  end
+
+  if drop_keys(result.data) then
+    warnings[#warnings + 1] = ("%s: languages.astro.keys cannot be set from a project file, ignoring"):format(
+      label
     )
   end
 

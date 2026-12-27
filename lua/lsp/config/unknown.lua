@@ -55,6 +55,7 @@ local FREE_FORM = {
   ["winbar.max_symbols"] = true,
   ["implement.kinds"] = true,
   ["peek.keys"] = true,
+  ["languages.astro.keys"] = true,
   ["mason.overrides"] = true,
   -- Keyed by server name: any configured server may be named.
   ["idle_stop_minutes"] = true,

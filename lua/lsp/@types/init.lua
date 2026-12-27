@@ -200,7 +200,11 @@ require("lsp.@types.subsystem")
 ---@class LspNvim.SignatureOpts: LspNvim.ToolOpts
 ---@field border? string|string[] # Border style of the signature-help float; any `nvim_open_win` border, a hover.nvim style name or an 8-character list.
 
+---@class LspNvim.AstroOpts
+---@field keys? table<string, string|false>|false # Buffer-local keys of `.astro` buffers, action -> key (actions: see `lsp.config.DEFAULTS`); `false` for an action binds none for it, `keys = false` none at all.
+
 ---@class LspNvim.LanguagesOpts
+---@field astro? LspNvim.AstroOpts
 ---@field enable? boolean # Apply the filetype-specific setup under `lsp/languages/**`.
 ---@field env_links? boolean # Resolve `$VAR/...` and `~/...` Markdown link targets: definition, hover and path completion, warnings for env links whose file or heading is missing, and no false "non-existent document" diagnostics.
 

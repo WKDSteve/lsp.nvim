@@ -1,6 +1,7 @@
 ---@module 'lsp.languages.webdev.astro.keymaps'
---- Astro keymaps under `<leader>a*`: component navigation/search/switch,
---- new component/import scaffolding, and organizing imports.
+--- Astro keymaps: component navigation/search, section jumps, import and
+--- component scaffolding, preview and format. The keys are
+--- `languages.astro.keys` (`<leader>a*` by default), one entry per action.
 
 local notify = require("lib.nvim.notify").create("[lsp.languages.webdev.astro.keymaps]")
 local map = require("lib.nvim.bindings.keymap")
@@ -18,45 +19,61 @@ function M.attach()
     return
   end
 
+  local keys = require("lsp.config").get().languages.astro.keys
+  if keys == false then
+    return
+  end
+
+  ---@param action string # Entry of `languages.astro.keys`.
+  ---@param mode string
+  ---@param rhs function
+  ---@param desc string
+  local function bind(action, mode, rhs, desc)
+    local lhs = keys[action]
+    if lhs then
+      map(mode, lhs, rhs, { buffer = bufnr, desc = desc })
+    end
+  end
+
   -- Component navigation
-  map("n", "<leader>aC", function()
+  bind("find_components", "n", function()
     find.files("Astro Components", "src/components", { "%.test%.", "%.spec%." })
-  end, { buffer = bufnr, desc = "Find Astro Components" })
+  end, "Find Astro Components")
 
   -- Layout navigation
-  map("n", "<leader>aL", function()
+  bind("find_layouts", "n", function()
     find.files("Astro Layouts", "src/layouts")
-  end, { buffer = bufnr, desc = "Find Astro Layouts" })
+  end, "Find Astro Layouts")
 
   -- Page navigation
-  map("n", "<leader>aP", function()
+  bind("find_pages", "n", function()
     find.files("Astro Pages", "src/pages")
-  end, { buffer = bufnr, desc = "Find Astro Pages" })
+  end, "Find Astro Pages")
 
   -- Script Block Navigation
-  map("n", "<leader>as", function()
+  bind("jump_script", "n", function()
     vim.fn.search("^<script", "w")
-  end, { buffer = bufnr, desc = "Jump to <script>" })
+  end, "Jump to <script>")
 
   -- Style Block Navigation
-  map("n", "<leader>ay", function()
+  bind("jump_style", "n", function()
     vim.fn.search("^<style", "w")
-  end, { buffer = bufnr, desc = "Jump to <style>" })
+  end, "Jump to <style>")
 
   -- Template Block Navigation
-  map("n", "<leader>at", function()
+  bind("jump_template", "n", function()
     vim.fn.search("^---$", "w")
     vim.cmd("normal! j")
-  end, { buffer = bufnr, desc = "Jump to template (after frontmatter)" })
+  end, "Jump to template (after frontmatter)")
 
   -- Frontmatter Navigation
-  map("n", "<leader>af", function()
+  bind("jump_frontmatter", "n", function()
     vim.fn.cursor(1, 1)
     vim.fn.search("^---$", "c")
-  end, { buffer = bufnr, desc = "Jump to frontmatter" })
+  end, "Jump to frontmatter")
 
   -- Toggle between Script/Template/Style
-  map("n", "<leader>an", function()
+  bind("next_section", "n", function()
     local line = vim.fn.line(".")
 
     -- Find next section boundary. `next_line` starts at "nothing found"
@@ -82,15 +99,15 @@ function M.attach()
       -- Nothing below the cursor: wrap to the top.
       vim.fn.cursor(1, 1)
     end
-  end, { buffer = bufnr, desc = "Next Astro section" })
+  end, "Next Astro section")
 
   -- Import statement navigation
-  map("n", "<leader>ai", function()
+  bind("next_import", "n", function()
     vim.fn.search("^import ", "w")
-  end, { buffer = bufnr, desc = "Jump to next import" })
+  end, "Jump to next import")
 
   -- Add import statement
-  map("n", "<leader>aI", function()
+  bind("add_import", "n", function()
     -- The prompt stays open while another window is entered: `bufnr` gets the
     -- import, not the buffer that is current with the answer.
     local win = vim.api.nvim_get_current_win()
@@ -120,10 +137,10 @@ function M.attach()
         end
       end,
     })
-  end, { buffer = bufnr, desc = "Add component import" })
+  end, "Add component import")
 
   -- Extract to Component
-  map("v", "<leader>ax", function()
+  bind("extract_component", "v", function()
     -- The LIVE selection, not `'<`/`'>`. Those marks are written when Visual
     -- mode is left, and a mapping invoked from Visual mode runs while it is
     -- still active, so they still describe the *previous* selection -- or
@@ -212,10 +229,10 @@ function M.attach()
         notify.notify("Created component: " .. component_path)
       end,
     })
-  end, { buffer = bufnr, desc = "Extract to component" })
+  end, "Extract to component")
 
   -- Preview in Browser
-  map("n", "<leader>ap", function()
+  bind("preview", "n", function()
     local file = vim.fn.expand("%:p")
     -- the pattern below and the address want "/", Windows gives "\"
     local relative = vim.fs.normalize(vim.fn.fnamemodify(file, ":."), { expand_env = false })
@@ -240,17 +257,17 @@ function M.attach()
     if not ok_open or not cmd then
       notify.warn("Could not open " .. url .. ": " .. tostring(ok_open and err or cmd))
     end
-  end, { buffer = bufnr, desc = "Preview in browser" })
+  end, "Preview in browser")
 
   -- Format Astro file
-  map("n", "<leader>aF", function()
+  bind("format", "n", function()
     local ok, conform = pcall(require, "conform")
     if ok then
       conform.format({ bufnr = bufnr, timeout_ms = 2000 })
     else
       vim.lsp.buf.format({ bufnr = bufnr, timeout_ms = 2000 })
     end
-  end, { buffer = bufnr, desc = "Format Astro file" })
+  end, "Format Astro file")
 end
 
 return M

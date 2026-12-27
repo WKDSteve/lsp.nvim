@@ -83,8 +83,9 @@ It is a warning and nothing else: the value is kept, nothing is raised, and
 there is no strict switch. Free-form tables are never checked below their
 root: lists (`servers`, `workspace.markers`), empty-default maps
 (`inlay_hints.filetypes`, `keymaps.map`, ...), the maps that carry a default
-but take your own keys (`winbar.max_symbols`, `peek.keys`, `implement.kinds`,
-`mason.overrides`) and `diagnostics`, whose keys other than `ui` and
+but take your own keys (`winbar.max_symbols`, `peek.keys`,
+`languages.astro.keys`, `implement.kinds`, `mason.overrides`) and
+`diagnostics`, whose keys other than `ui` and
 `debounce_ms` go straight to `vim.diagnostic.config()`.
 
 One layer yields at most twenty of these warnings plus a
@@ -165,7 +166,8 @@ one.
 
 **An allowlist, not a filter.** `servers`, `diagnostics`, `formatter`,
 `inlay_hints`, `lightbulb`, `attach`, `workspace`, `tools`, `languages` are
-accepted; everything else is dropped with a warning. The line is not "what
+accepted; everything else is dropped with a warning, and so is
+`languages.astro.keys`. The line is not "what
 could break" but *whose question is this*. Those nine describe the codebase, so
 the codebase may answer them. The other eighteen top-level keys do not, and the
 omissions are named rather than left to be inferred. `keymaps`, `usrcmds`,
@@ -678,6 +680,38 @@ attach = {
   `{ "attach": { "workspace_diagnostics_projects": { ".": false } } }` in a
   vault's own `.nvim-lsp.json` is the per-repository form of the setting.
 
+## languages.astro.keys
+
+The buffer-local keys of `.astro` buffers (Astro setup needs `languages.enable`, on by default):
+
+```lua
+languages = {
+  astro = {
+    keys = {
+      find_components = "<leader>aC",
+      find_layouts = "<leader>aL",
+      find_pages = "<leader>aP",
+      jump_script = "<leader>as",
+      jump_style = "<leader>ay",
+      jump_template = "<leader>at",
+      jump_frontmatter = "<leader>af",
+      next_section = "<leader>an",
+      next_import = "<leader>ai",
+      add_import = "<leader>aI",
+      extract_component = "<leader>ax",  -- visual mode
+      preview = "<leader>ap",
+      format = "<leader>aF",
+    },
+  },
+},
+```
+
+`keys` merges per action: `{ preview = "<leader>ob" }` changes one and leaves the rest, `false`
+unbinds one, and `keys = false` binds none of them. An action takes one key, not a list. An action
+that does not exist is dropped with a warning, and a value that is neither a key nor `false` falls
+back to that action's default, with a warning too. A project file cannot set `keys`. The
+insert-mode `>` / `/` of the built-in tag auto-close are not part of this table.
+
 ## languages.env_links
 
 `[notes]($REPOS_DIR/WKDBook/Notes/Links.md)` is a path you can follow -- with
@@ -917,6 +951,7 @@ The options the sections above do not list one by one.
 | `winbar.click.right` | `"copy"\|"menu"\|false` | `"menu"` | Right click, with the same values |
 | `completion.personal_names.enable` | `boolean` | `true` | Register the personal-names completion source |
 | `languages.enable` | `boolean` | `true` | Apply the filetype-specific setup under `lsp/languages/**` before the servers are registered |
+| `languages.astro.keys` | `table<string, string\|false>\|false` | `<leader>a*` | Buffer-local keys of `.astro` buffers, per action ([above](#languagesastrokeys)) |
 | `keymaps.enable` | `boolean` | `true` | `false` binds none of the plugin's keymaps |
 | `usrcmds.enable` | `boolean` | `true` | Register the `:Lsp` command itself; the flat aliases are a switch of their own |
 | `usrcmds.legacy_aliases` | `boolean` | `true` | Register the flat `:Lsp*`/`:Diag*` alias commands ([commands.md](commands.md)) |

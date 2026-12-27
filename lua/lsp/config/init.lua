@@ -534,6 +534,52 @@ local function normalize_map(cfg, key, field, want, valid)
 end
 
 ---@internal
+--- `languages.astro.keys`: `false`, or an `action -> key|false` map. An unknown
+--- action is dropped and a value that is no key falls back to the default of
+--- its action, each with a warning.
+---@param cfg LspNvim.Config
+---@return nil
+local function normalize_astro_keys(cfg)
+  local languages = cfg.languages
+  local defaults = DEFAULTS.languages.astro
+  if type(languages.astro) ~= "table" then
+    if languages.astro ~= nil then
+      warn("languages.astro: expected a table, using defaults", "languages", "astro")
+    end
+    languages.astro = vim.deepcopy(defaults)
+  end
+  local astro = languages.astro
+  if astro.keys == false then
+    return
+  end
+  if type(astro.keys) ~= "table" then
+    if astro.keys ~= nil then
+      warn(
+        "languages.astro.keys: expected an action -> key map or false, using defaults",
+        "languages",
+        "astro"
+      )
+    end
+    astro.keys = vim.deepcopy(defaults.keys)
+    return
+  end
+  for name, value in pairs(astro.keys) do
+    local known = defaults.keys[name] ~= nil
+    if not known or not (value == false or (type(value) == "string" and value ~= "")) then
+      warn(
+        ("languages.astro.keys: ignoring entry %s = %s (want action -> key or false)"):format(
+          vim.inspect(name),
+          vim.inspect(value)
+        ),
+        "languages",
+        "astro"
+      )
+      astro.keys[name] = defaults.keys[name]
+    end
+  end
+end
+
+---@internal
 --- The `winbar`, `peek`, `implement`, `code_actions` and `finder` options.
 --- Split out of `M.setup` only because it is a long, flat list of independent
 --- checks that share nothing with the rest of it.
@@ -914,6 +960,7 @@ local function normalize_all(cfg)
   normalize_ui_features(cfg)
 
   normalize_boolean(cfg, "languages", "env_links")
+  normalize_astro_keys(cfg)
 
   -- `project folder -> boolean`. A non-string key or non-boolean value is
   -- dropped here with the layer named, rather than reaching the override store

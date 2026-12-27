@@ -199,7 +199,8 @@ Defaults (excerpt -- the full table is `lua/lsp/config/DEFAULTS.lua`): >lua
         deprecated_help = { enable = true, keymap = "<leader>oh",
                             display = "hover", help_pages = {} },
       },
-      languages = { enable = true, env_links = true },
+      languages = { enable = true, env_links = true,
+        astro = { keys = { preview = "<leader>ap" } } },  -- per action
       completion = {
         personal_names = { enable = true, labels = nil },
       },
@@ -259,7 +260,8 @@ project.file          (string)    Its name. Found once, at setup() time, by
                                   answer to.
                                   Keymaps, `:Lsp` registration and `mason` are
                                   yours; anything else in the file is dropped
-                                  with a warning. |:Lsp| status and
+                                  with a warning, and so is
+                                  `languages.astro.keys`. |:Lsp| status and
                                   |:checkhealth-lsp| name the file that was
                                   used.
 servers               (string[])  Server names to set up and enable. Each
@@ -629,6 +631,22 @@ tools.deprecated_help.help_pages (table<string, string[]>)
 languages.enable      (boolean)   Apply the filetype-specific setup under
                                   `lsp/languages/**` before the servers are
                                   registered.
+languages.astro.keys  (table<string, string|false>|false)
+                                  Buffer-local keys of `.astro` buffers, per
+                                  action. Default: `find_components`
+                                  <leader>aC, `find_layouts` <leader>aL,
+                                  `find_pages` <leader>aP, `jump_script`
+                                  <leader>as, `jump_style` <leader>ay,
+                                  `jump_template` <leader>at,
+                                  `jump_frontmatter` <leader>af,
+                                  `next_section` <leader>an, `next_import`
+                                  <leader>ai, `add_import` <leader>aI,
+                                  `extract_component` <leader>ax (visual),
+                                  `preview` <leader>ap, `format` <leader>aF.
+                                  `false` unbinds one action, `keys = false`
+                                  all of them. Unknown actions are ignored
+                                  with a warning. Not settable from a project
+                                  file.
 languages.env_links   (boolean)   Resolve `$VAR/...`, `${VAR}/...` and `~/...`
                                   Markdown link targets, which marksman cannot:
                                   definition and hover through an in-process
@@ -734,7 +752,8 @@ known key is close: `mason.ensure_installing: unknown option (not in the
 documented option tree) -- did you mean "ensure_install"? (from setup())`.
 Only what you wrote is checked (`setup()` and `.nvim-lsp.json`, not a preset),
 the value is kept, and nothing below a free-form table is looked at: lists,
-empty-default maps, `winbar.max_symbols`, `peek.keys`, `implement.kinds`,
+empty-default maps, `winbar.max_symbols`, `peek.keys`,
+`languages.astro.keys`, `implement.kinds`,
 `mason.overrides`, and `diagnostics`, which hands everything but `ui` and
 `debounce_ms` on to `vim.diagnostic.config()`. One layer yields at most twenty
 such warnings plus a summary line.
@@ -815,7 +834,8 @@ Some features bind buffer-local keys of their own, outside the catalogue, so
 `languages.enable` (default):
     dart             <leader>fr   Flutter: run, or focus the running one
     markdown, mdx    <leader>fm   format the buffer
-    astro            <leader>aC <leader>aL <leader>aP
+    astro            (defaults of `languages.astro.keys`)
+                     <leader>aC <leader>aL <leader>aP
                                   find components / layouts / pages
                      <leader>as <leader>ay <leader>at <leader>af
                                   jump to script / style / template /

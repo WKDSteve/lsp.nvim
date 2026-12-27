@@ -2,6 +2,9 @@
 
 ## keymaps (Astro)
 
+The keys below are the defaults of `languages.astro.keys`; each can be changed or switched off, see
+[configuration](../../../../../docs/configuration.md#languagesastrokeys).
+
 Without Telescope the file searches (`<leader>aC`, `<leader>aL`, `<leader>aP`, `:AstroListComponents`) use the chooser of ui.nvim;
 `:AstroFindUsage` needs Telescope and says so.
 

@@ -150,7 +150,9 @@ Buffer-local keys outside the catalogue (not affected by `keymaps.*`):
 ### Buffer-local keys of single features
 
 Bound by the feature itself, not through the catalogue: `keymaps.*` does not change or drop them.
-The language keys exist only while `languages.enable` is on (default).
+The language keys exist only while `languages.enable` is on (default). The Astro `<leader>a*` keys
+below are the defaults of [`languages.astro.keys`](configuration.md#languagesastrokeys), where
+each can be changed or switched off.
 
 | lhs | mode | where | description |
 | --- | --- | --- | --- |
