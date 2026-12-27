@@ -117,6 +117,13 @@ the resolved config, the keymaps actually bound, whether |:Lsp| registered, the
 servers that were set up, the attached LSP clients, and every warning collected
 during setup. |:Lsp-status| and |:checkhealth-lsp| both read this, so the two
 cannot disagree.
+                                               *lsp.nvim.apply_capabilities()*
+>lua
+    require("lsp").apply_capabilities()
+<
+Applies the resolved client capabilities, with the integrations'
+contributions, as the base of every server config. For a host that registers
+servers of its own. Returns `ok` and a list of warnings.
 
 ==============================================================================
 4. CONFIGURATION                                            *lsp.nvim-config*
