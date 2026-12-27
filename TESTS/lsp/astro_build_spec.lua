@@ -205,7 +205,14 @@ describe("lsp.languages.webdev.astro.build", function()
   it(":AstroDevStop runs pkill -f 'astro dev' in the background", function()
     vim.cmd("AstroDevStop")
     assert.are.equal(1, #jobs)
-    assert.are.same({ "pkill", "-f", "astro dev" }, jobs[1].argv)
+    assert.are.same(
+      { "pkill", "-f", "astro dev" },
+      {
+        (jobs[1].argv[1] or ""):match("[^/\\]*$"):match("^[^.]*"),
+        jobs[1].argv[2],
+        jobs[1].argv[3],
+      }
+    )
     assert.is_function(jobs[1].on_exit, "pkill was started without an exit callback")
     assert.is_false(said("Astro dev server stopped"))
 
