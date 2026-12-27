@@ -147,6 +147,31 @@ Buffer-local keys outside the catalogue (not affected by `keymaps.*`):
 
 <!-- END GENERATED KEYMAPS -->
 
+### Buffer-local keys of single features
+
+Bound by the feature itself, not through the catalogue: `keymaps.*` does not change or drop them.
+The language keys exist only while `languages.enable` is on (default).
+
+| lhs | mode | where | description |
+| --- | --- | --- | --- |
+| `<leader>fr` | n | `dart` buffers | Flutter: run, or focus the running one |
+| `<leader>fm` | n | `markdown` and `mdx` buffers | Format the buffer |
+| `gC` / `gL` / `gP` | n | `astro` buffers | Find Astro components / layouts / pages |
+| `<leader>as` / `<leader>ay` | n | `astro` buffers | Jump to `<script>` / `<style>` |
+| `<leader>at` / `<leader>af` | n | `astro` buffers | Jump to the template / the frontmatter |
+| `<leader>an` | n | `astro` buffers | Next section |
+| `<leader>ai` / `<leader>aI` | n | `astro` buffers | Jump to the next import / add a component import |
+| `<leader>ax` | v | `astro` buffers | Extract the selection to a component |
+| `<leader>ap` / `<leader>aF` | n | `astro` buffers | Preview in the browser / format the file |
+| `>` / `/` | i | `astro` buffers, only without a set-up nvim-ts-autotag | Close the tag / self-close it |
+| `q` / `y` / `gw` / `?` | n | the `:LspDoctor!` report | Close / yank the report / write it to a file in `cache` / list these keys |
+| `<Esc>` / `q` (n), `q` (v) | n, v | the signature popup of `tools.lsp_signature` | Close it |
+| `o` | n | the peek of `:TypeDefPeek` | Open the file in a split |
+| `o` / `p` / `q` | n | Noice preview buffers, with `tools.ts_type_lookup` | Go to / peek the type definition of the word under the cursor / close |
+
+The completion keys of `import = "lsp.pack"` with blink.cmp follow `pack.completion_accept`
+(`<CR>` by default, `<C-y>` with `"ctrl_y"`), plus `<Right>` with `pack.completion_arrow_accept`.
+
 ## Right-click context menu
 
 `lsp.integrations.menu` builds entries straight from
