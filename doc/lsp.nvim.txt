@@ -765,6 +765,10 @@ empty-default maps, `winbar.max_symbols`, `peek.keys`,
 `debounce_ms` on to `vim.diagnostic.config()`. One layer yields at most twenty
 such warnings plus a summary line.
 
+A project file moves no key: `languages.astro.keys` and
+`tools.deprecated_help.keymap` are dropped with a warning, the other values of
+`tools` and `languages` apply.
+
 No warning reaches |:Lsp-status| or |:checkhealth-lsp| raw, because a warning
 echoes what a layer supplied and `.nvim-lsp.json` can come from a cloned
 repository: control characters are written as `\xNN`, a warning is cut at 1000

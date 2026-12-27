@@ -50,6 +50,7 @@ local M = {}
 --- * `tools`        -- which extra tools this stack benefits from.
 --- * `languages`    -- the per-filetype setup this tree wants. Not its keys:
 ---                     `languages.astro.keys` is dropped, see `drop_keys`.
+---                     The same goes for `tools.deprecated_help.keymap`, see `drop_tool_keys`.
 ---
 --- The omissions are the point, so they are named rather than left implicit.
 --- All eighteen of them. `auto_restart` was once refused by the allowlist and
@@ -262,6 +263,41 @@ local function drop_keys(data)
   return dropped
 end
 
+---@internal
+--- Take the keys under `tools` out of a project file: today `tools.deprecated_help.keymap`. The other
+--- values of a tool stay. A boolean becomes `{ enable = <it> }` and anything else that is no table goes,
+--- since either would replace the table and with it the key set in `setup()`.
+---@param data table
+---@return boolean dropped # Whether a key (or a value that would reset one) was refused.
+local function drop_tool_keys(data)
+  local tools = data.tools
+  if tools == nil then
+    return false
+  end
+  if type(tools) ~= "table" then
+    data.tools = nil
+    return true
+  end
+  local help = tools.deprecated_help
+  local dropped = false
+  if type(help) == "table" then
+    dropped = help.keymap ~= nil
+    help.keymap = nil
+  elseif type(help) == "boolean" then
+    tools.deprecated_help = { enable = help }
+  elseif help ~= nil then
+    dropped = true
+    tools.deprecated_help = nil
+  end
+  if type(tools.deprecated_help) == "table" and next(tools.deprecated_help) == nil then
+    tools.deprecated_help = nil
+  end
+  if next(tools) == nil then
+    data.tools = nil
+  end
+  return dropped
+end
+
 --- Find, read and filter the project file.
 ---
 --- Returns `nil` when there is nothing to merge -- no file, an unreadable or
@@ -320,6 +356,12 @@ function M.read(opts, start)
 
   if drop_keys(result.data) then
     warnings[#warnings + 1] = ("%s: languages.astro.keys cannot be set from a project file, ignoring"):format(
+      label
+    )
+  end
+
+  if drop_tool_keys(result.data) then
+    warnings[#warnings + 1] = ("%s: tools.deprecated_help.keymap cannot be set from a project file, ignoring"):format(
       label
     )
   end

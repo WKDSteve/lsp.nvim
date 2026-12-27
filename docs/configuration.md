@@ -172,7 +172,9 @@ could break" but *whose question is this*. Those nine describe the codebase, so
 the codebase may answer them. The other eighteen top-level keys do not, and the
 omissions are named rather than left to be inferred. `keymaps`, `usrcmds`,
 `which_key` and `menu` describe you — opening a repository must not move a key
-or drop a command. `mason` installs software. `preset` is a property of the
+or drop a command; the same holds for the one key under `tools`,
+`tools.deprecated_help.keymap`, which is dropped with a warning while the rest of
+`tools` applies. `mason` installs software. `preset` is a property of the
 machine. `auto_restart` is a supervision policy: how often this editor
 relaunches a crashed process belongs to the machine running the servers, and it
 is the one omission a repository could otherwise turn into a restart loop.
