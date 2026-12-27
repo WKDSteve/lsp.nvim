@@ -162,6 +162,9 @@ function M.attach()
     -- own window over it.
     vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "nx", false)
     local tick = vim.api.nvim_buf_get_changedtick(bufnr)
+    -- The project the key was pressed in: the window entered while the prompt
+    -- is open may have a directory of its own.
+    local root = vim.fn.getcwd()
 
     require("ui.kit").input({
       title = "Component name: ",
@@ -183,7 +186,8 @@ function M.attach()
         end
 
         -- Create new component file
-        local component_path = "src/components/" .. name .. ".astro"
+        local shown = "src/components/" .. name .. ".astro"
+        local component_path = root .. "/" .. shown
 
         -- `writefile` does not create directories: measured, this died with
         -- "E482: Can't open file src/components/X.astro for writing" in a
@@ -200,9 +204,9 @@ function M.attach()
         local fd, open_err = uv.fs_open(component_path, "wx", 420) -- mode 0644
         if not fd then
           if type(open_err) == "string" and open_err:match("^EEXIST") then
-            notify.warn(component_path .. " already exists -- nothing extracted")
+            notify.warn(shown .. " already exists -- nothing extracted")
           else
-            notify.warn("Could not create " .. component_path .. ": " .. tostring(open_err))
+            notify.warn("Could not create " .. shown .. ": " .. tostring(open_err))
           end
           return
         end
@@ -219,7 +223,7 @@ function M.attach()
           -- leaving the empty file behind here would make every retry see
           -- EEXIST and treat it as "already exists" forever.
           uv.fs_unlink(component_path)
-          notify.warn("Could not write " .. component_path)
+          notify.warn("Could not write " .. shown)
           return
         end
 
@@ -228,7 +232,7 @@ function M.attach()
         -- call so the insert cannot land against a range the delete shifted.
         vim.api.nvim_buf_set_lines(bufnr, start_line - 1, end_line, false, { "<" .. name .. " />" })
 
-        notify.notify("Created component: " .. component_path)
+        notify.notify("Created component: " .. shown)
       end,
     })
   end, "Extract to component")
