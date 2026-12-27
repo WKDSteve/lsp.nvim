@@ -2,14 +2,14 @@
 
 ## keymaps (Astro)
 
-Without Telescope the file searches (`gC`, `gL`, `gP`, `:AstroListComponents`) use the chooser of ui.nvim;
+Without Telescope the file searches (`<leader>aC`, `<leader>aL`, `<leader>aP`, `:AstroListComponents`) use the chooser of ui.nvim;
 `:AstroFindUsage` needs Telescope and says so.
 
 | Mode | Key combination | Description                                                          |
 | ---- | --------------- | -------------------------------------------------------------------- |
-| n    | gC              | Opens Telescope to search for Astro components in src/components     |
-| n    | gL              | Opens Telescope to search for Astro layouts in src/layouts           |
-| n    | gP              | Opens Telescope to search for Astro pages in src/pages               |
+| n    | <leader>aC      | Opens Telescope to search for Astro components in src/components     |
+| n    | <leader>aL      | Opens Telescope to search for Astro layouts in src/layouts           |
+| n    | <leader>aP      | Opens Telescope to search for Astro pages in src/pages               |
 | n    | <leader>as      | Jumps to the next <script> block                                     |
 | n    | <leader>ay      | Jumps to the next <style> block                                      |
 | n    | <leader>at      | Jumps to the template area (after the frontmatter)                   |

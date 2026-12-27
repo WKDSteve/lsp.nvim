@@ -156,7 +156,7 @@ The language keys exist only while `languages.enable` is on (default).
 | --- | --- | --- | --- |
 | `<leader>fr` | n | `dart` buffers | Flutter: run, or focus the running one |
 | `<leader>fm` | n | `markdown` and `mdx` buffers | Format the buffer |
-| `gC` / `gL` / `gP` | n | `astro` buffers | Find Astro components / layouts / pages |
+| `<leader>aC` / `<leader>aL` / `<leader>aP` | n | `astro` buffers | Find Astro components / layouts / pages |
 | `<leader>as` / `<leader>ay` | n | `astro` buffers | Jump to `<script>` / `<style>` |
 | `<leader>at` / `<leader>af` | n | `astro` buffers | Jump to the template / the frontmatter |
 | `<leader>an` | n | `astro` buffers | Next section |

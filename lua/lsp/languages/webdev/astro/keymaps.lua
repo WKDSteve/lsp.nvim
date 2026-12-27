@@ -19,17 +19,17 @@ function M.attach()
   end
 
   -- Component navigation
-  map("n", "gC", function()
+  map("n", "<leader>aC", function()
     find.files("Astro Components", "src/components", { "%.test%.", "%.spec%." })
   end, { buffer = bufnr, desc = "Find Astro Components" })
 
   -- Layout navigation
-  map("n", "gL", function()
+  map("n", "<leader>aL", function()
     find.files("Astro Layouts", "src/layouts")
   end, { buffer = bufnr, desc = "Find Astro Layouts" })
 
   -- Page navigation
-  map("n", "gP", function()
+  map("n", "<leader>aP", function()
     find.files("Astro Pages", "src/pages")
   end, { buffer = bufnr, desc = "Find Astro Pages" })
 

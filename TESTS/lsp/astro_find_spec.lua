@@ -7,6 +7,7 @@ describe("lsp.languages.webdev.astro.find", function()
   local api = vim.api
   local saved, chooser, said, asked, other, home, shown, cwd, root
 
+  local LEADER = vim.g.mapleader or "\\"
   local COMMANDS = { "AstroListComponents", "AstroFindUsage" }
 
   ---@param builtin table|false false: Telescope is not installed
@@ -100,12 +101,27 @@ describe("lsp.languages.webdev.astro.find", function()
     vim.o.hidden = saved.hidden
   end)
 
+  -- The defaults of gopath.nvim (`lua/gopath/config/DEFAULTS.lua`, `mappings`): a buffer-local key wins over
+  -- them, so one of these here takes gopath's action away in every Astro buffer.
+  it("leaves the default keys of gopath.nvim alone", function()
+    local gopath =
+      { "gP", "g|", "g\\", "g}", "gM", "gT", "gY", "g?", "gC", LEADER .. "pp", LEADER .. "pc" }
+    local taken = {}
+    for _, map in ipairs(api.nvim_buf_get_keymap(asked.buf, "n")) do
+      taken[map.lhs] = true
+    end
+    assert.is_true(taken[LEADER .. "aC"])
+    for _, lhs in ipairs(gopath) do
+      assert.is_nil(taken[lhs], lhs)
+    end
+  end)
+
   it("offers the files of each search without Telescope", function()
-    press("gC")
+    press(LEADER .. "aC")
     assert.are.same({ "Card.astro", "ui/Button.astro" }, chooser.items)
-    press("gL")
+    press(LEADER .. "aL")
     assert.are.same({ "Main.astro" }, chooser.items)
-    press("gP")
+    press(LEADER .. "aP")
     assert.are.same({ "$HOME [1].astro" }, chooser.items)
     chooser = nil
     vim.cmd(COMMANDS[1])
@@ -113,14 +129,14 @@ describe("lsp.languages.webdev.astro.find", function()
   end)
 
   it("opens the picked file, whatever its name", function()
-    press("gP")
+    press(LEADER .. "aP")
     chooser.on_select(chooser.items[1], 1)
     assert.are.equal("a/src/pages/$HOME [1].astro", name(asked.win))
     assert.are.equal(asked.win, api.nvim_get_current_win())
   end)
 
   it("opens it in the window it was asked in, the focus stays", function()
-    press("gC")
+    press(LEADER .. "aC")
     api.nvim_set_current_win(other.win)
     chooser.on_select(chooser.items[1], 1)
     assert.are.equal("a/src/components/Card.astro", name(asked.win))
@@ -129,7 +145,7 @@ describe("lsp.languages.webdev.astro.find", function()
   end)
 
   it("opens nothing and says so when that window is closed or shows another file", function()
-    press("gC")
+    press(LEADER .. "aC")
     api.nvim_win_set_buf(asked.win, other.buf)
     chooser.on_select(chooser.items[1], 1)
     assert.are.equal(other.buf, api.nvim_win_get_buf(asked.win))
@@ -143,7 +159,7 @@ describe("lsp.languages.webdev.astro.find", function()
 
   it("says so when there is no file to offer", function()
     vim.fn.delete(root .. "/a/src/layouts", "rf")
-    press("gL")
+    press(LEADER .. "aL")
     assert.is_nil(chooser)
     assert.is_truthy(said[1]:find("No files in src/layouts", 1, true))
   end)
@@ -165,9 +181,9 @@ describe("lsp.languages.webdev.astro.find", function()
       end,
     })
     api.nvim_buf_set_lines(asked.buf, 0, -1, false, { "Card" })
-    press("gC")
-    press("gL")
-    press("gP")
+    press(LEADER .. "aC")
+    press(LEADER .. "aL")
+    press(LEADER .. "aP")
     vim.cmd(COMMANDS[1])
     vim.cmd(COMMANDS[2])
     local components = {

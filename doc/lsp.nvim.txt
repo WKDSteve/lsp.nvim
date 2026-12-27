@@ -815,7 +815,8 @@ Some features bind buffer-local keys of their own, outside the catalogue, so
 `languages.enable` (default):
     dart             <leader>fr   Flutter: run, or focus the running one
     markdown, mdx    <leader>fm   format the buffer
-    astro            gC gL gP     find components / layouts / pages
+    astro            <leader>aC <leader>aL <leader>aP
+                                  find components / layouts / pages
                      <leader>as <leader>ay <leader>at <leader>af
                                   jump to script / style / template /
                                   frontmatter
