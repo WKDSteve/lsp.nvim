@@ -97,7 +97,9 @@ local function scaffold(asked, path, template)
   end
   uv.fs_close(fd)
 
-  if not pcall(vim.fn.writefile, template, target) then
+  -- A full disk does not raise: `writefile` answers -1.
+  local wrote, code = pcall(vim.fn.writefile, template, target)
+  if not wrote or code ~= 0 then
     -- `target` was already claimed above by the O_CREAT|O_EXCL open: left on
     -- disk, that empty file makes every future call see EEXIST and treat
     -- this name as "already exists", so a transient write failure (read-only

@@ -211,7 +211,9 @@ function M.attach()
         local content = { "---", "---", "" }
         vim.list_extend(content, lines)
 
-        if not pcall(vim.fn.writefile, content, component_path) then
+        -- A full disk does not raise: `writefile` answers -1.
+        local wrote, code = pcall(vim.fn.writefile, content, component_path)
+        if not wrote or code ~= 0 then
           -- Same dead end as the scaffolding path in usercmds.lua: the
           -- O_CREAT|O_EXCL open above already claimed `component_path`, so
           -- leaving the empty file behind here would make every retry see
