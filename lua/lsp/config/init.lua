@@ -915,6 +915,17 @@ local function normalize_all(cfg)
 
   normalize_boolean(cfg, "languages", "env_links")
 
+  -- `false` drops every Astro key; otherwise `action -> lhs or false`.
+  if type(cfg.languages) == "table" and cfg.languages.astro_keys ~= false then
+    if cfg.languages.astro_keys == true then
+      cfg.languages.astro_keys = nil
+    end
+    local keys = require("lsp.languages.webdev.astro.keys")
+    normalize_map(cfg, "languages", "astro_keys", "action -> lhs or false", function(name, value)
+      return keys[name] ~= nil and (value == false or type(value) == "string")
+    end)
+  end
+
   -- `project folder -> boolean`. A non-string key or non-boolean value is
   -- dropped here with the layer named, rather than reaching the override store
   -- where it would silently match nothing.

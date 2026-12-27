@@ -203,6 +203,7 @@ require("lsp.@types.subsystem")
 ---@class LspNvim.LanguagesOpts
 ---@field enable? boolean # Apply the filetype-specific setup under `lsp/languages/**`.
 ---@field env_links? boolean # Resolve `$VAR/...` and `~/...` Markdown link targets: definition, hover and path completion, warnings for env links whose file or heading is missing, and no false "non-existent document" diagnostics.
+---@field astro_keys? table<string, string|false>|false # Buffer-local Astro keys: move or drop one by action name, `false` drops all.
 
 ---@alias LspNvim.RenameProvider
 --- Which backend the rename action uses. Both bound rename keys go through it.

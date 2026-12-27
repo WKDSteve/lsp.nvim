@@ -678,6 +678,18 @@ attach = {
   `{ "attach": { "workspace_diagnostics_projects": { ".": false } } }` in a
   vault's own `.nvim-lsp.json` is the per-repository form of the setting.
 
+## languages.astro_keys
+
+The keys lsp.nvim binds in Astro buffers, all under `<leader>a`. Name an action to move it, give it `false` to drop it,
+or set `astro_keys = false` to bind none. `keymaps.*` does not touch them.
+
+```lua
+languages = { astro_keys = { components = "<leader>ac", preview = false } }
+```
+
+Actions: `components`, `layouts`, `pages`, `script`, `style`, `template`, `frontmatter`, `next_section`,
+`next_import`, `add_import`, `extract` (Visual mode), `preview`, `format`.
+
 ## languages.env_links
 
 `[notes]($REPOS_DIR/WKDBook/Notes/Links.md)` is a path you can follow -- with
@@ -917,6 +929,7 @@ The options the sections above do not list one by one.
 | `winbar.click.right` | `"copy"\|"menu"\|false` | `"menu"` | Right click, with the same values |
 | `completion.personal_names.enable` | `boolean` | `true` | Register the personal-names completion source |
 | `languages.enable` | `boolean` | `true` | Apply the filetype-specific setup under `lsp/languages/**` before the servers are registered |
+| `languages.astro_keys` | `table` or `false` | `{}` | Move or drop the Astro keys by action name; `false` drops all |
 | `keymaps.enable` | `boolean` | `true` | `false` binds none of the plugin's keymaps |
 | `usrcmds.enable` | `boolean` | `true` | Register the `:Lsp` command itself; the flat aliases are a switch of their own |
 | `usrcmds.legacy_aliases` | `boolean` | `true` | Register the flat `:Lsp*`/`:Diag*` alias commands ([commands.md](commands.md)) |

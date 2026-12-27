@@ -629,6 +629,13 @@ tools.deprecated_help.help_pages (table<string, string[]>)
 languages.enable      (boolean)   Apply the filetype-specific setup under
                                   `lsp/languages/**` before the servers are
                                   registered.
+languages.astro_keys  (table|false)     Keys of Astro buffers by action name:
+                                  a string moves one, `false` drops it,
+                                  `astro_keys = false` drops all. Actions:
+                                  components, layouts, pages, script, style,
+                                  template, frontmatter, next_section,
+                                  next_import, add_import, extract, preview,
+                                  format.
 languages.env_links   (boolean)   Resolve `$VAR/...`, `${VAR}/...` and `~/...`
                                   Markdown link targets, which marksman cannot:
                                   definition and hover through an in-process

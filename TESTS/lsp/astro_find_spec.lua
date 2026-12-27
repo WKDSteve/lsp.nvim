@@ -116,6 +116,36 @@ describe("lsp.languages.webdev.astro.find", function()
     end
   end)
 
+  it("moves and drops its keys as configured", function()
+    local config = require("lsp.config")
+    local function keys_with(opts)
+      config.setup(opts)
+      local buf = api.nvim_create_buf(false, true)
+      api.nvim_buf_call(buf, function()
+        require("lsp.languages.webdev.astro.keymaps").attach()
+      end)
+      local taken = {}
+      for _, map in ipairs(api.nvim_buf_get_keymap(buf, "n")) do
+        taken[map.lhs] = true
+      end
+      api.nvim_buf_delete(buf, { force = true })
+      return taken
+    end
+
+    local taken =
+      keys_with({ languages = { astro_keys = { pages = false, components = LEADER .. "zz" } } })
+    assert.is_true(taken[LEADER .. "zz"])
+    assert.is_nil(taken[LEADER .. "aC"])
+    assert.is_nil(taken[LEADER .. "aP"])
+    assert.is_true(taken[LEADER .. "aL"])
+    assert.is_nil(keys_with({ languages = { astro_keys = false } })[LEADER .. "aL"])
+    -- the catalogue switch is for the catalogue: the keys of a language stay
+    assert.is_true(keys_with({ keymaps = false })[LEADER .. "aL"])
+    keys_with({ languages = { astro_keys = { pagez = false } } })
+    assert.is_true(#config.warnings() > 0, "an unknown action is reported")
+    config.setup({})
+  end)
+
   it("offers the files of each search without Telescope", function()
     press(LEADER .. "aC")
     assert.are.same({ "Card.astro", "ui/Button.astro" }, chooser.items)

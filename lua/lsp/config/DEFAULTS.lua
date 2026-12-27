@@ -444,6 +444,9 @@ local DEFAULTS = {
     -- diagnostic is dropped when the file is there, kept -- with the path it
     -- was looked up at -- when it is not. See `lsp.core.env_links`.
     env_links = true,
+    -- The buffer-local keys of Astro files: `action = "<lhs>"` moves one, `action = false` drops it, and
+    -- `astro_keys = false` drops all of them. Actions and default keys: `lsp.languages.webdev.astro.keys`.
+    astro_keys = {},
   },
 
   --- Hand-written completion sources.
