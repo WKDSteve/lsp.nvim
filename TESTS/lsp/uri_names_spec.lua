@@ -23,8 +23,10 @@ end
 ---@return table
 local function new_functions(called)
   local real = {} ---@type table<string, function>
+  -- where `vim.uri` has the new names (0.13), the old ones only warn: not to be called from here
+  local has_new = type(vim.uri) == "table" and vim.uri or {}
   for _, name in ipairs(OLD) do
-    real[name] = vim[name]
+    real[name] = has_new[(name:gsub("^uri_", ""))] or vim[name]
   end
   local uri = {
     encode = real.uri_encode,

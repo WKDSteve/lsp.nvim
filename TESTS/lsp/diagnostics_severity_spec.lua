@@ -91,7 +91,8 @@ describe("lsp.diagnostics.commands", function()
     local cmds = vim.api.nvim_get_commands({})
     for _, name in ipairs(NAMES) do
       assert.is_truthy(cmds[name], name .. " is not registered")
-      assert.is_truthy(#cmds[name].definition > 0, name .. " has no desc")
+      -- 0.13 answers the description of a Lua command as `desc`, older ones as `definition`
+      assert.is_truthy(#(cmds[name].desc or cmds[name].definition) > 0, name .. " has no desc")
     end
   end)
 

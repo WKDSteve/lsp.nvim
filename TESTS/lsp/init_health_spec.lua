@@ -613,11 +613,15 @@ describe("the doctor modes :checkhealth advertises", function()
     vim.cmd("checkhealth lsp")
 
     local line
-    for _, l in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
-      if l:find("LspDoctor", 1, true) and l:find("available", 1, true) then
-        line = l
+    -- the report is written asynchronously since Neovim 0.13
+    vim.wait(20000, function()
+      for _, l in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
+        if l:find("LspDoctor", 1, true) and l:find("available", 1, true) then
+          line = l
+        end
       end
-    end
+      return line ~= nil
+    end, 50)
     assert.is_not_nil(line, "the doctor line is gone from :checkhealth lsp")
 
     for _, mode in ipairs(require("lsp.lspdoctor").MODES) do
