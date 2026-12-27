@@ -780,6 +780,28 @@ Two properties of the bound keys are worth knowing:
     anyway; with the collision global on both sides, that hook is belt and
     braces rather than the thing that makes the catalogue win.
 
+Some features bind buffer-local keys of their own, outside the catalogue, so
+`keymaps.*` does not change or drop them. The language keys need
+`languages.enable` (default):
+    dart             <leader>fr   Flutter: run, or focus the running one
+    markdown, mdx    <leader>fm   format the buffer
+    astro            gC gL gP     find components / layouts / pages
+                     <leader>as <leader>ay <leader>at <leader>af
+                                  jump to script / style / template /
+                                  frontmatter
+                     <leader>an   next section
+                     <leader>ai <leader>aI
+                                  next import / add a component import
+                     <leader>ax   (visual) extract to a component
+                     <leader>ap <leader>aF
+                                  preview in the browser / format
+                     > /          (insert) close / self-close a tag, only
+                                  without a set-up nvim-ts-autotag
+    :LspDoctor!      q y gw ?     close / yank / write to a file / keys
+    signature popup  q <Esc>      close (q also in visual mode)
+    :TypeDefPeek     o            open the file in a split
+    Noice preview    o p q        type definition: go to / peek; close
+
 ==============================================================================
 6. COMMANDS                                               *lsp.nvim-commands*
 
