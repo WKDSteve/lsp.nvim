@@ -60,10 +60,8 @@ function M.prettier_format(bufnr)
     return
   end
 
-  if api.nvim_get_option_value("modified", { buf = bufnr }) then
-    api.nvim_buf_call(bufnr, function()
-      vim.cmd("write!")
-    end)
+  if not require("lsp.tools.eslint_prettier.core.save")(bufnr) then
+    return
   end
 
   -- Resolve the project root and run from there, same as eslint_fix: leaving

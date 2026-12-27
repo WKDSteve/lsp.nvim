@@ -91,11 +91,10 @@ function M.eslint_fix(bufnr, on_done)
     return done(-1)
   end
 
-  -- Write buffer before running eslint
-  if api.nvim_get_option_value("modified", { buf = bufnr }) then
-    api.nvim_buf_call(bufnr, function()
-      vim.cmd("write!")
-    end)
+  -- Write buffer before running eslint. 1, not -1: the buffer still holds what
+  -- is not on disk, so nothing may follow.
+  if not require("lsp.tools.eslint_prettier.core.save")(bufnr) then
+    return done(1)
   end
 
   -- Resolve the project root and run from there.
