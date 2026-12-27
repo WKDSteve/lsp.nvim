@@ -3,7 +3,7 @@
 
 describe("lsp.tools.eslint_prettier: saving before a tool runs", function()
   local api = vim.api
-  local saved, spawned, said, dir, buf
+  local saved, spawned, said, dir, buf, home
 
   local MODS = {
     "lsp.tools.eslint_prettier.eslint.fix",
@@ -31,12 +31,17 @@ describe("lsp.tools.eslint_prettier: saving before a tool runs", function()
     vim.fn.mkdir(dir, "p")
     vim.fn.writefile({ "{}" }, dir .. "/package.json")
     vim.fn.writefile({ "on disk" }, dir .. "/a.ts")
-    vim.cmd("silent edit " .. vim.fn.fnameescape(dir .. "/a.ts"))
-    buf = api.nvim_get_current_buf()
+    -- Not `:edit`: it would take over the empty start buffer, and deleting it
+    -- afterwards leaves a new one behind.
+    home = api.nvim_get_current_buf()
+    buf = vim.fn.bufadd(dir .. "/a.ts")
+    vim.fn.bufload(buf)
+    api.nvim_set_current_buf(buf)
     api.nvim_buf_set_lines(buf, 0, -1, false, { "typed" })
   end)
 
   after_each(function()
+    api.nvim_set_current_buf(home)
     pcall(api.nvim_buf_delete, buf, { force = true })
     package.loaded["lib.nvim.cross.uv.spawn_capture"], vim.notify = saved.spawn, saved.notify
     for _, mod in ipairs(MODS) do
