@@ -51,7 +51,9 @@ describe("a path is taken by the letter", function()
 
   ---@return string
   local function shown()
-    return (vim.api.nvim_buf_get_name(0):gsub("\\", vim.fn.has("win32") == 1 and "/" or "\\"))
+    local name = vim.api.nvim_buf_get_name(0):gsub("\\", vim.fn.has("win32") == 1 and "/" or "\\")
+    -- Neovim 0.13 names the buffer of an opened folder with a closing slash
+    return (name:gsub("(.)/$", "%1"))
   end
 
   --- `open` with the folder of each name: the file `a.txt` of it is shown, in `count` windows.
