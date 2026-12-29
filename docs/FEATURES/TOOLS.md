@@ -11,6 +11,11 @@ deprecation help.
 - **Module:** `tools/`
 - **Config:** `tools.<name>.enable`
 
+ESLint and Prettier each run only when their config is there: a file with one of the
+names the tool documents (`eslint.config.*` and `.eslintrc*`; `.prettierrc*` and
+`prettier.config.*`), or their key in `package.json`. A directory that holds one of
+these files is also the project root for them. Only Prettier's `package.yaml` is not read.
+
 The deprecation help also answers `:Lsp help [word]`: the help entry of the
 word under the cursor in the same float, searching the help pages named per
 filetype (`tools.deprecated_help.help_pages`, e.g. `{ lua = { "luvref" } }`)

@@ -166,7 +166,7 @@ each can be changed or switched off.
 | `<leader>ax` | v | `astro` buffers | Extract the selection to a component |
 | `<leader>ap` / `<leader>aF` | n | `astro` buffers | Preview in the browser / format the file |
 | `>` / `/` | i | `astro` buffers, only without a set-up nvim-ts-autotag | Close the tag / self-close it |
-| `q` / `y` / `gw` / `?` | n | the `:LspDoctor!` report | Close / yank the report / write it to a file in `cache` / list these keys |
+| `q` / `y` / `gw` / `?` | n | the `:LspDoctor!` report | Close / yank the report (unnamed register, and the clipboard when Neovim has a provider) / write it to a file in `cache` / list these keys |
 | `<Esc>` / `q` (n), `q` (v) | n, v | the signature popup of `tools.lsp_signature` | Close it |
 | `o` | n | the peek of `:TypeDefPeek` | Open the file in a split |
 | `o` / `p` / `q` | n | Noice preview buffers, with `tools.ts_type_lookup` | Go to / peek the type definition of the word under the cursor / close |
