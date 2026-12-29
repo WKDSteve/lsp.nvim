@@ -21,6 +21,8 @@ return {
       reason = "gitsigns.nvim (in the lazy directory of this user) or git is not installed here",
     },
   },
+  -- the first step loads the whole plugin: under full load that took longer than the default 10 s
+  limits = { lua = 60000, wait = 10000 },
   steps = {
     {
       lua = [[vim.opt.shortmess:append("I"); vim.o.laststatus = 0

@@ -29,6 +29,8 @@ return {
       reason = "fzf, or fzf-lua in the lazy directory of this user, is missing",
     },
   },
+  -- the first step loads the whole plugin: under full load that took longer than the default 10 s
+  limits = { lua = 60000, wait = 10000 },
   steps = {
     {
       lua = "vim.opt.rtp:append("

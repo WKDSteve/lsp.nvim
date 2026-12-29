@@ -42,6 +42,8 @@ return {
       reason = "no prettier of this system (PATH or Mason)",
     },
   },
+  -- the first step loads the whole plugin: under full load that took longer than the default 10 s
+  limits = { lua = 60000, wait = 10000 },
   steps = {
     {
       lua = [[vim.opt.shortmess:append("I"); vim.o.laststatus = 0; vim.o.swapfile = false

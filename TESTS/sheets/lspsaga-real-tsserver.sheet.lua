@@ -31,6 +31,8 @@ return {
       reason = "fzf-lua or gitsigns.nvim is not in the lazy directory of this user",
     },
   },
+  -- the first step loads the whole plugin: under full load that took longer than the default 10 s
+  limits = { lua = 60000, wait = 10000 },
   steps = {
     {
       lua = "local lazy = "
