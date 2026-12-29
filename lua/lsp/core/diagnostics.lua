@@ -303,7 +303,7 @@ function M.apply(user_opts)
       -- nil when Neovim never had the key either; `vim.diagnostic.config()`
       -- has no way to unset one, so such a key stays. Every key Neovim
       -- actually reads carries a default, so this is the theoretical half.
-      send[key] = _pristine[key]
+      send[key] = (_pristine --[[@as table]])[key]
     end
   end
   for key in pairs(send) do

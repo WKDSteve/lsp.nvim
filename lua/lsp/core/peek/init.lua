@@ -438,7 +438,7 @@ end
 --- The configured keys that take the file of a peek into a window, as a sentence.
 ---@return string|nil
 local function take_keys()
-  local keys, out = opts().keys, {}
+  local keys, out = opts().keys, {} ---@type table<string, string|false>, string[]
   for _, action in ipairs({
     { "edit", "in the window you came from" },
     { "vsplit", "in a vertical split" },

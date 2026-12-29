@@ -17,7 +17,7 @@ local M = {}
 
 local MODULE = "lib.nvim.fs.foreign_host"
 
----@type fun(path: string): string|nil
+---@type (fun(path: string): string|nil)|nil
 local lib_host
 
 --- What a lib.nvim without the module leaves: a path that is plainly on this computer is, any other one is not looked

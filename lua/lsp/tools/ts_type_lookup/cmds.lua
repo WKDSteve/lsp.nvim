@@ -449,7 +449,7 @@ function M.find_in_node_modules(symbol, from)
     notify.error("ripgrep could not be started: " .. tostring(job))
     return
   end
-  running = job
+  running = job --[[@as vim.SystemObj]]
 end
 
 --- Setup convenience usercommands with optional argument (default: <cword>)

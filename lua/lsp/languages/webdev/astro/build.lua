@@ -84,7 +84,7 @@ local function start(kind, argv, opts, on_done)
   running[kind] = this
   local handle ---@type { stop: fun(...), is_finished?: fun(): boolean }|nil
 
-  ---@param result { code: integer, stdout: string, stderr: string }
+  ---@param result { code: integer, stdout?: string, stderr?: string }
   local function finish(result)
     if running[kind] ~= this then
       return

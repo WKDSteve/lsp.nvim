@@ -541,14 +541,14 @@ end
 ---@return nil
 local function normalize_astro_keys(cfg)
   local languages = cfg.languages
-  local defaults = DEFAULTS.languages.astro
+  local defaults = DEFAULTS.languages.astro --[[@as { keys: table<string, string|false> }]]
   if type(languages.astro) ~= "table" then
     if languages.astro ~= nil then
       warn("languages.astro: expected a table, using defaults", "languages", "astro")
     end
     languages.astro = vim.deepcopy(defaults)
   end
-  local astro = languages.astro
+  local astro = languages.astro --[[@as LspNvim.AstroOpts]]
   if astro.keys == false then
     return
   end

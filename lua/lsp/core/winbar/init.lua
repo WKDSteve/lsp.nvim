@@ -270,7 +270,11 @@ function M.build(win)
     for i, part in ipairs(parts) do
       if part.path then
         part.click = i
-        targets[i] = { path = part.path, kind = part.role }
+        -- a part with a path is a folder or a file, never a symbol
+        targets[i] = {
+          path = part.path,
+          kind = part.role --[[@as "folder"|"file"]],
+        }
       end
     end
   end

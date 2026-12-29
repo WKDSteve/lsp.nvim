@@ -122,7 +122,7 @@ end
 ---@return boolean
 local function shadowed_by_neovim_default(mode, lhs, bufnr)
   local want = vim.api.nvim_replace_termcodes(lhs, true, true, true)
-  local modes = (type(mode) == "table") and mode or { mode }
+  local modes = (type(mode) == "table") and mode or { mode } ---@type string[]
   for _, m in ipairs(modes) do
     for _, map in ipairs(vim.api.nvim_buf_get_keymap(bufnr, m)) do
       if vim.api.nvim_replace_termcodes(map.lhs, true, true, true) == want then

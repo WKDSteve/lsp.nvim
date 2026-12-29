@@ -104,10 +104,9 @@ local function reattach(bufnr)
   local events = { "BufReadPost", "BufNewFile" }
   local groups = {}
   for _, au in ipairs(vim.api.nvim_get_autocmds({ event = events })) do
-    if
-      type(au.group_name) == "string" and vim.startswith(au.group_name, "LibDocmapCallHierarchy:")
-    then
-      groups[au.group_name] = true
+    local name = au.group_name ---@type any -- Neovim's own type says integer, it is the group's name
+    if type(name) == "string" and vim.startswith(name, "LibDocmapCallHierarchy:") then
+      groups[name] = true
     end
   end
   if next(groups) then

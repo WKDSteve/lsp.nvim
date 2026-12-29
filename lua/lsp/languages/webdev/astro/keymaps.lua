@@ -19,6 +19,7 @@ function M.attach()
     return
   end
 
+  ---@type table<string, string|false>|false
   local keys = require("lsp.config").get().languages.astro.keys
   if keys == false then
     return
