@@ -303,8 +303,10 @@ describe("lsp.tools.lsp_signature.fallback_providers", function()
 
   -- On Windows a buffer is named with `/`, a URI gives `\`, and a server may write `c%3A`
   it("shows the text of an open buffer, not the older one on disk", function()
-    local dir = vim.fs.normalize(vim.fn.tempname())
+    local dir = vim.fn.tempname()
     vim.fn.mkdir(dir, "p")
+    -- the real path, as the server is told it: buffers are named by it, and /tmp is a link on macOS
+    dir = vim.fs.normalize(assert(vim.uv.fs_realpath(dir)))
     vim.fn.writefile({ "on disk" }, dir .. "/a.lua")
     local bufnr = vim.fn.bufadd(dir .. "/a.lua")
     vim.fn.bufload(bufnr)

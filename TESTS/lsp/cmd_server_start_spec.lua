@@ -56,7 +56,10 @@ describe("lsp: no language server from the current folder", function()
 
   before_each(function()
     done_tracking = tracker.track()
-    root = vim.fs.normalize(vim.fn.tempname())
+    root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    -- the real path: Neovim names buffers and clients by it, and /tmp is a link on macOS
+    root = vim.fs.normalize(assert(vim.uv.fs_realpath(root)))
     project, bin = root .. "/project", root .. "/bin"
     vim.fn.mkdir(project .. "/node_modules", "p")
     vim.fn.mkdir(bin, "p")
