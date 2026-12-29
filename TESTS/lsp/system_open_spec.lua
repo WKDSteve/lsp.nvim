@@ -114,4 +114,53 @@ describe("lsp.core.system_open", function()
     vim.ui.open = real
     assert.are.equal(URL, got)
   end)
+
+  it("opens a folder called $NAME under its own name", function()
+    if vim.fn.has("win32") == 1 then
+      print(
+        "n/a  the paths of macOS and Linux; on Windows lib.nvim's cross.open_default opens the folder"
+      )
+      return
+    end
+    local click = require("lsp.core.winbar.click")
+    local win = vim.api.nvim_get_current_win()
+    ---What the opener gets for "Show in system explorer" on `target`.
+    local function shown(target)
+      local seen = started("linux", function()
+        click.menu_items(win, target)[2].cmd()
+      end)
+      assert.equals(1, #seen)
+      assert.equals(2, #seen[1])
+      assert.equals("xdg-open", seen[1][1])
+      return seen[1][2]
+    end
+    vim.env.LSP_OPEN_NAME = "value"
+    local passed, why = pcall(function()
+      for _, folder in ipairs({ "/project/$LSP_OPEN_NAME", "/project/$LSP_OPEN_NAME/a #%41" }) do
+        for _, target in ipairs({
+          { path = folder, kind = "folder" },
+          { path = folder .. "/x.lua", kind = "file" },
+        }) do
+          local got = shown(target)
+          assert.is_truthy(got:find("^file:///"), got)
+          assert.equals(folder, require("lsp.core.uri").to_fname(got))
+        end
+      end
+      local slashes = shown({ path = "//project/$LSP_OPEN_NAME", kind = "folder" })
+      assert.is_truthy(slashes:find("^file:///project/"), slashes)
+      -- nothing to expand: the path as it is, and a URL never changes
+      for _, path in ipairs({ "/project/src", "/project/-name", "/project/$LSP_OPEN_UNSET" }) do
+        assert.equals(path, shown({ path = path, kind = "folder" }))
+      end
+      local url = "https://example.com/$LSP_OPEN_NAME?q=${LSP_OPEN_NAME}"
+      local seen = started("linux", function()
+        require("lsp.core.system_open")(url)
+      end)
+      assert.same({ { "xdg-open", url } }, seen)
+    end)
+    vim.env.LSP_OPEN_NAME = nil
+    if not passed then
+      error(why, 0)
+    end
+  end)
 end)
