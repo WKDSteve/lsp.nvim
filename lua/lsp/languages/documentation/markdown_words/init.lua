@@ -162,7 +162,8 @@ local function walk_step(walk, deadline)
       if not name then
         walk.handle = nil
       elseif name:sub(1, 1) ~= "." or name == ".config" then -- hidden entries skipped
-        local full = walk.dir .. "/" .. name
+        -- never `//name` below a bare `/`: Windows reads that as another computer
+        local full = walk.dir .. (walk.dir:find("[/\\]$") and "" or "/") .. name
         if kind == "directory" then
           if not IGNORE[name] then
             stack[#stack + 1] = full
@@ -434,7 +435,10 @@ function M.set_root(path)
   -- `#`, `<cfile>`/`<cword>` as Vim specials -- all live on `:MdSetRoot`'s
   -- argument. Only `~` and environment variables are wanted here.
   root = expand_path(root)
-  root = root:gsub("[/\\]+$", "")
+  -- A bare root (`/`, `C:/`) keeps its separator: `C:` alone is the current folder of that drive.
+  if not root:match("^%a:[/\\]+$") then
+    root = root:gsub("(.)[/\\]+$", "%1")
+  end
 
   if root == state.root and state.items then
     notify.info("[md_words] Root unchanged (" .. root .. "), cache still valid.")

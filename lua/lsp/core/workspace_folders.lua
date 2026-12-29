@@ -68,8 +68,10 @@ local function norm(path)
   end
   local out = vim.fs.normalize(path, { expand_env = false })
   -- Keep a bare root (`/`, `C:/`) intact; only strip a separator that has a
-  -- path in front of it.
-  out = out:gsub("(.)/+$", "%1")
+  -- path in front of it. `C:` alone is the current folder of that drive.
+  if not out:match("^%a:/+$") then
+    out = out:gsub("(.)/+$", "%1")
+  end
   return out
 end
 
