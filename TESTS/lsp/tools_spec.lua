@@ -301,6 +301,70 @@ describe("lsp.tools.lsp_signature.fallback_providers", function()
 
   -- Each client gets an 800ms guard, and only the *answer* path closed it. A
   -- one-shot uv timer that has fired is still an open handle, so every client
+  -- On Windows a buffer is named with `/`, a URI gives `\`, and a server may write `c%3A`
+  it("shows the text of an open buffer, not the older one on disk", function()
+    local dir = vim.fs.normalize(vim.fn.tempname())
+    vim.fn.mkdir(dir, "p")
+    vim.fn.writefile({ "on disk" }, dir .. "/a.lua")
+    local bufnr = vim.fn.bufadd(dir .. "/a.lua")
+    vim.fn.bufload(bufnr)
+    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { "unsaved" })
+
+    local uris = { require("lsp.core.uri").from_fname(dir .. "/a.lua") }
+    if vim.fn.has("win32") == 1 then
+      uris[2] = uris[1]:gsub("^file:///(%a):", function(drive)
+        return "file:///" .. drive:lower() .. "%3A"
+      end)
+    end
+    local popup = "lsp.tools.lsp_signature.open_floating_preview"
+    local real_popup = package.loaded[popup]
+    local shown = {}
+    package.loaded[popup] = function(lines)
+      shown[#shown + 1] = lines[1]
+      -- a buffer, so that the answer counts and the guard of 800 ms is given back
+      return vim.api.nvim_create_buf(false, true), vim.api.nvim_get_current_win()
+    end
+    local fp = reload()
+    package.loaded[popup] = real_popup
+    for i, uri in ipairs(uris) do
+      fp.try_providers({
+        {
+          id = i,
+          name = "s",
+          offset_encoding = "utf-16",
+          supports_method = function()
+            return true
+          end,
+          request = function(_, _, _, handler)
+            local at = { line = 0, character = 0 }
+            vim.schedule(function()
+              handler(nil, { { uri = uri, range = { start = at, ["end"] = at } } })
+            end)
+            return true, 1
+          end,
+        },
+      }, PARAMS, {})
+      vim.wait(2000, function()
+        return #shown == i
+      end, 5)
+    end
+    package.loaded["lsp.tools.lsp_signature.fallback_providers"] = nil
+    vim.fn.delete(dir, "rf")
+    for i in ipairs(uris) do
+      assert.are.equal("unsaved", shown[i])
+    end
+  end)
+
+  it("shortens a path inside the current folder only, by whole folder names", function()
+    local shorten = require("lsp.tools.lsp_signature.utils.helper").shorten_display_path
+    local cwd = vim.fs.normalize(assert(vim.uv.cwd()))
+    assert.are.equal("./src/a.ts", shorten(cwd .. "/src/a.ts"))
+    assert.are.equal("a.ts", shorten(cwd .. "2/a.ts"))
+    if vim.fn.has("win32") == 1 then
+      assert.are.equal("./src/a.ts", shorten(cwd:sub(1, 1):lower() .. cwd:sub(2) .. "/src/a.ts"))
+    end
+  end)
+
   -- that timed out leaked its guard for the rest of the session -- and this
   -- runs off insert-mode cursor movement. Measured: three runs over three
   -- silent clients left nine timers behind.

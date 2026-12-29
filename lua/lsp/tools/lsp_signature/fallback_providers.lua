@@ -51,11 +51,16 @@ local function get_line_preview(uri_or_fname, lnum0, from)
   end
 
   -- try to read the buffer for that file, or load file contents temporarily
+  -- (compared by key: on Windows a buffer name and a server's URI differ in separators and case)
   local ok, lines
+  local key = require("lsp.core.workspace_projects").key
+  local wanted = key(fname)
+  -- cheap test first: this runs for every buffer, once per location of the answer
+  local tail = (fname:match("[^/\\]+$") or fname):lower()
   for _, bufnr in ipairs(api.nvim_list_bufs()) do
     if api.nvim_buf_is_loaded(bufnr) then
       local bufname = api.nvim_buf_get_name(bufnr)
-      if bufname ~= "" and bufname == fname then
+      if bufname:sub(-#tail):lower() == tail and key(bufname) == wanted then
         ok = true
         lines = api.nvim_buf_get_lines(bufnr, lnum0, lnum0 + 1, false)
         break
