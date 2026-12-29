@@ -42,7 +42,7 @@ function M.setup(shared, opts)
 
   caps.textDocument.completion.completionItem.snippetSupport = true
 
-  vim.lsp.config("astro", {
+  require("lsp.core.server_cmd").config("astro", {
     -- Node directly, not Mason's .CMD wrapper (see lsp.core.mason_node).
     cmd = require("lsp.core.mason_node").cmd_or(
       "astro-language-server",

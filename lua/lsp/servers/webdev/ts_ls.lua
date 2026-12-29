@@ -14,7 +14,7 @@ function M.setup(shared, opts)
   opts = opts or {}
 
   if type(lsp.config) == "table" then
-    lsp.config("ts_ls", {
+    require("lsp.core.server_cmd").config("ts_ls", {
       -- Direct `node <entry>` instead of Mason's .cmd shim: the shim makes
       -- cmd.exe the child and node.exe a grandchild, and on quit Neovim waits
       -- forever for a pipe the grandchild still holds. Measured and confirmed --

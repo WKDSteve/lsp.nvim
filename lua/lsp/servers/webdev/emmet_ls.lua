@@ -14,7 +14,7 @@ function M.setup(shared, opts)
   opts = opts or {}
 
   if type(lsp.config) == "table" then
-    lsp.config("emmet_ls", {
+    require("lsp.core.server_cmd").config("emmet_ls", {
       -- Node directly, not Mason's .CMD wrapper (see lsp.core.mason_node).
       cmd = require("lsp.core.mason_node").cmd_or(
         "emmet-ls",

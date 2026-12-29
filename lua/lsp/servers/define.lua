@@ -28,7 +28,8 @@ return function(name, shared, opts, spec)
   if type(vim.lsp.config) ~= "table" then
     return
   end
-  vim.lsp.config(
+  -- not `vim.lsp.config`: a bare program name in `cmd` never means a file of the current folder
+  require("lsp.core.server_cmd").config(
     name,
     vim.tbl_extend("keep", spec, {
       capabilities = shared.capabilities,

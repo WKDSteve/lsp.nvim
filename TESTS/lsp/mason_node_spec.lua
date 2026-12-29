@@ -10,7 +10,7 @@
 ---
 --- `vim.fn.stdpath("data")` is redirected to a throwaway temp directory for
 --- every case, so this never reads or writes the machine's real Mason
---- install, and `exepath("<name>.cmd")` finds no global npm install. `vim.fn.has("win32")` is stubbed the same way the rest of the
+--- install, and `$PATH` holds only `<temp>/npm`, so no global npm install is found. `vim.fn.has("win32")` is stubbed the same way the rest of the
 --- suite stubs `vim.fn.executable`, so the Windows-only gate is exercised on
 --- every platform this suite runs on, not just Windows.
 
@@ -42,18 +42,14 @@ local function with_data_dir(fn)
     end
     return orig(what)
   end
-  -- The `npm install -g` fallback asks `exepath("<name>.cmd")`: the machine's global npm installs
-  -- (bash-language-server, typescript-language-server, ...) must not leak into a case.
-  local orig_exepath = vim.fn.exepath
-  vim.fn.exepath = function(name)
-    if name:match("%.cmd$") then
-      return ""
-    end
-    return orig_exepath(name)
-  end
+  -- The `npm install -g` fallback searches `$PATH`: the machine's global npm installs
+  -- (bash-language-server, typescript-language-server, ...) must not leak into a case. `.` stands
+  -- for the current folder, where Windows looks first.
+  local orig_path = vim.env.PATH
+  vim.env.PATH = "." .. (package.config:sub(1, 1) == "\\" and ";" or ":") .. datadir .. "/npm"
   local ok, err = pcall(fn, datadir)
   vim.fn.stdpath = orig
-  vim.fn.exepath = orig_exepath
+  vim.env.PATH = orig_path
   pcall(vim.fn.delete, datadir, "rf")
   assert(ok, err)
 end
@@ -201,18 +197,10 @@ describe("lsp.core.mason_node", function()
             '"%_prog%"  "%dp0%\\node_modules\\typescript-language-server\\lib\\cli.mjs" %*',
           }, npm .. "/typescript-language-server.cmd")
 
-          local orig = vim.fn.exepath
-          vim.fn.exepath = function(name)
-            if name == "typescript-language-server.cmd" then
-              return npm .. "/typescript-language-server.cmd"
-            end
-            return orig(name)
-          end
           local ok, cmd = pcall(mason_node.cmd_or, "typescript-language-server", {
             "typescript-language-server",
             "--stdio",
           }, { "--stdio" })
-          vim.fn.exepath = orig
           assert(ok, cmd)
 
           assert.are.equal("node", cmd[1])
@@ -253,15 +241,7 @@ describe("lsp.core.mason_node", function()
             'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\typescript-language-server\\lib\\cli.mjs" %*',
           }, npm .. "/typescript-language-server.cmd")
 
-          local orig = vim.fn.exepath
-          vim.fn.exepath = function(name)
-            if name == "typescript-language-server.cmd" then
-              return npm .. "/typescript-language-server.cmd"
-            end
-            return orig(name)
-          end
           local ok, cmd = pcall(mason_node.cmd, "typescript-language-server")
-          vim.fn.exepath = orig
           assert(ok, cmd)
 
           assert.is_not_nil(cmd)
@@ -272,7 +252,7 @@ describe("lsp.core.mason_node", function()
 
     -- On Windows `exepath()` also searches the current directory: a cloned repository with a
     -- `<name>.cmd` and a script beside it must not get its script started.
-    it("ignores a .cmd shim that exepath finds in the current directory", function()
+    it("ignores a .cmd shim in the current directory", function()
       with_has({ win32 = 1 }, function()
         with_data_dir(function(datadir)
           local repo = datadir .. "/cloned-repo"
@@ -283,21 +263,41 @@ describe("lsp.core.mason_node", function()
             repo .. "/typescript-language-server.cmd"
           )
 
-          local orig = vim.fn.exepath
-          vim.fn.exepath = function(name)
-            if name == "typescript-language-server.cmd" then
-              return repo .. "/typescript-language-server.cmd"
-            end
-            return orig(name)
-          end
           local prev = vim.fn.getcwd()
           vim.fn.chdir(repo)
+          local ok, cmd = pcall(mason_node.cmd, "typescript-language-server")
+          vim.fn.chdir(prev)
+          assert(ok, cmd)
+
+          assert.is_nil(cmd)
+        end)
+      end)
+    end)
+
+    it("finds the global install although the current directory has a shim of that name", function()
+      with_has({ win32 = 1 }, function()
+        with_data_dir(function(datadir)
+          for _, dir in ipairs({ "/cloned-repo", "/npm" }) do
+            vim.fn.mkdir(datadir .. dir, "p")
+            vim.fn.writefile({ "x" }, datadir .. dir .. "/x.js")
+            vim.fn.writefile(
+              { '"%_prog%"  "%dp0%\\x.js" %*' },
+              datadir .. dir .. "/typescript-language-server.cmd"
+            )
+          end
+          local prev = vim.fn.getcwd()
+          -- what Windows' `exepath()` answers here, on every system
+          local orig = vim.fn.exepath
+          vim.fn.exepath = function(name)
+            return datadir .. "/cloned-repo/" .. name
+          end
+          vim.fn.chdir(datadir .. "/cloned-repo")
           local ok, cmd = pcall(mason_node.cmd, "typescript-language-server")
           vim.fn.chdir(prev)
           vim.fn.exepath = orig
           assert(ok, cmd)
 
-          assert.is_nil(cmd)
+          assert.is_truthy(cmd and cmd[2]:find("/npm/x%.js$"), vim.inspect(cmd))
         end)
       end)
     end)

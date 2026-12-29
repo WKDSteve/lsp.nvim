@@ -97,6 +97,10 @@ describe("a folder called $NAME", function()
       started[#started + 1] = opts.cwd
       return 1
     end)
+    -- whether or not flutter is installed here
+    stub(require("lsp.core.server_cmd"), "path", function(name)
+      return name
+    end)
     stub(package.loaded, "lsp.languages.app.dart", nil)
     local run = require("lsp.languages.app.dart")._run_or_focus
 
@@ -165,10 +169,7 @@ describe("a folder called $NAME", function()
       -- installed with `npm install -g`
       both("npm/glob.cmd", '"%_prog%"  "%dp0%\\node_modules\\glob\\main.js" %*')
       both("npm/node_modules/glob/main.js")
-      local exepath = vim.fn.exepath
-      stub(vim.fn, "exepath", function(name)
-        return name == "glob.cmd" and literal .. "/npm/glob.cmd" or exepath(name)
-      end)
+      stub(vim.env, "PATH", literal .. "/npm")
       cmd = assert(require("lsp.core.mason_node").cmd("glob"))
       assert.are.equal(literal .. "/npm/node_modules/glob/main.js", cmd[#cmd])
 

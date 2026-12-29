@@ -8,7 +8,7 @@
 --- resolved command.
 ---
 --- `stdpath("data")` and `$SCOOP` point at a throwaway directory for every
---- case and `exepath("<name>.cmd")` finds nothing, so the machine's real Mason,
+--- case and `$PATH` holds no `<name>.cmd`, so the machine's real Mason,
 --- scoop and `npm install -g` installs are never consulted.
 --- `vim.fn.has("win32")` is stubbed so the Windows-only branch runs on every
 --- platform.
@@ -21,15 +21,6 @@ local function with_env(win32, fn)
   local root = vim.fn.tempname()
   vim.fn.mkdir(root, "p")
   local orig_has, orig_stdpath, orig_scoop = vim.fn.has, vim.fn.stdpath, vim.env.SCOOP
-  local orig_exepath = vim.fn.exepath
-  -- `lsp.core.mason_node` falls back to an `npm install -g` server via `exepath("<name>.cmd")`;
-  -- the machine's global npm installs are not consulted either.
-  vim.fn.exepath = function(name)
-    if name:match("%.cmd$") then
-      return ""
-    end
-    return orig_exepath(name)
-  end
   vim.fn.has = function(feature)
     if feature == "win32" then
       return win32
@@ -43,9 +34,16 @@ local function with_env(win32, fn)
     return orig_stdpath(what)
   end
   vim.env.SCOOP = root .. "/scoop"
+  -- every program is on $PATH, under its name (`lsp.core.server_cmd` looks it up), but no
+  -- `<name>.cmd` of an `npm install -g`, which `lsp.core.mason_node` asks for
+  local safe_cmd = require("lsp.core.safe_cmd")
+  local orig_find = safe_cmd.find
+  safe_cmd.find = function(name)
+    return not name:match("%.cmd$") and name or nil
+  end
   local ok, err = pcall(fn, root)
+  safe_cmd.find = orig_find
   vim.fn.has, vim.fn.stdpath, vim.env.SCOOP = orig_has, orig_stdpath, orig_scoop
-  vim.fn.exepath = orig_exepath
   pcall(vim.fn.delete, root, "rf")
   assert(ok, err)
 end
@@ -58,6 +56,7 @@ local function touch(path)
   return path
 end
 
+--- What the registered config starts. A name that is looked up on `$PATH` at the start is behind a function.
 ---@param name string
 ---@param module string
 ---@return string[]
@@ -66,7 +65,18 @@ local function registered_cmd(name, module)
   vim.lsp.config._configs[name] = nil
   package.loaded[module] = nil
   require(module).setup({}, { enable = false })
-  return vim.lsp.config[name].cmd
+  local cmd = vim.lsp.config[name].cmd
+  if type(cmd) == "function" then
+    local real_start = vim.lsp.rpc.start
+    vim.lsp.rpc.start = function(argv)
+      return argv
+    end
+    local ok, argv = pcall(cmd, {}, {})
+    vim.lsp.rpc.start = real_start
+    assert(ok, argv)
+    return argv
+  end
+  return cmd
 end
 
 describe("lsp.core.direct_exe", function()

@@ -185,11 +185,7 @@ function M.setup(shared, opts)
             -- would fail with a message that names nothing.
             error("omnisharp not found: install it (:Mason) or put it on $PATH", 0)
           end
-          return vim.lsp.rpc.start({ bin }, dispatchers, {
-            cwd = config.cmd_cwd,
-            env = config.cmd_env,
-            detached = config.detached,
-          })
+          return require("lsp.core.server_cmd").start({ bin }, dispatchers, config)
         end,
         -- What the diagnostics ask because they cannot look into `cmd`.
         executable_probe = M.probe,

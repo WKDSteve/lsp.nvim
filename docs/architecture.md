@@ -80,7 +80,13 @@ entry against every PATHEXT suffix and caches nothing. Measured at ~40 ms per
 name that is not installed, and it is the reason `formatter/conform.lua` hands
 conform a `command` *function* per formatter and `servers/webdev/html.lua` a
 `cmd` *function* that starts the client: both used to resolve every candidate
-in the synchronous `lsp` startup phase (390 ms of it, now ~70 ms). A tool that is
+in the synchronous `lsp` startup phase (390 ms of it, now ~70 ms). On Windows every
+other server config of the plugin whose program is a bare name gets such a function
+too (`core/server_cmd.lua`), for a second reason: Neovim and Windows look for a bare
+name in the current folder before `$PATH`, so a `gopls.cmd` in a cloned project would
+have been started. The function takes the program from the absolute folders of `$PATH`
+only. A server that is not installed stays as silent as before: nothing starts, the LSP
+log names it, and `:Lsp start`, `:LspDoctor` and `:checkhealth lsp` say so when asked. A tool that is
 not installed answers with an absolute Mason path, never the bare name -- conform
 runs `vim.fn.executable(command)` on every format call, and for a bare name that
 is the full PATH walk again, per missing formatter in the chain, on every save.

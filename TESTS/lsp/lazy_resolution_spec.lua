@@ -146,7 +146,7 @@ describe("lazy executable resolution", function()
       assert.are.equal(false, started.params.detached)
     end)
 
-    it("falls back to the candidate list when nothing is installed", function()
+    it("says what is missing when nothing is installed", function()
       local cfg = setup_html({ cmd = { "no-such-html-server-a", "no-such-html-server-b" } })
       local argv
       local real_start = vim.lsp.rpc.start
@@ -154,9 +154,16 @@ describe("lazy executable resolution", function()
         argv = cmd
         return {}
       end
-      cfg.cmd({}, {})
+      local ok, err = pcall(cfg.cmd, {}, {})
       vim.lsp.rpc.start = real_start
-      assert.are.same({ "no-such-html-server-a", "no-such-html-server-b" }, argv)
+      if vim.fn.has("win32") == 1 then
+        -- a bare name would be looked for in the current folder first
+        assert.is_false(ok)
+        assert.is_nil(argv)
+        assert.is_truthy(tostring(err):find("no-such-html-server-a not found", 1, true), err)
+      else
+        assert.are.same({ "no-such-html-server-a", "no-such-html-server-b" }, argv)
+      end
     end)
   end)
 

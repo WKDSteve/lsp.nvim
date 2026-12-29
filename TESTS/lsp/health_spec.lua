@@ -166,6 +166,36 @@ describe("lsp.health", function()
     assert.is_truthy(entry.msg:find("too old", 1, true))
   end)
 
+  -- Opening a file skips such a server without a word; Neovim's own report sees only a list `cmd`.
+  it("names the enabled servers whose program is missing", function()
+    local answers = { health_gone = false, health_here = true, health_off = false }
+    for name, found in pairs(answers) do
+      vim.lsp.config(name, {
+        cmd = function() end,
+        filetypes = { "no-such-filetype" },
+        executable_probe = function()
+          return found and "/bin/" .. name or nil, name .. "-server"
+        end,
+      })
+    end
+    vim.lsp.enable({ "health_gone", "health_here" })
+    local ok, err = pcall(function()
+      setup({}).check()
+    end)
+    vim.lsp.enable({ "health_gone", "health_here" }, false)
+    for name in pairs(answers) do
+      ---@diagnostic disable-next-line: invisible
+      vim.lsp.config._configs[name] = nil
+    end
+    assert.is_true(ok, tostring(err))
+
+    local entry = assert(find("the program was not found"))
+    assert.are.equal("warn", entry.level)
+    assert.is_truthy(entry.msg:find("health_gone (health_gone-server)", 1, true), entry.msg)
+    assert.is_nil(entry.msg:find("health_here", 1, true))
+    assert.is_nil(entry.msg:find("health_off", 1, true))
+  end)
+
   describe("installed side", function()
     it("says why the installed count is unknown rather than reporting zero", function()
       setup({}).check()

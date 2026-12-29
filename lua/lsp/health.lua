@@ -577,6 +577,23 @@ local function check_servers()
     health.ok(("set up: %d"):format(#status.servers))
   end
 
+  -- Opening a file skips these without a word, and `:checkhealth vim.lsp` names a missing program
+  -- only where `cmd` is a list, which it is not on Windows (`lsp.core.server_cmd`).
+  local supervisor = require("lsp.core.supervisor")
+  ---@type string[]
+  local absent = {}
+  for _, name in ipairs(supervisor.registered_names() or {}) do
+    local found, wanted = supervisor.probe_executable(supervisor.config_for(name), name)
+    if found == false then
+      absent[#absent + 1] = wanted == name and name or ("%s (%s)"):format(name, wanted)
+    end
+  end
+  if #absent > 0 then
+    health.warn(("enabled, but the program was not found: %s"):format(table.concat(absent, ", ")), {
+      "Install it (:Mason) or put it on $PATH; until then the server does not start.",
+    })
+  end
+
   local clients = vim.lsp.get_clients()
   if #clients == 0 then
     health.info("no client attached to any buffer (expected until a matching file is opened)")

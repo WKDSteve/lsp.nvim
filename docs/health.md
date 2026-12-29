@@ -73,6 +73,9 @@ Four numbers, and the gap between any two of them is usually the answer.
 - **Set up but not attached** — expected until you open a matching file. If it
   stays that way, `:Lsp doctor startup` adds the missing piece: whether the
   server's executable actually resolves.
+- **Enabled, but the program was not found** — opening a file skips such a server
+  without a message. Reported for the servers that look their program up when they
+  start, which on Windows are most of them; `:checkhealth vim.lsp` cannot see it there.
 - **Attached, but not here** — the per-buffer line names which of the running
   clients serve the file you were in when you opened the report. A server can
   be running for a different project root and be irrelevant to the buffer in

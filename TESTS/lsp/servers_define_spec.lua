@@ -29,8 +29,13 @@ describe("lsp.servers.define", function()
 
   it("registers the spec with the shared hooks and enables the server", function()
     local function on_attach() end
-    define("demo", { capabilities = { x = 1 }, on_attach = on_attach }, nil, { cmd = { "demo" } })
-    assert.are.same({ "demo" }, configs.demo.cmd)
+    define(
+      "demo",
+      { capabilities = { x = 1 }, on_attach = on_attach },
+      nil,
+      { cmd = { "/x/demo" } }
+    )
+    assert.are.same({ "/x/demo" }, configs.demo.cmd)
     assert.are.same({ x = 1 }, configs.demo.capabilities)
     assert.are.equal(on_attach, configs.demo.on_attach)
     assert.are.same({ "demo" }, enabled)
