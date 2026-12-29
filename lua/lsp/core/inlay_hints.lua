@@ -32,6 +32,7 @@
 
 local notify = require("lib.nvim.notify").create("[lsp.core.inlay_hints]")
 local autocmd = require("lib.nvim.bindings.autocmd")
+local filetype_switch = require("lsp.core.filetype_switch")
 
 local api = vim.api
 
@@ -42,11 +43,8 @@ local M = {}
 ---@type string
 M.GROUP = "lsp_nvim_inlay_hints"
 
----@type { enable: boolean, filetypes: table<string, boolean> }
-local state = {
-  enable = false,
-  filetypes = {},
-}
+--- Who is on: the global default and the per-filetype overrides.
+local switch = filetype_switch.new({ label = "inlay hints", notify = notify, default = false })
 
 ---@type boolean
 local registered = false
@@ -119,15 +117,7 @@ end
 ---@return nil
 function M.setup(opts)
   opts = opts or {}
-  state.enable = opts.enable and true or false
-  state.filetypes = {}
-  if type(opts.filetypes) == "table" then
-    for ft, value in pairs(opts.filetypes) do
-      if type(ft) == "string" and type(value) == "boolean" then
-        state.filetypes[ft] = value
-      end
-    end
-  end
+  switch.reset(opts.enable and true or false, opts.filetypes)
 
   if not available() then
     return
@@ -156,70 +146,27 @@ function M.setup(opts)
 end
 
 --- Whether hints are on for a filetype (or globally, with no argument).
----@param ft string|nil # Filetype to resolve; nil asks for the global default.
----@return boolean
-function M.enabled(ft)
-  if ft ~= nil and state.filetypes[ft] ~= nil then
-    return state.filetypes[ft]
+M.enabled = switch.enabled
+
+switch.refuse = function()
+  if available() then
+    return false
   end
-  return state.enable
+  notify.warn("vim.lsp.inlay_hint is unavailable (Neovim 0.10+ required)")
+  return true
 end
 
---- Set the global default, or one filetype's override.
----@param value boolean
----@param ft string|nil # nil sets the global default.
----@return boolean value # The state now in effect for that scope.
-function M.set(value, ft)
-  value = value and true or false
-
-  if not available() then
-    notify.warn("vim.lsp.inlay_hint is unavailable (Neovim 0.10+ required)")
-    return value
-  end
-
-  if ft == nil then
-    state.enable = value
-  else
-    state.filetypes[ft] = value
-  end
-
+switch.apply = function(ft)
   local touched = apply_all(ft)
-  notify.info(
-    ("inlay hints %s%s (%d buffer%s)"):format(
-      value and "on" or "off",
-      ft and (" for " .. ft) or "",
-      touched,
-      touched == 1 and "" or "s"
-    )
-  )
-  return value
+  return (" (%d buffer%s)"):format(touched, touched == 1 and "" or "s")
 end
 
---- Flip the global default, or one filetype's effective state.
----
---- Toggling a filetype writes an explicit override even when the result equals
---- the global default -- otherwise a later change to the global would silently
---- undo the toggle the user just made.
----@param ft string|nil
----@return boolean value
-function M.toggle(ft)
-  return M.set(not M.enabled(ft), ft)
-end
-
---- Drop a filetype's override so it follows the global default again.
----@param ft string
----@return nil
-function M.clear(ft)
-  if state.filetypes[ft] == nil then
-    notify.info(("inlay hints: %s had no override"):format(ft))
-    return
-  end
-  state.filetypes[ft] = nil
-  apply_all(ft)
-  notify.info(
-    ("inlay hints: %s follows the global default (%s)"):format(ft, state.enable and "on" or "off")
-  )
-end
+--- The switch itself, for `:Lsp hints`, its completion and the keymaps; see
+--- `lsp.core.filetype_switch`.
+M.set = switch.set
+M.toggle = switch.toggle
+M.clear = switch.clear
+M.overridden = switch.overridden
 
 --- Human-readable lines for `:Lsp hints status`.
 ---@return string[]
@@ -231,22 +178,11 @@ function M.status()
   local lines = {
     "lsp.nvim - inlay hints",
     "",
-    ("global:         %s"):format(state.enable and "on" or "off"),
+    ("global:         %s"):format(switch.enabled() and "on" or "off"),
     ("attach handler: %s"):format(registered and "registered" or "not registered"),
   }
 
-  ---@type string[]
-  local fts = vim.tbl_keys(state.filetypes)
-  table.sort(fts)
-  lines[#lines + 1] = ""
-  if #fts == 0 then
-    lines[#lines + 1] = "per-filetype overrides: (none)"
-  else
-    lines[#lines + 1] = "per-filetype overrides"
-    for _, ft in ipairs(fts) do
-      lines[#lines + 1] = ("  %-16s %s"):format(ft, state.filetypes[ft] and "on" or "off")
-    end
-  end
+  switch.append_overrides(lines)
 
   ---@type string[]
   local buffers = {}
@@ -272,14 +208,6 @@ function M.status()
   end
 
   return lines
-end
-
---- Filetypes that carry an explicit override, for command completion.
----@return string[]
-function M.overridden()
-  local fts = vim.tbl_keys(state.filetypes)
-  table.sort(fts)
-  return fts
 end
 
 --- Remove the attach handler.

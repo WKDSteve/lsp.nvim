@@ -42,6 +42,7 @@
 
 local notify = require("lib.nvim.notify").create("[lsp.core.winbar]")
 local autocmd = require("lib.nvim.bindings.autocmd")
+local filetype_switch = require("lsp.core.filetype_switch")
 local debounce = require("lib.nvim.debounce")
 local symbols = require("lsp.core.symbols")
 local click = require("lsp.core.winbar.click")
@@ -63,8 +64,6 @@ M.GROUP = "lsp_nvim_winbar"
 M.DEFAULT_MAX_SYMBOLS = { markdown = 1 }
 
 ---@class LspWinbar.State
----@field enable boolean
----@field filetypes table<string, boolean>
 ---@field show_file boolean
 ---@field folder_level integer
 ---@field separator string
@@ -80,8 +79,6 @@ M.DEFAULT_MAX_SYMBOLS = { markdown = 1 }
 ---@return LspWinbar.State
 local function defaults()
   return {
-    enable = true,
-    filetypes = {},
     show_file = true,
     folder_level = 1,
     -- U+203A, by codepoint like the glyphs in `winbar.kinds` and
@@ -98,6 +95,9 @@ end
 
 ---@type LspWinbar.State
 local state = defaults()
+
+--- Who is on: the global default and the per-filetype overrides.
+local switch = filetype_switch.new({ label = "winbar breadcrumb", notify = notify, default = true })
 
 ---@type boolean
 local registered = false
@@ -118,14 +118,7 @@ local unsubscribe = nil
 -- ------------------------------------------------------------------ resolving
 
 --- Whether the breadcrumb is on for a filetype (or globally, with no argument).
----@param ft string|nil
----@return boolean
-function M.enabled(ft)
-  if ft ~= nil and state.filetypes[ft] ~= nil then
-    return state.filetypes[ft]
-  end
-  return state.enable
-end
+M.enabled = switch.enabled
 
 ---@internal
 --- Should this window carry a breadcrumb at all?
@@ -385,14 +378,7 @@ function M.setup(opts)
   opts = opts or {}
 
   state = defaults()
-  state.enable = opts.enable ~= false
-  if type(opts.filetypes) == "table" then
-    for ft, value in pairs(opts.filetypes) do
-      if type(ft) == "string" and type(value) == "boolean" then
-        state.filetypes[ft] = value
-      end
-    end
-  end
+  switch.reset(opts.enable ~= false, opts.filetypes)
   state.show_file = opts.show_file ~= false
   if type(opts.folder_level) == "number" and opts.folder_level >= 0 then
     state.folder_level = math.floor(opts.folder_level)
@@ -552,63 +538,14 @@ local function reapply()
   end
 end
 
---- Set the global default, or one filetype's override.
----@param value boolean
----@param ft string|nil # nil sets the global default.
----@return boolean value # The state now in effect for that scope.
-function M.set(value, ft)
-  value = value and true or false
+switch.apply = reapply
 
-  if ft == nil then
-    state.enable = value
-  else
-    state.filetypes[ft] = value
-  end
-
-  reapply()
-  notify.info(
-    ("winbar breadcrumb %s%s"):format(value and "on" or "off", ft and (" for " .. ft) or "")
-  )
-  return value
-end
-
---- Flip the global default, or one filetype's effective state.
----
---- Toggling a filetype writes an explicit override even when the result equals
---- the global default -- otherwise a later change to the global would silently
---- undo the toggle just made.
----@param ft string|nil
----@return boolean value
-function M.toggle(ft)
-  return M.set(not M.enabled(ft), ft)
-end
-
---- Drop a filetype's override so it follows the global default again.
----@param ft string
----@return nil
-function M.clear(ft)
-  if state.filetypes[ft] == nil then
-    notify.info(("winbar breadcrumb: %s had no override"):format(ft))
-    return
-  end
-  state.filetypes[ft] = nil
-  reapply()
-  notify.info(
-    ("winbar breadcrumb: %s follows the global default (%s)"):format(
-      ft,
-      state.enable and "on" or "off"
-    )
-  )
-end
-
---- Filetypes that carry an explicit override, for command completion.
----@return string[]
-function M.overridden()
-  ---@type string[]
-  local fts = vim.tbl_keys(state.filetypes)
-  table.sort(fts)
-  return fts
-end
+--- The switch itself, for `:Lsp winbar`, its completion and the keymaps; see
+--- `lsp.core.filetype_switch`.
+M.set = switch.set
+M.toggle = switch.toggle
+M.clear = switch.clear
+M.overridden = switch.overridden
 
 --- Human-readable lines for `:Lsp winbar status`.
 ---@return string[]
@@ -616,7 +553,7 @@ function M.status()
   local lines = {
     "lsp.nvim - winbar breadcrumb",
     "",
-    ("global:         %s"):format(state.enable and "on" or "off"),
+    ("global:         %s"):format(switch.enabled() and "on" or "off"),
     ("handlers:       %s"):format(registered and "registered" or "not registered"),
     ("style:          %s"):format(state.chips and "chips" or "flat"),
     ("align:          %s"):format(state.align),
@@ -635,16 +572,7 @@ function M.status()
     #caps > 0 and table.concat(caps, ", ") or "(none)"
   )
 
-  local fts = M.overridden()
-  lines[#lines + 1] = ""
-  if #fts == 0 then
-    lines[#lines + 1] = "per-filetype overrides: (none)"
-  else
-    lines[#lines + 1] = "per-filetype overrides"
-    for _, ft in ipairs(fts) do
-      lines[#lines + 1] = ("  %-16s %s"):format(ft, state.filetypes[ft] and "on" or "off")
-    end
-  end
+  switch.append_overrides(lines)
 
   local bufnr = api.nvim_get_current_buf()
   local provider = symbols.provider(bufnr)

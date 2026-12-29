@@ -32,6 +32,7 @@
 
 local notify = require("lib.nvim.notify").create("[lsp.core.implement]")
 local autocmd = require("lib.nvim.bindings.autocmd")
+local filetype_switch = require("lsp.core.filetype_switch")
 local debounce = require("lib.nvim.debounce")
 local symbols = require("lsp.core.symbols")
 
@@ -82,8 +83,6 @@ M.KIND_NUMBERS = {
 }
 
 ---@class LspImplement.State
----@field enable boolean
----@field filetypes table<string, boolean>
 ---@field kinds table<integer, true>
 ---@field text string
 ---@field debounce_ms integer
@@ -94,8 +93,6 @@ M.KIND_NUMBERS = {
 ---@return LspImplement.State
 local function defaults()
   return {
-    enable = false,
-    filetypes = {},
     kinds = { [11] = true },
     text = " %d impl",
     debounce_ms = 600,
@@ -105,6 +102,10 @@ end
 
 ---@type LspImplement.State
 local state = defaults()
+
+--- Who is on: the global default and the per-filetype overrides.
+local switch =
+  filetype_switch.new({ label = "implementation markers", notify = notify, default = false })
 
 ---@type boolean
 local registered = false
@@ -134,14 +135,7 @@ local handled = {}
 -- ------------------------------------------------------------------ resolving
 
 --- Whether the markers are on for a filetype (or globally, with no argument).
----@param ft string|nil
----@return boolean
-function M.enabled(ft)
-  if ft ~= nil and state.filetypes[ft] ~= nil then
-    return state.filetypes[ft]
-  end
-  return state.enable
-end
+M.enabled = switch.enabled
 
 --- Declaration files and library code are excluded from asking, not just
 --- expensive to answer: `interface HTMLElement` in a real `lib.dom.d.ts`
@@ -416,14 +410,7 @@ function M.setup(opts)
   opts = opts or {}
 
   state = defaults()
-  state.enable = opts.enable and true or false
-  if type(opts.filetypes) == "table" then
-    for ft, value in pairs(opts.filetypes) do
-      if type(ft) == "string" and type(value) == "boolean" then
-        state.filetypes[ft] = value
-      end
-    end
-  end
+  switch.reset(opts.enable and true or false, opts.filetypes)
   if type(opts.kinds) == "table" then
     state.kinds = {}
     for name, on in pairs(opts.kinds) do
@@ -481,7 +468,7 @@ function M.setup(opts)
     desc = "lsp.nvim: forget the implementation-marker state of an unloaded buffer",
   })
 
-  if state.enable or next(state.filetypes) ~= nil then
+  if switch.wanted() then
     vim.schedule(function()
       for _, bufnr in ipairs(api.nvim_list_bufs()) do
         if api.nvim_buf_is_loaded(bufnr) then
@@ -508,57 +495,14 @@ local function reapply()
   end
 end
 
---- Set the global default, or one filetype's override.
----@param value boolean
----@param ft string|nil
----@return boolean value
-function M.set(value, ft)
-  value = value and true or false
-  if ft == nil then
-    state.enable = value
-  else
-    state.filetypes[ft] = value
-  end
-  reapply()
-  notify.info(
-    ("implementation markers %s%s"):format(value and "on" or "off", ft and (" for " .. ft) or "")
-  )
-  return value
-end
+switch.apply = reapply
 
---- Flip the global default, or one filetype's effective state.
----@param ft string|nil
----@return boolean value
-function M.toggle(ft)
-  return M.set(not M.enabled(ft), ft)
-end
-
---- Drop a filetype's override so it follows the global default again.
----@param ft string
----@return nil
-function M.clear(ft)
-  if state.filetypes[ft] == nil then
-    notify.info(("implementation markers: %s had no override"):format(ft))
-    return
-  end
-  state.filetypes[ft] = nil
-  reapply()
-  notify.info(
-    ("implementation markers: %s follows the global default (%s)"):format(
-      ft,
-      state.enable and "on" or "off"
-    )
-  )
-end
-
---- Filetypes that carry an explicit override, for command completion.
----@return string[]
-function M.overridden()
-  ---@type string[]
-  local fts = vim.tbl_keys(state.filetypes)
-  table.sort(fts)
-  return fts
-end
+--- The switch itself, for `:Lsp implement`, its completion and the keymaps; see
+--- `lsp.core.filetype_switch`.
+M.set = switch.set
+M.toggle = switch.toggle
+M.clear = switch.clear
+M.overridden = switch.overridden
 
 --- Human-readable lines for `:Lsp implement status`.
 ---@return string[]
@@ -574,7 +518,7 @@ function M.status()
   local lines = {
     "lsp.nvim - implementation markers",
     "",
-    ("global:         %s"):format(state.enable and "on" or "off"),
+    ("global:         %s"):format(switch.enabled() and "on" or "off"),
     ("handlers:       %s"):format(registered and "registered" or "not registered"),
     ("kinds:          %s"):format(#names > 0 and table.concat(names, ", ") or "(none)"),
     ("debounce:       %dms, at most %d request(s) per round"):format(
@@ -583,16 +527,7 @@ function M.status()
     ),
   }
 
-  local fts = M.overridden()
-  lines[#lines + 1] = ""
-  if #fts == 0 then
-    lines[#lines + 1] = "per-filetype overrides: (none)"
-  else
-    lines[#lines + 1] = "per-filetype overrides"
-    for _, ft in ipairs(fts) do
-      lines[#lines + 1] = ("  %-16s %s"):format(ft, state.filetypes[ft] and "on" or "off")
-    end
-  end
+  switch.append_overrides(lines)
 
   local bufnr = api.nvim_get_current_buf()
   local client = implementation_client(bufnr)

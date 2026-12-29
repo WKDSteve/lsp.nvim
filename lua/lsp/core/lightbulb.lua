@@ -58,6 +58,7 @@
 
 local notify = require("lib.nvim.notify").create("[lsp.core.lightbulb]")
 local autocmd = require("lib.nvim.bindings.autocmd")
+local filetype_switch = require("lsp.core.filetype_switch")
 local debounce = require("lib.nvim.debounce")
 
 local api = vim.api
@@ -81,8 +82,6 @@ M.HL = "LspCodeActionLightbulb"
 local NS = api.nvim_create_namespace("lsp_nvim_lightbulb")
 
 ---@class LspLightbulb.State
----@field enable boolean
----@field filetypes table<string, boolean>
 ---@field kinds string[]
 ---@field render "sign"|"virtual_text"
 ---@field text string
@@ -91,14 +90,16 @@ local NS = api.nvim_create_namespace("lsp_nvim_lightbulb")
 
 ---@type LspLightbulb.State
 local state = {
-  enable = false,
-  filetypes = {},
   kinds = { "quickfix", "source" },
   render = "sign",
   text = "󰌵",
   debounce_ms = 150,
   priority = 20,
 }
+
+--- Who is on: the global default and the per-filetype overrides.
+local switch =
+  filetype_switch.new({ label = "code-action indicator", notify = notify, default = false })
 
 ---@type boolean
 local registered = false
@@ -128,14 +129,7 @@ local placed = nil
 -- ------------------------------------------------------------------ resolving
 
 --- Whether the indicator is on for a filetype (or globally, with no argument).
----@param ft string|nil # Filetype to resolve; nil asks for the global default.
----@return boolean
-function M.enabled(ft)
-  if ft ~= nil and state.filetypes[ft] ~= nil then
-    return state.filetypes[ft]
-  end
-  return state.enable
-end
+M.enabled = switch.enabled
 
 ---@internal
 --- Is this a buffer the indicator may draw in at all? Special buffers
@@ -463,15 +457,7 @@ end
 function M.setup(opts)
   opts = opts or {}
 
-  state.enable = opts.enable and true or false
-  state.filetypes = {}
-  if type(opts.filetypes) == "table" then
-    for ft, value in pairs(opts.filetypes) do
-      if type(ft) == "string" and type(value) == "boolean" then
-        state.filetypes[ft] = value
-      end
-    end
-  end
+  switch.reset(opts.enable and true or false, opts.filetypes)
 
   if type(opts.kinds) == "table" then
     state.kinds = {}
@@ -542,77 +528,26 @@ function M.setup(opts)
 
   registered = true
 
-  if state.enable or next(state.filetypes) ~= nil then
+  if switch.wanted() then
     vim.schedule(refresh)
   end
 end
 
 -- -------------------------------------------------------------------- toggles
 
---- Set the global default, or one filetype's override.
----@param value boolean
----@param ft string|nil # nil sets the global default.
----@return boolean value # The state now in effect for that scope.
-function M.set(value, ft)
-  value = value and true or false
-
-  if ft == nil then
-    state.enable = value
-  else
-    state.filetypes[ft] = value
-  end
-
+switch.apply = function()
   erase(nil)
   if scheduled then
     scheduled.call()
   end
-
-  notify.info(
-    ("code-action indicator %s%s"):format(value and "on" or "off", ft and (" for " .. ft) or "")
-  )
-  return value
 end
 
---- Flip the global default, or one filetype's effective state.
----
---- Toggling a filetype writes an explicit override even when the result equals
---- the global default -- otherwise a later change to the global would silently
---- undo the toggle just made.
----@param ft string|nil
----@return boolean value
-function M.toggle(ft)
-  return M.set(not M.enabled(ft), ft)
-end
-
---- Drop a filetype's override so it follows the global default again.
----@param ft string
----@return nil
-function M.clear(ft)
-  if state.filetypes[ft] == nil then
-    notify.info(("code-action indicator: %s had no override"):format(ft))
-    return
-  end
-  state.filetypes[ft] = nil
-  erase(nil)
-  if scheduled then
-    scheduled.call()
-  end
-  notify.info(
-    ("code-action indicator: %s follows the global default (%s)"):format(
-      ft,
-      state.enable and "on" or "off"
-    )
-  )
-end
-
---- Filetypes that carry an explicit override, for command completion.
----@return string[]
-function M.overridden()
-  ---@type string[]
-  local fts = vim.tbl_keys(state.filetypes)
-  table.sort(fts)
-  return fts
-end
+--- The switch itself, for `:Lsp lightbulb`, its completion and the keymaps; see
+--- `lsp.core.filetype_switch`.
+M.set = switch.set
+M.toggle = switch.toggle
+M.clear = switch.clear
+M.overridden = switch.overridden
 
 --- Human-readable lines for `:Lsp lightbulb status`.
 ---@return string[]
@@ -620,7 +555,7 @@ function M.status()
   local lines = {
     "lsp.nvim - code-action indicator",
     "",
-    ("global:         %s"):format(state.enable and "on" or "off"),
+    ("global:         %s"):format(switch.enabled() and "on" or "off"),
     ("handlers:       %s"):format(registered and "registered" or "not registered"),
     ("render:         %s (%q, priority %d)"):format(state.render, state.text, state.priority),
     ("debounce:       %dms"):format(state.debounce_ms),
@@ -629,16 +564,7 @@ function M.status()
     ),
   }
 
-  local fts = M.overridden()
-  lines[#lines + 1] = ""
-  if #fts == 0 then
-    lines[#lines + 1] = "per-filetype overrides: (none)"
-  else
-    lines[#lines + 1] = "per-filetype overrides"
-    for _, ft in ipairs(fts) do
-      lines[#lines + 1] = ("  %-16s %s"):format(ft, state.filetypes[ft] and "on" or "off")
-    end
-  end
+  switch.append_overrides(lines)
 
   local bufnr = api.nvim_get_current_buf()
   local names = {}
