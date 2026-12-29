@@ -5,6 +5,7 @@ local scratch = dofile(vim.fn.getcwd() .. "/TESTS/support/scratch.lua")
 
 describe("lsp.tools.ts_type_lookup.cmds: a late answer of the server", function()
   local api = vim.api
+  local server_cmd = require("lsp.core.server_cmd")
   local saved, done, cmds, told, searched, late
   local asked, other, dir
 
@@ -21,7 +22,7 @@ describe("lsp.tools.ts_type_lookup.cmds: a late answer of the server", function(
     saved = {
       get_clients = vim.lsp.get_clients,
       system = vim.system,
-      executable = vim.fn.executable,
+      program = server_cmd.program,
       notify = vim.notify,
       cwd = vim.fn.getcwd(),
     }
@@ -45,8 +46,9 @@ describe("lsp.tools.ts_type_lookup.cmds: a late answer of the server", function(
         },
       }
     end
-    vim.fn.executable = function()
-      return 1
+    -- the search is not started, so it needs no rg on this machine
+    server_cmd.program = function(name)
+      return name
     end
     vim.system = function(argv)
       searched[#searched + 1] = vim.fs.normalize(argv[#argv])
@@ -62,7 +64,7 @@ describe("lsp.tools.ts_type_lookup.cmds: a late answer of the server", function(
 
   after_each(function()
     vim.lsp.get_clients, vim.system = saved.get_clients, saved.system
-    vim.fn.executable, vim.notify = saved.executable, saved.notify
+    server_cmd.program, vim.notify = saved.program, saved.notify
     package.loaded["lsp.tools.ts_type_lookup.cmds"] = nil
     done()
     vim.cmd.cd(vim.fn.fnameescape(saved.cwd))
