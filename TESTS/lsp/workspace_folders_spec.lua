@@ -167,6 +167,22 @@ describe("lsp.core.workspace_folders", function()
       assert.is_truthy(skipped[1]:match("already a workspace folder"))
     end)
 
+    -- `C:` without its slash is the current folder of that drive, not its root
+    it("adds and shows the root of a drive as the root", function()
+      local root = vim.fn.has("win32") == 1 and vim.fn.getcwd():sub(1, 2) .. "/" or "/"
+      local holder = client({ name = "holder", root = root, folders = { root } })
+      local taker = client({ name = "taker", id = 2 })
+      clients = { holder, taker }
+      local ws = reload()
+
+      assert.are.equal(root, ws.clients(0)[1].root)
+      assert.are.equal(root, ws.folders(0)[1].path)
+      local ok = ws.add(root)
+      assert.is_true(ok)
+      assert.are.same({ root }, taker._added)
+      assert.are.same({}, holder._added)
+    end)
+
     it("refuses a path that is not a directory", function()
       clients = { client({ name = "gopls" }) }
       local ws = reload()

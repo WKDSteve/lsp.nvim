@@ -168,6 +168,40 @@ describe("lsp.languages.documentation.markdown_words", function()
     pcall(vim.fn.delete, dir, "rf")
   end)
 
+  -- `C:` alone is the current folder of that drive, and `//x` another computer on Windows
+  it("scans the root of a drive, not the current folder there", function()
+    local uv = vim.uv or vim.loop
+    local real_scandir, real_next = uv.fs_scandir, uv.fs_scandir_next
+    local seen, left = {}, 0
+    ---@diagnostic disable-next-line: duplicate-set-field
+    uv.fs_scandir = function(dir)
+      seen[#seen + 1] = dir
+      return { dir = dir }
+    end
+    ---@diagnostic disable-next-line: duplicate-set-field
+    uv.fs_scandir_next = function()
+      left = left - 1
+      if left >= 0 then
+        return "sub", "directory"
+      end
+    end
+
+    local mw = require("lsp.languages.documentation.markdown_words")
+    local built = true
+    for _, root in ipairs({ "C:\\", "C:/", "/" }) do
+      left = 1
+      mw.set_root(root)
+      built = vim.wait(5000, function()
+        local s = mw.stats()
+        return s.cached and not s.building
+      end, 5) and built
+    end
+    uv.fs_scandir, uv.fs_scandir_next = real_scandir, real_next
+
+    assert.is_true(built)
+    assert.are.same({ "C:\\", "C:\\sub", "C:/", "C:/sub", "/", "/sub" }, seen)
+  end)
+
   -- `%w` is ASCII: "Größe" was offered as "Gr" (too short) and "e", "Änderung"
   -- as "nderung". The bytes are spelled out so that no editor can change them.
   it("keeps a word with an umlaut in one piece", function()
