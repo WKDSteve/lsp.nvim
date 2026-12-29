@@ -11,7 +11,8 @@
 local function real_name(target)
   if
     target:sub(1, 1) == "/"
-    and vim.fs.normalize(target) ~= vim.fs.normalize(target, { expand_env = false })
+    and vim.fs.normalize(target, { expand_env = true })
+      ~= vim.fs.normalize(target, { expand_env = false })
   then
     -- "//x" is "/x" here, but the host x in an address
     return require("lsp.core.uri").from_fname((target:gsub("^/+", "/")))
