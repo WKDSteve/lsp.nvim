@@ -226,6 +226,27 @@ describe("the per-filetype switch", function()
     assert.are.equal("info inlay hints off for lua (1 buffer)", said[2])
   end)
 
+  it("setup starts a first round for the default or for a single override, and else not", function()
+    for _, name in ipairs({ "lightbulb", "implement" }) do
+      local mod = reload(name)
+      local real, planned = vim.schedule, 0
+      ---@diagnostic disable-next-line: duplicate-set-field
+      vim.schedule = function()
+        planned = planned + 1
+      end
+      local ok, err = pcall(function()
+        mod.setup({ enable = false })
+        assert.are.equal(0, planned, name .. ": off everywhere")
+        mod.setup({ enable = false, filetypes = { lua = true } })
+        assert.are.equal(1, planned, name .. ": on for one filetype")
+        mod.setup({ enable = true })
+        assert.are.equal(2, planned, name .. ": on by default")
+      end)
+      vim.schedule = real
+      assert(ok, err)
+    end
+  end)
+
   it(
     "lightbulb asks again after every switch, and not after a clear without an override",
     function()
