@@ -37,8 +37,13 @@ function M.shorten_display_path(fname)
   -- try relative to cwd
   local ok, cwd = pcall(vim.uv.cwd)
   if ok and cwd and cwd ~= "" then
-    local norm_cwd = cwd:gsub("\\", "/")
-    if norm:sub(1, #norm_cwd) == norm_cwd then
+    local norm_cwd = cwd:gsub("\\", "/"):gsub("/+$", "")
+    -- a whole folder name, so that `/a/b2/x` is not inside `/a/b`; Windows ignores the case
+    local head, folder = norm:sub(1, #norm_cwd + 1), norm_cwd .. "/"
+    if vim.fn.has("win32") == 1 then
+      head, folder = head:lower(), folder:lower()
+    end
+    if head == folder then
       local rel = "." .. norm:sub(#norm_cwd + 1)
       if rel == "." or rel == "./" then
         return "./" .. vim.fn.fnamemodify(fname, ":t") -- fallback to basename
