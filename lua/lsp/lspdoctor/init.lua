@@ -374,6 +374,7 @@ function M.enable_usercmd()
   composer.verb("LspDoctor", {
     bang = true,
     desc = "[LSP Doctor] Comprehensive LSP diagnostics (add ! for scratch buffer)",
+    strict = true,
     routes = {
       {
         path = {},

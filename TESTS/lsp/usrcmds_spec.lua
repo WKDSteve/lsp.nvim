@@ -62,6 +62,49 @@ describe("lsp.bindings.usrcmds", function()
     end)
   end)
 
+  describe("words no argument takes", function()
+    local actions = require("lsp.bindings.actions")
+    local real, asked
+
+    before_each(function()
+      real, asked = actions.workspace_project, {}
+      actions.workspace_project = function(action, project)
+        asked[#asked + 1] = { action, project }
+      end
+    end)
+    after_each(function()
+      actions.workspace_project = real
+    end)
+
+    it("the project of a workspace action is the rest of the line", function()
+      vim.cmd([[Lsp workspace off C:/My Docs/app]])
+      assert.same({ { "off", "C:/My Docs/app" } }, asked)
+    end)
+
+    it("a surplus word is refused, nothing runs", function()
+      local ran = 0
+      local stop = package.loaded["lsp.usercmds.stop"]
+      package.loaded["lsp.usercmds.stop"] = {
+        execute = function()
+          ran = ran + 1
+        end,
+      }
+      local said = {}
+      local notify = vim.notify
+      vim.notify = function(msg)
+        said[#said + 1] = msg
+      end
+      pcall(vim.cmd, "Lsp stop lua_ls now")
+      vim.wait(1000, function() -- the refusal is said a tick later
+        return #said > 0
+      end, 5)
+      vim.notify = notify
+      package.loaded["lsp.usercmds.stop"] = stop
+      assert.equals(0, ran)
+      assert.matches("unexpected argument: 'now'", table.concat(said, "\n"), 1, true)
+    end)
+  end)
+
   describe("argument completion", function()
     ---@param prefix string
     ---@param expected string[]

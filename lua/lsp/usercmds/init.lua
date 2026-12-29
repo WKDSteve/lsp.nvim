@@ -148,6 +148,7 @@ function M.attach_md_hints()
   -- composer's own enum validation replaces the hand-written usage warning.
   composer.verb("LspMdHints", {
     desc = desc_tag .. "Toggle marksman Hint-severity diagnostics (markdown 'lightbulb')",
+    strict = true,
     routes = {
       {
         path = {},

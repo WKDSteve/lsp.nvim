@@ -373,6 +373,7 @@ function M.setup()
 
   local ok = pcall(composer.verb, "Lsp", {
     desc = "lsp.nvim: control and inspect the LSP setup",
+    strict = true, -- a word no argument takes is refused, not dropped
     routes = {
       -- ---------------------------------------------------------- inspect
       {
@@ -801,7 +802,7 @@ function M.setup()
               list = "List every project override",
             },
           },
-          { name = "project", type = "LSP_PROJECT", optional = true },
+          { name = "project", type = "LSP_PROJECT", optional = true, greedy = true },
         },
         desc = "Workspace-wide diagnostics: control globally, or for one project (path, `.`, or a $REPOS_DIR folder)",
         run = function(ctx)
