@@ -102,10 +102,11 @@ function M.cmd(mason_pkg, bin_name)
     -- Not from Mason: `npm install -g` puts `<name>` (an sh shim without an extension) and
     -- `<name>.cmd` side by side. `exepath("<name>")` and the bare name start the sh shim, which
     -- Windows cannot spawn (ENOENT); the `.cmd` is the one that parses.
-    -- On Windows `exepath()` also searches the current directory: a `.cmd` (and its script) in a
-    -- cloned repository would run on opening a file there. Only a shim outside the cwd counts.
-    local global = vim.fn.exepath(bin_name .. ".cmd")
-    if global ~= "" then
+    -- Not `exepath()`, which on Windows finds a `.cmd` of the current directory first: it (and its
+    -- script) would run on opening a file of a cloned repository, or hide the installed one. Only
+    -- a shim outside the cwd counts, also when the cwd is on `$PATH`.
+    local global = require("lsp.core.safe_cmd").find(bin_name .. ".cmd")
+    if global then
       local dir = vim.fs.dirname(vim.fs.normalize(global, { expand_env = false }))
       -- Compared resolved: a symlinked or junctioned directory (macOS's /var -> /private/var)
       -- must not slip past the check.

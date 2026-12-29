@@ -28,7 +28,7 @@ function M.setup(shared, opts)
   -- Only proceed if Neovim's native LSP config API is available (Neovim 0.10+)
   if type(vim.lsp.config) == "table" then
     -- Register the lua_ls server configuration
-    vim.lsp.config("lua_ls", {
+    require("lsp.core.server_cmd").config("lua_ls", {
       -- Command to launch the language server executable: the installed exe
       -- itself rather than a scoop shim or Mason's `.CMD` wrapper, so that
       -- stopping the client kills the server and not just a launcher (see

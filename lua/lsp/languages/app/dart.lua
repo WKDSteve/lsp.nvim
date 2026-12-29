@@ -75,6 +75,17 @@ local function run_or_focus()
     return
   end
 
+  -- On Windows its full path: jobstart() takes a `flutter.bat` of the current folder first.
+  local flutter = "flutter"
+  if vim.fn.has("win32") == 1 then
+    local found = require("lsp.core.server_cmd").path(flutter)
+    if not found then
+      notify.warn("flutter not found on PATH")
+      return
+    end
+    flutter = found
+  end
+
   -- Resolved from the buffer the press came *from*, before any of the
   -- window/buffer juggling below changes what "current buffer" means.
   local root = project_root(api.nvim_get_current_buf())
@@ -84,7 +95,7 @@ local function run_or_focus()
   vim.cmd("enew")
   local this_bufnr = api.nvim_get_current_buf()
   run_bufnr = this_bufnr
-  vim.fn.jobstart({ "flutter", "run" }, {
+  vim.fn.jobstart({ flutter, "run" }, {
     term = true,
     cwd = root,
     on_exit = function()

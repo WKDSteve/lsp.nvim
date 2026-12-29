@@ -28,10 +28,12 @@ describe("lsp.tools.ts_type_lookup.cmds", function()
       isdirectory = vim.fn.isdirectory,
       system = vim.system,
       notify = vim.notify,
+      program = require("lsp.core.server_cmd").program,
     }
   end)
 
   after_each(function()
+    require("lsp.core.server_cmd").program = saved.program
     vim.lsp.get_clients = saved.get_clients
     vim.cmd = saved.cmd
     vim.fn.executable = saved.executable
@@ -148,8 +150,8 @@ describe("lsp.tools.ts_type_lookup.cmds", function()
     vim.lsp.get_clients = function()
       return {}
     end
-    vim.fn.executable = function(name)
-      return name == "rg" and 1 or 0
+    require("lsp.core.server_cmd").program = function(name)
+      return name
     end
     vim.fn.isdirectory = function()
       return 1
@@ -299,8 +301,6 @@ describe("lsp.tools.lsp_signature.fallback_providers", function()
     position = { line = 0, character = 0 },
   }
 
-  -- Each client gets an 800ms guard, and only the *answer* path closed it. A
-  -- one-shot uv timer that has fired is still an open handle, so every client
   -- On Windows a buffer is named with `/`, a URI gives `\`, and a server may write `c%3A`
   it("shows the text of an open buffer, not the older one on disk", function()
     local dir = vim.fs.normalize(vim.fn.tempname())
@@ -365,6 +365,8 @@ describe("lsp.tools.lsp_signature.fallback_providers", function()
     end
   end)
 
+  -- Each client gets an 800ms guard, and only the *answer* path closed it. A
+  -- one-shot uv timer that has fired is still an open handle, so every client
   -- that timed out leaked its guard for the rest of the session -- and this
   -- runs off insert-mode cursor movement. Measured: three runs over three
   -- silent clients left nine timers behind.

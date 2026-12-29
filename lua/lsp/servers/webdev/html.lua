@@ -54,11 +54,7 @@ function M.setup(shared, opts)
   local cmd
   if type(lsp.rpc) == "table" and type(lsp.rpc.start) == "function" then
     cmd = function(dispatchers, config)
-      return lsp.rpc.start(resolve_cmd(), dispatchers, {
-        cwd = config.cmd_cwd,
-        env = config.cmd_env,
-        detached = config.detached,
-      })
+      return require("lsp.core.server_cmd").start(resolve_cmd(), dispatchers, config)
     end
   else
     cmd = resolve_cmd()

@@ -8,8 +8,8 @@ local M = {}
 ---Find Flutter SDK path
 ---@return string|nil
 local function find_flutter_sdk()
-  local flutter_bin = vim.fn.exepath("flutter")
-  if flutter_bin ~= "" then
+  local flutter_bin = require("lsp.core.server_cmd").path("flutter")
+  if flutter_bin then
     local sdk = vim.fn.fnamemodify(flutter_bin, ":h:h")
     return sdk
   end
@@ -41,7 +41,7 @@ function M.setup(shared, opts)
     return
   end
 
-  vim.lsp.config("dartls", {
+  require("lsp.core.server_cmd").config("dartls", {
     cmd = { "dart", "language-server", "--protocol=lsp" },
     filetypes = { "dart" },
     root_markers = { "pubspec.yaml", ".git" },

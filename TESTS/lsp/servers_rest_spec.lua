@@ -119,19 +119,20 @@ describe("lsp.servers (the modules without their own spec)", function()
     local function register()
       forget("dartls")
       local orig_executable = vim.fn.executable
-      local orig_exepath = vim.fn.exepath
+      local server_cmd = require("lsp.core.server_cmd")
+      local orig_path = server_cmd.path
       vim.fn.executable = function(name)
         return name == "dart" and 1 or orig_executable(name)
       end
       -- Resolvable via PATH, so find_flutter_sdk() takes the flutter_bin
       -- branch rather than falling back to FLUTTER_ROOT/FLUTTER_SDK.
-      vim.fn.exepath = function(name)
-        return name == "flutter" and "/opt/flutter/bin/flutter" or orig_exepath(name)
+      server_cmd.path = function(name)
+        return name == "flutter" and "/opt/flutter/bin/flutter" or orig_path(name)
       end
       local ok, err = pcall(function()
         fresh("lsp.servers.mobiledev.dartls").setup(shared, { enable = false })
       end)
-      vim.fn.executable, vim.fn.exepath = orig_executable, orig_exepath
+      vim.fn.executable, server_cmd.path = orig_executable, orig_path
       assert.is_true(ok, tostring(err))
       return vim.lsp.config["dartls"]
     end

@@ -270,13 +270,20 @@ describe("lsp.languages.app.dart", function()
   end)
 
   local starting_cwd
+  local server_cmd = require("lsp.core.server_cmd")
+  local real_path = server_cmd.path
 
   before_each(function()
     starting_cwd = vim.fn.getcwd()
     unload({ "lsp.languages.app.dart" })
+    -- whether or not flutter is installed here
+    server_cmd.path = function(name)
+      return name
+    end
   end)
 
   after_each(function()
+    server_cmd.path = real_path
     pcall(vim.api.nvim_del_augroup_by_name, "LangDart")
     vim.fn.chdir(starting_cwd)
   end)

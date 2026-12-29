@@ -15,7 +15,7 @@ local _shellcheck_path = nil
 --- `bashIde.shellcheckPath` wants either way.
 ---
 --- Memoised, and deliberately not called while the config is being registered:
---- a *failing* `exepath()` walks every PATH entry against every PATHEXT suffix
+--- a *failing* lookup walks every PATH entry against every PATHEXT suffix
 --- (measured here: 68 x 11 stats, 25-200ms depending on cache warmth) and
 --- Neovim caches nothing. Paid at startup that is pure loss on every session
 --- that never opens a shell script; paid from `before_init` it is paid once,
@@ -23,7 +23,8 @@ local _shellcheck_path = nil
 ---@return string
 local function shellcheck_path()
   if _shellcheck_path == nil then
-    _shellcheck_path = vim.fn.exepath("shellcheck")
+    -- never one from the current folder: the server starts what it is told here
+    _shellcheck_path = require("lsp.core.server_cmd").path("shellcheck") or ""
   end
   return _shellcheck_path
 end
@@ -82,7 +83,7 @@ function M.setup(shared, opts)
 
   -- bashls understands POSIX sh and bash; for zsh, completion/diagnostics are
   -- useful but not fully semantically accurate -- a pragmatic compromise.
-  vim.lsp.config("bashls", {
+  require("lsp.core.server_cmd").config("bashls", {
     -- Node directly, not Mason's .CMD wrapper (see lsp.core.mason_node).
     cmd = require("lsp.core.mason_node").cmd_or(
       "bash-language-server",

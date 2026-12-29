@@ -52,7 +52,11 @@ describe("lsp.servers.bashls", function()
     cfg.before_init({}, cfg)
 
     assert.are.equal("string", type(captured.bashIde.shellcheckPath))
-    assert.are.equal(vim.fn.exepath("shellcheck"), captured.bashIde.shellcheckPath)
+    -- not `exepath()`: on Windows that one may name a file of the current folder
+    assert.are.equal(
+      require("lsp.core.server_cmd").path("shellcheck") or "",
+      captured.bashIde.shellcheckPath
+    )
   end)
 
   it("survives settings the caller replaced with something else", function()

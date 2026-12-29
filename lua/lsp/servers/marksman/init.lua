@@ -34,7 +34,7 @@ function M.setup(shared, opts)
   if type(lsp.config) == "table" then
     local resolve_root = root_resolver()
 
-    lsp.config("marksman", {
+    require("lsp.core.server_cmd").config("marksman", {
       -- The Mason exe itself, not the `mason/bin/marksman.CMD` wrapper PATH
       -- resolves to: through the wrapper `:LspStop` kills only cmd.exe and
       -- marksman.exe survives with Neovim's pipes (see lsp.core.direct_exe).

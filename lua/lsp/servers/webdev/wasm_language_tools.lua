@@ -14,7 +14,7 @@ function M.setup(shared, opts)
     return
   end
 
-  vim.lsp.config("wasm_language_tools", {
+  require("lsp.core.server_cmd").config("wasm_language_tools", {
     -- The real exe, not Mason's .CMD wrapper (see lsp.core.direct_exe).
     cmd = require("lsp.core.direct_exe").cmd("wat_server", {
       require("lsp.core.direct_exe").mason_package("wasm-language-tools", "wat_server.exe"),

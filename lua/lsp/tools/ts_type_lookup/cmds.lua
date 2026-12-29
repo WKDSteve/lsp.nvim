@@ -420,7 +420,9 @@ function M.find_in_node_modules(symbol, from)
     notify.warn("No node_modules in project root: " .. cwd)
     return
   end
-  if fn.executable("rg") ~= 1 then
+  -- On Windows its full path: the bare name would start an `rg` lying in the current folder.
+  local rg = require("lsp.core.server_cmd").program("rg")
+  if not rg then
     notify.warn("ripgrep (rg) not found; install rg or rely on LSP")
     return
   end
@@ -435,7 +437,7 @@ function M.find_in_node_modules(symbol, from)
   -- `-F`: match `symbol` literally. Without it a symbol containing regex
   -- metacharacters (e.g. "Foo.Bar") is reinterpreted as a pattern rather
   -- than matched verbatim.
-  local cmd = { "rg", "--no-ignore", "-n", "--hidden", "-S", "-F", symbol, node_dir }
+  local cmd = { rg, "--no-ignore", "-n", "--hidden", "-S", "-F", symbol, node_dir }
   local ok, job = pcall(vim.system, cmd, { text = true, timeout = RG_TIMEOUT_MS }, function(res)
     vim.schedule(function()
       if ticket ~= latest then
