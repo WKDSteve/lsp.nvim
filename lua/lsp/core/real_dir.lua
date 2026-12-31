@@ -25,7 +25,7 @@ end
 
 --- The nearest folder, `from` included, that holds one of `names`.
 ---@param from string # An absolute folder.
----@param names string[]|fun(name: string): boolean # File names, or a test for one.
+---@param names string[]|fun(name: string, dir: string): boolean # File names, or a test for one.
 ---@param kind? string # Only an entry of this type counts, e.g. `"file"`.
 ---@return string|nil dir
 ---@return string|nil name # The entry that was found there.
@@ -34,7 +34,7 @@ function M.holder(from, names, kind)
   while true do
     if type(names) == "function" then
       for name, entry_kind in M.entries(dir) do
-        if (not kind or kind == entry_kind) and names(name) then
+        if (not kind or kind == entry_kind) and names(name, dir) then
           return dir, name
         end
       end
@@ -51,6 +51,27 @@ function M.holder(from, names, kind)
       return nil
     end
     dir = parent
+  end
+end
+
+--- `vim.fs.root(bufnr, markers)` for the `root_markers` of a server. It is that function, except below a folder
+--- with a `$` in its name.
+---@param bufnr integer
+---@param markers (string|string[]|fun(name: string, path: string): boolean)[] # In order of priority; a nested list is one priority.
+---@return string|nil
+function M.root(bufnr, markers)
+  local path = vim.api.nvim_buf_get_name(bufnr)
+  if vim.bo[bufnr].buftype ~= "" or path == "" then
+    path = uv.cwd() or ""
+  end
+  if not path:find("$", 1, true) or path:find("^%a[%w+.-]+://") then
+    return vim.fs.root(bufnr, markers)
+  end
+  for _, marker in ipairs(markers) do
+    local dir = M.holder(path, type(marker) == "string" and { marker } or marker)
+    if dir then
+      return dir
+    end
   end
 end
 

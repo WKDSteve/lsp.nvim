@@ -352,10 +352,8 @@ return {
 In `rootresolver.lua`:
 ```lua
 -- Add further markers:
-local lua_markers = vim.fs.find(
-  { ".luarc.json", ".neoconf.json", "my_custom_marker.toml" },
-  { path = dir, upward = true }
-)
+local lua_root =
+  real_dir.holder(dir, { ".luarc.json", ".neoconf.json", "my_custom_marker.toml" })
 ```
 
 ## Architecture diagram

@@ -147,6 +147,53 @@ describe("a folder called $NAME", function()
     assert.are.same({ literal .. "/proj", literal .. "/repo" }, got)
   end)
 
+  it("lua_ls and marksman get the project of the buffer", function()
+    both("vcs/.git", "gitdir: elsewhere")
+    both("vcs/lua/stylua.toml")
+    both("vcs/lua/a.lua")
+    both("tool/stylua.toml")
+    both("tool/lua/a.lua")
+    both("notes/.marksman.toml")
+    both("notes/sub/a.md")
+    stub(package.loaded, "lsp.core.root_scope", {
+      get = function()
+        return "git"
+      end,
+    })
+    stub(package.loaded, "lsp.servers.lua_ls.rootresolver", nil)
+    local lua_ls = require("lsp.servers.lua_ls.rootresolver")
+    assert.are.equal(literal .. "/vcs", lua_ls(buffer(literal .. "/vcs/lua/a.lua")))
+    assert.are.equal(literal .. "/tool", lua_ls(buffer(literal .. "/tool/lua/a.lua")))
+    local marksman = require("lsp.servers.marksman.rootresolver")()
+    assert.are.equal(literal .. "/notes", marksman(buffer(literal .. "/notes/sub/a.md")))
+  end)
+
+  it("a server started by hand gets the project of the buffer from `root_markers`", function()
+    both("far/.first")
+    both("far/near/.second")
+    both("far/near/.third")
+    both("far/near/src/a.txt")
+    local buf = buffer(literal .. "/far/near/src/a.txt")
+    local name, root = "literal_root_stub", nil
+    stub(vim.lsp, "start", function(config)
+      root = config.root_dir
+      return 1
+    end)
+    local function root_for(markers)
+      vim.lsp.config(name, { cmd = { vim.v.progpath }, root_markers = markers })
+      root = nil
+      assert.is_true((require("lsp.core.supervisor").start(name, buf)))
+      return root
+    end
+    assert.are.equal(literal .. "/far", root_for({ ".first", ".second" }), "in their order")
+    assert.are.equal(literal .. "/far/near", root_for({ { ".first", ".second" } }), "one priority")
+    local by_test = function(entry, dir)
+      return entry == ".third" and dir == literal .. "/far/near"
+    end
+    assert.are.equal(literal .. "/far/near", root_for({ by_test }))
+    assert.is_nil(root_for({ ".no-such-marker-anywhere" }))
+  end)
+
   describe("on Windows", function()
     before_each(function()
       local has = vim.fn.has

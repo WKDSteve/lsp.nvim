@@ -388,7 +388,7 @@ function M.start(name, bufnr, opts)
       -- single-file mode, and the next file of the project, attached by Neovim
       -- itself, starts a second one that does have the root.
       config = vim.deepcopy(config)
-      config.root_dir = vim.fs.root(bufnr, config.root_markers)
+      config.root_dir = require("lsp.core.real_dir").root(bufnr, config.root_markers)
     end
     return launch(config)
   end

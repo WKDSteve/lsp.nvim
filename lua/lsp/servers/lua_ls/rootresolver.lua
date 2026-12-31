@@ -24,6 +24,8 @@ local rootresolver = require("lib.nvim.fs.polymorphic_rootresolver")
 local stdpath_config_root = require("lib.nvim.fs.stdpath_config_root")
 -- Global cwd/git/path switch (see lsp.core.root_scope_picker, <leader>lsp)
 local root_scope = require("lsp.core.root_scope")
+-- Not `vim.fs.root` and `vim.fs.find`: they expand a folder that is really called `$NAME`.
+local real_dir = require("lsp.core.real_dir")
 
 --- Determine a strict root directory from a filename or use sensible fallbacks.
 ---
@@ -71,22 +73,20 @@ local function strict_root_from(dir)
 
   -- Step 1: Look for version control system markers
   -- These are the strongest indicators of a project boundary
-  -- vim.fs.root searches upward from dir for these markers
-  local vcs_root = vim.fs.root(dir, { ".git", ".hg", ".svn" })
-  if vcs_root then
-    return vcs_root
+  -- One search per marker: a `.git` further up wins over a nearer `.hg`.
+  for _, marker in ipairs({ ".git", ".hg", ".svn" }) do
+    local vcs_root = real_dir.holder(dir, { marker })
+    if vcs_root then
+      return vcs_root
+    end
   end
 
   -- Step 2: Look for Lua-specific configuration files
-  -- These files typically sit at the project root
-  local lua_markers = vim.fs.find(
-    { ".luarc.json", ".neoconf.json", "selene.toml", "stylua.toml" },
-    { path = dir, upward = true } -- Search upward from current directory
-  )
-
-  -- If we found a marker file, use its directory as the root
-  if lua_markers and lua_markers[1] then
-    return vim.fs.dirname(lua_markers[1])
+  -- These files typically sit at the project root; the nearest folder with any of them is the root
+  local lua_root =
+    real_dir.holder(dir, { ".luarc.json", ".neoconf.json", "selene.toml", "stylua.toml" })
+  if lua_root then
+    return lua_root
   end
 
   -- Step 3: Fallback to the starting directory itself
