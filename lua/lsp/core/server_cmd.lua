@@ -114,6 +114,7 @@ end
 ---@return nil
 function M.config(name, config)
   vim.lsp.config(name, guard(config))
+  require("lsp.core.literal_root").watch(name)
 end
 
 return M

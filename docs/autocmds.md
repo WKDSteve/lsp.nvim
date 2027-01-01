@@ -2,7 +2,7 @@
 
 `lua/lsp/bindings/autocmds.lua`'s own doc comment says "One group, `lsp_nvim`"
 and names only the formatter as an exception. That understates it: this
-plugin registers **50 autocommands across 29 augroups**, spread over
+plugin registers **51 autocommands across 30 augroups**, spread over
 `bindings/`, `core/`, `formatter/`, `languages/`, `tools/` and `servers/`.
 [BINDINGS.md](BINDINGS.md#autocommands) covers only the groups that back the
 keymap/rename layer and the indicators; this page is the complete list.
@@ -15,12 +15,12 @@ some are opt-in (gitsigns) or registered only when first needed (symbols,
 peek, the signature popup and notice, an Astro run, `LangJava`'s nested one).
 The last live measurement is older (2026-09-21) and was not repeated.
 
-29 groups = 11 built from `M.GROUP` constants (`lsp_nvim`,
+30 groups = 12 built from `M.GROUP` constants (`lsp_nvim`,
 `lsp_nvim_inlay_hints`, `lsp_nvim_lightbulb`, `lsp_nvim_supervisor`,
 `lsp_nvim_idle_stop`, `lsp_nvim_winbar`, `lsp_nvim_symbols`,
 `lsp_nvim_implement`, `lsp_nvim_peek`, `lsp_nvim_gitsigns_actions`,
-`lsp_nvim_env_links`) + 17 written as literals (`AstroRun.<kind>` among them)
-+ `LspSignaturePopup_<winid>`, whose name is built at runtime. That one exists
+`lsp_nvim_env_links`, `lsp_nvim_literal_root`) + 17 written as literals
+(`AstroRun.<kind>` among them) + `LspSignaturePopup_<winid>`, whose name is built at runtime. That one exists
 only while its popup is open: the hook deletes itself -- its record in
 `lib.nvim`'s autocmd registry included -- and the group when the popup closes,
 so a session that shows a thousand popups does not carry a thousand records.
@@ -56,6 +56,7 @@ so a session that shows a thousand popups does not carry a thousand records.
 | `lsp_nvim_supervisor` | `VimLeavePre` | — | — | Sets the flag that keeps client exits during `:qa` from counting as crashes |
 | `lsp_nvim_idle_stop` | `BufWinEnter` | — | a server is named in `idle_stop_minutes` | Starts the servers that were stopped while this buffer was out of sight |
 | `lsp_nvim_idle_stop` | `BufWipeout` | — | a server is named in `idle_stop_minutes` | Forgets which servers a wiped buffer had stopped |
+| `lsp_nvim_literal_root` | `BufReadPre`, `BufNewFile`, `BufFilePost`, `FileType` | — | no path with a `$` was seen yet | On the first such path, gives the servers with `root_markers` a `root_dir` that reads a folder called `$NAME` by the letter, and deletes the group |
 
 `lsp_nvim_inlay_hints`, `lsp_nvim_lightbulb`, `lsp_nvim_winbar` and
 `lsp_nvim_implement` are their own groups rather than folded into `lsp_nvim`
@@ -242,6 +243,8 @@ of blindness that let two groupless autocommands (above) stack unnoticed.
 
 ## Changelog
 
+- 2027-01-01: `lsp_nvim_literal_root` added (one call site, four events). 51
+  across 30.
 - 2026-12-26: recounted from source, 50 call sites across 29 groups; added the
   rows for `lsp_nvim_env_links`, the winbar's `WinClosed`, gitsigns'
   `BufDelete` and `DeprecatedHelpBufCache`.

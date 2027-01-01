@@ -381,9 +381,10 @@ function M.start(name, bufnr, opts)
     return ok and client_id ~= nil
   end
 
-  if type(server_config.root_dir) ~= "function" then
+  local by_markers = require("lsp.core.literal_root").is_ours(server_config.root_dir)
+  if by_markers or type(server_config.root_dir) ~= "function" then
     local config = server_config
-    if config.root_dir == nil and type(config.root_markers) == "table" then
+    if (by_markers or config.root_dir == nil) and type(config.root_markers) == "table" then
       -- Also only resolved inside `vim.lsp.enable`. Without it the server runs in
       -- single-file mode, and the next file of the project, attached by Neovim
       -- itself, starts a second one that does have the root.

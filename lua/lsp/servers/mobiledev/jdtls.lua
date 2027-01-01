@@ -154,6 +154,7 @@ function M.setup(shared, opts)
       },
     },
   })
+  require("lsp.core.literal_root").watch("jdtls")
 
   if opts.enable ~= false then
     pcall(vim.lsp.enable, "jdtls")

@@ -54,19 +54,35 @@ function M.holder(from, names, kind)
   end
 end
 
+--- The path Neovim searches the root of `bufnr` from, as `vim.fs.root` takes it.
+---@param bufnr integer
+---@return string
+local function start_of(bufnr)
+  local path = vim.api.nvim_buf_get_name(bufnr)
+  if vim.bo[bufnr].buftype ~= "" or path == "" then
+    return uv.cwd() or ""
+  end
+  return path
+end
+
+--- Whether `vim.fs.root(bufnr, …)` may put the value of a variable into the path.
+---@param bufnr integer
+---@return boolean
+function M.is_expanded(bufnr)
+  local path = start_of(bufnr)
+  return path:find("$", 1, true) ~= nil and not path:find("^%a[%w+.-]+://")
+end
+
 --- `vim.fs.root(bufnr, markers)` for the `root_markers` of a server. It is that function, except below a folder
 --- with a `$` in its name.
 ---@param bufnr integer
 ---@param markers (string|string[]|fun(name: string, path: string): boolean)[] # In order of priority; a nested list is one priority.
 ---@return string|nil
 function M.root(bufnr, markers)
-  local path = vim.api.nvim_buf_get_name(bufnr)
-  if vim.bo[bufnr].buftype ~= "" or path == "" then
-    path = uv.cwd() or ""
-  end
-  if not path:find("$", 1, true) or path:find("^%a[%w+.-]+://") then
+  if not M.is_expanded(bufnr) then
     return vim.fs.root(bufnr, markers)
   end
+  local path = start_of(bufnr)
   for _, marker in ipairs(markers) do
     local dir = M.holder(path, type(marker) == "string" and { marker } or marker)
     if dir then
