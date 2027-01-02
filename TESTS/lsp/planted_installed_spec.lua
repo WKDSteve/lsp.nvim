@@ -15,7 +15,9 @@ local MODULES = {
 
 describe("installed programs and a file of the current folder", function()
   if vim.fn.has("win32") ~= 1 then
-    it("n/a: only Windows looks into the current folder", function() end)
+    it("a planted program", function()
+      print("n/a  only Windows looks into the current folder")
+    end)
     return
   end
 
