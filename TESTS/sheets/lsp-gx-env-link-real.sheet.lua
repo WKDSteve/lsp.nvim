@@ -2,6 +2,7 @@
 -- (lsp.gx-env-link stops at the hand-over). Opens a real window and closes it: run it on STEVESPC or OHANA, never on
 -- a work machine.
 -- what usually shows a .md on Windows: add the program of the machine when it is another one
+-- Run: testing sheets run --sheet lsp.gx-env-link-real --real-desktop (without the switch it is only "n/a").
 local VIEWERS =
   { "notepad", "Code", "Obsidian", "Typora", "ApplicationFrameHost", "chrome", "msedge", "firefox" }
 
@@ -18,6 +19,11 @@ return {
     {
       lua = [[(vim.env.COMPUTERNAME or ""):upper():sub(1, 4) ~= "TRI-"]],
       reason = "opens a real window: not on a work machine",
+    },
+    {
+      lua = [[vim.trim(vim.fn.system({ "powershell", "-NoProfile", "-NonInteractive", "-Command",
+        "@(Get-Process notepad,Code,Obsidian,Typora,chrome,msedge,firefox -ErrorAction SilentlyContinue | Where-Object MainWindowTitle).Count" })) == "0"]],
+      reason = "a program that would show the file is running: close it, its window must not be touched",
     },
   },
   steps = {
