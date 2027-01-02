@@ -1,6 +1,7 @@
 -- `gx` on an env link with the real `vim.ui.open`: the program the machine has for .md shows the target
 -- (lsp.gx-env-link stops at the hand-over). Opens a real window and closes it: run it on STEVESPC or OHANA, never on
--- a work machine.
+-- a work machine. Neovim 0.12 hands `gx` the server's target and the written one, both the same file: the sheet lets
+-- one of them through, so that one window comes. A window left over after a red step is closed by hand.
 -- what usually shows a .md on Windows: add the program of the machine when it is another one
 -- Run: testing sheets run --sheet lsp.gx-env-link-real --real-desktop (without the switch it is only "n/a").
 local VIEWERS =
@@ -35,6 +36,15 @@ return {
       vim.fn.writefile({ "target" }, root .. "/lsp-gx-sheet-target.md")
       vim.fn.writefile({ "[t]($LSPSHEET_ROOT/lsp-gx-sheet-target.md)" }, root .. "/note.md")
       vim.env.LSPSHEET_ROOT = root
+      local open, done = vim.ui.open, {}
+      vim.ui.open = function(target, ...)
+        local key = vim.fs.normalize(target)
+        if done[key] then
+          return done[key][1], done[key][2]
+        end
+        done[key] = { open(target, ...) }
+        return done[key][1], done[key][2]
+      end
       require("lsp.core.env_links_server").setup({ env_links = true })
       vim.cmd.edit(vim.fn.fnameescape(root .. "/note.md"))]],
       note = "a note with an env link to a file of its own name",
