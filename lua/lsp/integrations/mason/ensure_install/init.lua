@@ -128,7 +128,7 @@ local FORMATTER_DEFAULTS = require("lsp.integrations.mason.ensure_install.defaul
 -- Dependency guards and name helpers
 -- =====================================================================================
 
---- `vim.fn.executable` results, valid for one value of `PATH`.
+--- `lib.nvim.cross.executable.installed` results, valid for one value of `PATH`.
 ---
 --- `wanted()` runs on every `:Lib deps project` report -- with lib.nvim's
 --- `auto` on, every `DirChanged` -- and on Windows one negative lookup walks
@@ -149,7 +149,7 @@ local function executable(bin)
   end
   local found = EXECUTABLE.found[bin]
   if found == nil then
-    found = vim.fn.executable(bin) == 1
+    found = require("lib.nvim.cross.executable").installed(bin)
     EXECUTABLE.found[bin] = found
   end
   return found

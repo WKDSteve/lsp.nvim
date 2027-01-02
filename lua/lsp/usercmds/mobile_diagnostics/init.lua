@@ -10,7 +10,7 @@ local M = {}
 ---@param name string
 ---@return boolean
 local function is_executable(name)
-  return vim.fn.executable(name) == 1
+  return require("lib.nvim.cross.executable").installed(name)
 end
 
 ---Check environment variable

@@ -19,7 +19,7 @@ end
 local function is_java_available()
   local java_home = vim.env.JAVA_HOME
   if not java_home or java_home == "" then
-    if vim.fn.executable("java") ~= 1 then
+    if not executable.installed("java") then
       return false, "JAVA_HOME not set and 'java' not in PATH"
     end
   end

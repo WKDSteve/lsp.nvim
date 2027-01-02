@@ -9,13 +9,13 @@ local M = {}
 ---Check if kotlin-language-server and Java are available
 ---@return boolean, string|nil
 local function is_kotlin_available()
-  if vim.fn.executable("kotlin-language-server") ~= 1 then
+  if not require("lib.nvim.cross.executable").installed("kotlin-language-server") then
     return false, "kotlin-language-server not found"
   end
 
   local java_home = vim.env.JAVA_HOME
   if not java_home or java_home == "" then
-    if vim.fn.executable("java") ~= 1 then
+    if not require("lib.nvim.cross.executable").installed("java") then
       return false, "JAVA_HOME not set and 'java' not in PATH"
     end
   end

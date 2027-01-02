@@ -19,7 +19,7 @@ end
 ---Check if dart executable is available
 ---@return boolean
 local function is_dart_available()
-  return vim.fn.executable("dart") == 1
+  return require("lib.nvim.cross.executable").installed("dart")
 end
 
 ---@param shared {capabilities?:table,on_attach?:fun(client,bufnr),on_init?:fun(client,init_result):boolean}|nil
