@@ -9,6 +9,10 @@ return {
   sizes = { { rows = 24, cols = 100 } },
   limits = { lua = 60000, wait = 30000 },
   requires = {
+    {
+      lua = [[(vim.env.COMPUTERNAME or ""):upper():sub(1, 4) ~= "TRI-"]],
+      reason = "not on a work machine",
+    },
     { lua = [[vim.fn.executable("astro") == 1]], reason = "astro is not on PATH" },
     {
       lua = [[vim.fn.isdirectory((vim.env.LSP_SHEET_ASTRO_PROJECT or "") .. "/node_modules/astro") == 1]],

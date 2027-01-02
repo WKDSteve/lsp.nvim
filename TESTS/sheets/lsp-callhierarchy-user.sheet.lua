@@ -10,6 +10,10 @@ return {
   sizes = { { rows = 40, cols = 160 } },
   requires = {
     {
+      lua = [[(vim.env.COMPUTERNAME or ""):upper():sub(1, 4) ~= "TRI-"]],
+      reason = "not on a work machine",
+    },
+    {
       lua = [[vim.fn.isdirectory(vim.fn.stdpath("data") .. "/lazy/fzf-lua") == 1 and vim.fn.executable("fzf") == 1]],
       reason = "the installed config has no fzf-lua, or fzf is not on PATH",
     },
