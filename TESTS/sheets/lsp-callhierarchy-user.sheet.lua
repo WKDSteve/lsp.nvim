@@ -4,7 +4,7 @@
 -- where the config is installed: STEVESPC or OHANA. No `feature`: a feature sheet's skip is red on CI.
 return {
   id = "lsp.callhierarchy-user",
-  title = "lsp.nvim: lsc says "scanning" once and lists both callers in fzf-lua (installed config)",
+  title = "lsp.nvim: lsc says scanning once and lists both callers in fzf-lua (installed config)",
   task = "lsp.nvim/live-check-lspsaga-replacements",
   engine = "rpc",
   config = "user",
@@ -18,7 +18,10 @@ return {
       lua = [[vim.fn.isdirectory(vim.fn.stdpath("data") .. "/lazy/fzf-lua") == 1 and vim.fn.executable("fzf") == 1]],
       reason = "the installed config has no fzf-lua, or fzf is not on PATH",
     },
-    { lua = [[vim.fn.executable("lua-language-server") == 1]], reason = "no lua-language-server on PATH" },
+    {
+      lua = [[vim.fn.executable("lua-language-server") == 1]],
+      reason = "no lua-language-server on PATH",
+    },
     {
       lua = [[vim.fn.isdirectory((vim.env.REPOS_DIR or "") .. "/docmap.nvim/lua") == 1
         or vim.fn.isdirectory(vim.fn.stdpath("data") .. "/lazy/docmap.nvim") == 1]],
@@ -26,7 +29,11 @@ return {
     },
   },
   steps = {
-    { wait = "package.loaded['lazy'] ~= nil", timeout = 60000, note = "the installed config is up" },
+    {
+      wait = "package.loaded['lazy'] ~= nil",
+      timeout = 60000,
+      note = "the installed config is up",
+    },
     { steady = 2000, timeout = 60000, note = "VeryLazy and the deferred loads are over" },
     {
       lua = [[_G.scans = function()
