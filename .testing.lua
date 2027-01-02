@@ -33,6 +33,8 @@ return {
   -- silent. The budget covers both waits and the teardown; the case's own timeouts stay the finite part.
   -- file_ms: TESTS/lsp/sheets_spec.lua runs every sheet in one file, 25 of them took 272 s on a busy machine (2026-12-29).
   timeouts = { case_ms = 75000, file_ms = 400000 },
+  -- the Astro project of the sheet lsp-astro-build-real (a sheet's child editor inherits an allowlist only)
+  env_allow = { "LSP_SHEET_ASTRO_PROJECT" },
   -- Safety nets (docs/GUARDS.md of testing.nvim). Every guard is an error: the suite leaves nothing behind but what
   -- setup() builds on purpose, which the state guard is told about below.
   guards = {
